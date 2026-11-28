@@ -49,4 +49,4 @@
 
 ## 5. 结论
 
-v1 主链可运行并有 e2e 证据；计划中的 DSH HTTP/PluginContext 原样复用路线被 typed RPC + 纯核心 vendor 取代，必须按能力矩阵阅读，不能把“31 路由未搬”误读成已完成。JSR、真机 Safari、备份迁移与持久 Agent 会话是剩余显式工作。
+v1 主链可运行并有 e2e 证据；计划中的 DSH HTTP/PluginContext 原样复用路线被 typed RPC + 纯核心 vendor 取代，必须按能力矩阵阅读，不能把“31 路由未搬”误读成已完成。JSR 已提供 v1 沙箱子集与模板关闭说明；真机 Safari/WebKit OPFS 与备份 ZIP 仍是显式未接线项，NDJSON/chat-demo 服务层按文档决策不保留第二套传输。
