@@ -9,6 +9,7 @@
   },
   "scripts": {
     "build": "pnpm build:vendor && pnpm -r --filter \"@dsc/*\" build",
+    "dev": "pnpm build:vendor && pnpm --filter @dsc/web dev --open /",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r --filter \"@dsc/*\" test",
     "e2e": "playwright test",

@@ -43,6 +43,6 @@ pnpm check
 
 ## 5. API 层决策
 
-- v1 不实现 DSH 的 NDJSON/HTTP 路由桥，也不把 chat-demo 的 `services/api`、`services/chat` 原层改成另一套 HTTP 客户端。
-- 浏览器主链是 `tavern.rpc`（request/response）加 `tavern.chat.*`（流式事件）；workspace 直接消费这套 typed RPC，资产导出仍用 Blob URL。
+- v1 不实现 DSH 的 NDJSON/HTTP 路由桥；chat-demo 的 `services/api`、`services/chat` 要接的是现有 typed RPC，而不是另一套 HTTP 客户端。
+- 浏览器 runtime 主链是 `tavern.rpc`（request/response）加 `tavern.chat.*`（流式事件）；独立 workspace 页面已删除，chat-demo 的 `services/chat/store.ts` 已直接消费这套 RPC。
 - 这样只有一套错误映射、一套 abort 和一套类型；再加 NDJSON 层会制造第二套状态机。若未来外部宿主需要 HTTP，可在 RPC 外包一层薄适配器，而不是反向重写 Web 壳。

@@ -1,51 +1,26 @@
 import clsx from 'clsx'
-import { memo, useState } from 'react'
+import { memo } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import { IconEditOutline16, IconEllipsisOutline16, IconTrashOutline16 } from '../base/icons.js'
-import { renameSession, selectSession } from '../../services/chat/store.js'
+import { selectSession } from '../../services/chat/store.js'
 import type { SessionSummary } from '../../services/chat/types.js'
 import { IconButton } from '../base/IconButton.js'
 import { Menu } from '../base/Menu.js'
+import { showToast } from '../base/toastState.js'
 import { closeMobileSider } from './mobileSiderState.js'
 import styles from './SessionItem.module.css'
 
+/** 会话项：点击切换；重命名与删除暂不支持，菜单里给出明确提示。 */
 export const SessionItem = memo(function SessionItem({
   session,
   active,
-  onDelete,
 }: {
   session: SessionSummary
   active: boolean
-  onDelete: () => void
 }) {
   const t = useTranslate()
-  const [editing, setEditing] = useState(false)
   const displayTitle = session.title || t('untitledChat')
-
-  if (editing) {
-    const finish = (title: string) => {
-      setEditing(false)
-      if (title.trim() && title.trim() !== displayTitle) {
-        renameSession(session.id, title.trim())
-      }
-    }
-    return (
-      <input
-        className={styles.renameInput}
-        defaultValue={displayTitle}
-        autoFocus
-        onFocus={(event) => event.target.select()}
-        onBlur={(event) => finish(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-            finish(event.currentTarget.value)
-          } else if (event.key === 'Escape') {
-            setEditing(false)
-          }
-        }}
-      />
-    )
-  }
+  const unsupported = () => showToast({ key: 'tavernChatMutationUnsupported', type: 'error' })
 
   return (
     <div
@@ -63,14 +38,14 @@ export const SessionItem = memo(function SessionItem({
               key: 'rename',
               label: t('sessionItemMenuRenameOption'),
               icon: <IconEditOutline16 />,
-              onSelect: () => setEditing(true),
+              onSelect: unsupported,
             },
             {
               key: 'delete',
               label: t('delete'),
               icon: <IconTrashOutline16 />,
               danger: true,
-              onSelect: onDelete,
+              onSelect: unsupported,
             },
           ]}
         >

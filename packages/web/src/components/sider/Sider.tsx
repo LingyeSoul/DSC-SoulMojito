@@ -1,29 +1,30 @@
 import clsx from 'clsx'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslate } from '../../i18n/index.js'
-import { IconPanelLeftOutline16, IconSettingsOutline16, NewChatIcon } from '../base/icons.js'
+import {
+  IconPanelLeftOutline16,
+  IconSettingsOutline16,
+  NewChatIcon,
+} from '../base/icons.js'
 import { setSiderCollapsed } from '../../services/settings.js'
 import { groupSessions } from '../../services/chat/sessionGroups.js'
-import { newChat, removeSession, useChatStore } from '../../services/chat/store.js'
-import type { SessionSummary } from '../../services/chat/types.js'
-import { Button } from '../base/Button.js'
+import { newChat, selectCharacter, useChatStore } from '../../services/chat/store.js'
 import { IconButton } from '../base/IconButton.js'
-import { Modal } from '../base/Modal.js'
-import { showToast } from '../base/toastState.js'
+import { CharacterImport } from '../characters/CharacterImport.js'
 import { openSettings } from '../settings/settingsDialogState.js'
 import { closeMobileSider, useMobileSider } from './mobileSiderState.js'
 import { SessionItem } from './SessionItem.js'
 import styles from './Sider.module.css'
 
-/** 展开的侧边栏：名称与收起按钮、开启新对话、按时间分组的会话列表、底部设置；移动端放在抽屉里，收起按钮关闭抽屉 */
+/** 展开的侧边栏：角色与导入、开启新对话、按时间分组的会话列表、底部设置；移动端放在抽屉里 */
 export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
   const t = useTranslate()
   const sessions = useChatStore((state) => state.sessions)
   const activeId = useChatStore((state) => state.activeId)
+  const characters = useChatStore((state) => state.characters)
+  const activeCharacter = useChatStore((state) => state.activeCharacter)
   const [now, setNow] = useState(Date.now)
   const groups = useMemo(() => groupSessions(sessions, now, t), [sessions, now, t])
-  const [deleting, setDeleting] = useState<SessionSummary | null>(null)
-  const [deletePending, setDeletePending] = useState(false)
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>
@@ -61,6 +62,29 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
           onClick={() => (mobile ? closeMobileSider() : setSiderCollapsed(true))}
         />
       </div>
+      <div className={styles.characterRow}>
+        {characters.length > 0 ? (
+          <select
+            className={styles.characterSelect}
+            data-testid="character-select"
+            aria-label={t('tavernCharacters')}
+            value={activeCharacter ?? ''}
+            onChange={(event) => {
+              selectCharacter(event.target.value)
+              closeMobileSider()
+            }}
+          >
+            {characters.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <span className={styles.characterEmpty}>{t('tavernNoCharacter')}</span>
+        )}
+        <CharacterImport />
+      </div>
       <button
         type="button"
         className={styles.newChat}
@@ -84,7 +108,6 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
                   key={session.id}
                   session={session}
                   active={session.id === activeId}
-                  onDelete={() => setDeleting(session)}
                 />
               ))}
             </div>
@@ -92,50 +115,18 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
         </div>
       </div>
       <div className={styles.bottom}>
-        <button type="button" className={styles.settings} onClick={() => openSettings('general')}>
+        <button
+          type="button"
+          className={styles.settings}
+          data-testid="open-settings"
+          onClick={() => openSettings('general')}
+        >
           <span className={styles.settingsIcon}>
             <IconSettingsOutline16 />
           </span>
           <span className={styles.settingsLabel}>{t('settings')}</span>
         </button>
       </div>
-      {deleting ? (
-        <Modal
-          title={t('deleteSessionModalContentTitle')}
-          onClose={() => {
-            if (!deletePending) {
-              setDeleting(null)
-            }
-          }}
-          footer={
-            <>
-              <Button variant="outlined" disabled={deletePending} onClick={() => setDeleting(null)}>
-                {t('cancel')}
-              </Button>
-              <Button
-                variant="danger"
-                disabled={deletePending}
-                onClick={async () => {
-                  setDeletePending(true)
-                  try {
-                    if (await removeSession(deleting.id)) {
-                      setDeleting(null)
-                    } else {
-                      showToast({ key: 'sessionDeleteFailed', type: 'error' })
-                    }
-                  } finally {
-                    setDeletePending(false)
-                  }
-                }}
-              >
-                {t('delete')}
-              </Button>
-            </>
-          }
-        >
-          {t('deleteSessionWithFilesDescription')}
-        </Modal>
-      ) : null}
     </div>
   )
 }

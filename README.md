@@ -1,8 +1,8 @@
 # DSC-SoulMojito
 
-浏览器内运行的角色扮演工作台：以 `/workspace.html` 为 v1 主壳，以 `pi` 的 Agent 循环为内核，复用 `DSH-SoulMojito` 的角色卡、世界书、预设、聊天与工具逻辑；`chat-demo` 保留为上游参考与主题来源。
+浏览器内运行的角色扮演工作台：以 `chat-demo` 为唯一前端壳，以 `pi` 的 Agent 循环为内核，复用 `DSH-SoulMojito` 的角色卡、世界书、预设、聊天与工具逻辑。独立 `/workspace.html` 已删除；根路径 `/` 的 chat-demo 已接上 Tavern worker / typed RPC / OPFS。
 
-> 状态：v1 主链路可运行（2026-11-28）。`/workspace.html` 支持资产导入、ST 提示词装配与 EJS preset 渲染、OpenAI 兼容流式聊天、swipe/regenerate、OPFS 持久化、多 Provider 档案、可复用 Agent 会话、JSR 卡脚本沙箱（含 generate/abort/slash/template.render）与整库 ZIP 备份/恢复；真机 Safari/WebKit OPFS 仍是上游阻塞。能力边界见[能力矩阵](docs/05-capability-matrix.md)。
+> 状态（2026-11-28）：`/` 支持角色卡 JSON/PNG 导入、创建 Tavern 聊天、OpenAI 兼容流式回复、中止、重新生成、续写、滑动切换、刷新恢复；Provider 入口在设置。尚未接回：世界书/预设编辑、多 Provider 档案、EJS/JSR UI、ZIP 备份入口、消息重命名/删除。真机 Safari/WebKit OPFS 仍是上游阻塞。能力边界见[能力矩阵](docs/05-capability-matrix.md)。
 
 ## 目标
 
@@ -13,7 +13,27 @@
 
 ## 非目标（v1）
 
-IM（QQ / 微信 / OneBot）、自更新、本地 ONNX embedding、EJS Prompt Template、Mods 的 HTTP 子路由与 git 安装、多用户与云同步。
+IM（QQ / 微信 / OneBot）、自更新、本地 ONNX embedding、Mods 的 HTTP 子路由与 git 安装、多用户与云同步。
+
+## 本地开发
+
+要求 Node `>=22.19`、pnpm `12.21`。
+
+```bash
+corepack enable
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+`pnpm dev` 会先用 TypeScript 5.6 构建 vendor 的 `lib/`，再启动 `@dsc/web` 的 rspack dev server，并自动打开 `http://127.0.0.1:8090/`（chat-demo 壳）。`/workspace.html` 已删除。
+
+本地联调可另开终端启动 OpenAI 兼容 mock：
+
+```bash
+node tests/openai-compatible-server.ts
+```
+
+设置里填 Base URL `http://127.0.0.1:8791/v1`、模型 `test-model`、key `test-key`。生产构建用 `pnpm build`，静态产物在 `packages/web/dist`；OPFS 需要 HTTPS（`localhost` 除外）。
 
 ## 文档
 
@@ -31,7 +51,7 @@ IM（QQ / 微信 / OneBot）、自更新、本地 ONNX embedding、EJS Prompt Te
 
 1. **运行时**：`pi-agent-core` + `pi-ai` 在浏览器 Worker 内运行；不使用 Node 版 `pi-coding-agent`。
 2. **真源**：聊天与资产由 `TavernStore`（OPFS）拥有；pi Agent 只是运行时，不持久化会话。
-3. **界面**：`packages/web` 保留 chat-demo fork 与主题；v1 主链使用新的 `workspace` 页面，避免把未验证的 chat-demo 服务层直接搬进主链。
+3. **界面**：`packages/web` 的 chat-demo fork 是唯一前端壳；根路径 `/` 已通过 `services/tavern/rpc.ts` 与 Tavern worker 接上 OPFS/流式链路，独立 workspace 已删除。
 4. **复用**：vendor `tavern-format/macros/lore/pipeline/script/jsr` 纯核心（哈希清单）；浏览器宿主使用 typed RPC + OPFS，不搬 31 个 Node HTTP 路由。
 5. **对照**：DSH 插件保留为 parity oracle；同一夹具的提示词与行为对齐是发布门禁。
 6. **供应商**：OpenAI 兼容端点为一等公民，用户自填 Base URL、API key 与模型；浏览器直连，密钥只进 IndexedDB，CORS 被拒时明确报错，不做隐藏中继。
@@ -40,7 +60,7 @@ IM（QQ / 微信 / OneBot）、自更新、本地 ONNX embedding、EJS Prompt Te
 
 ```text
 packages/
-  web/               # chat-demo fork（React 19）+ workspace 主链
+  web/               # chat-demo fork（React 19），唯一前端壳
   panel/             # SoulMojito 面板宿主垫片与挂载
   browser-runtime/   # Worker：OPFS、Tavern store、pi 适配、typed RPC
   contracts/         # API 与宿主契约类型
@@ -51,7 +71,7 @@ docs/
 
 ## 下一步
 
-按[能力矩阵](docs/05-capability-matrix.md)继续收口：真机 Safari/WebKit OPFS、JSR 未实现的 slash 命令与宿主操作；NDJSON/chat-demo 服务层按 `docs/06-upgrade-notes.md` 的决策不再保留第二套传输。
+按[能力矩阵](docs/05-capability-matrix.md)继续收口：世界书/预设编辑与导出、多 Provider 档案、EJS/JSR UI、ZIP 入口、消息重命名/删除，以及真机 Safari/WebKit OPFS。NDJSON 不再保留第二套传输。
 
 ## 许可证
 

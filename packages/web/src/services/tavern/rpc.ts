@@ -1,0 +1,143 @@
+import {
+  PROTOCOL_VERSION,
+  type ChatView,
+  type TavernBootstrap,
+  type TavernChatEvent,
+  type TavernMethod,
+  type TavernParams,
+  type TavernResult,
+  type TavernRpcRequest,
+  type WorkerToMain,
+} from '@dsc/contracts'
+
+/** One in-flight RPC call: resolved by the matching `tavern.rpc.result` message. */
+interface PendingRequest {
+  readonly resolve: (value: unknown) => void
+  readonly reject: (reason: Error) => void
+}
+
+type ChatEventListener = (event: TavernChatEvent) => void
+
+let workerInstance: Worker | null = null
+let requestCounter = 0
+const pending = new Map<string, PendingRequest>()
+const chatListeners = new Set<ChatEventListener>()
+
+const settle = (message: WorkerToMain): void => {
+  if (message.type !== 'tavern.rpc.result') {
+    return
+  }
+  const entry = pending.get(message.id)
+  if (entry === undefined) {
+    return
+  }
+  pending.delete(message.id)
+  if (message.ok) {
+    entry.resolve(message.value as unknown)
+    return
+  }
+  entry.reject(new Error(message.error))
+}
+
+const dispatchChatEvent = (message: WorkerToMain): void => {
+  switch (message.type) {
+    case 'tavern.chat.delta':
+    case 'tavern.chat.finished':
+    case 'tavern.chat.aborted':
+    case 'tavern.chat.failed':
+      for (const listener of [...chatListeners]) {
+        listener(message)
+      }
+      return
+    default:
+      return
+  }
+}
+
+const handleMessage = (event: MessageEvent<WorkerToMain>): void => {
+  settle(event.data)
+  dispatchChatEvent(event.data)
+}
+
+/** Lazily creates the single Tavern worker; the page never talks to it directly. */
+const getWorker = (): Worker => {
+  if (workerInstance === null) {
+    workerInstance = new Worker(new URL('./tavernWorker.ts', import.meta.url), { type: 'module' })
+    workerInstance.addEventListener('message', handleMessage)
+  }
+  return workerInstance
+}
+
+/**
+ * Sends one typed request and resolves with the RPC value.
+ * The worker's `value` is untyped on the wire, so the cast is the single place that
+ * asserts the frozen `TavernMethodMap` result type.
+ */
+const request = <M extends TavernMethod>(
+  method: M,
+  params: TavernParams<M>
+): Promise<TavernResult<M>> => {
+  requestCounter += 1
+  const id = `rpc-${String(requestCounter)}`
+  const { promise, resolve, reject } = Promise.withResolvers<TavernResult<M>>()
+  const worker = getWorker()
+  pending.set(id, {
+    resolve: (value) => {
+      resolve(value as TavernResult<M>)
+    },
+    reject,
+  })
+  const message: TavernRpcRequest = {
+    type: 'tavern.rpc',
+    protocol: PROTOCOL_VERSION,
+    id,
+    method,
+    params,
+  }
+  try {
+    worker.postMessage(message)
+  } catch (cause) {
+    pending.delete(id)
+    reject(cause instanceof Error ? cause : new Error(String(cause)))
+  }
+  return promise
+}
+
+/** Subscribes to streamed chat events; returns an unsubscribe function. */
+const subscribeChatEvents = (listener: ChatEventListener): (() => void) => {
+  chatListeners.add(listener)
+  return () => {
+    chatListeners.delete(listener)
+  }
+}
+
+export const tavernRpc = {
+  bootstrap: (): Promise<TavernBootstrap> => request('bootstrap', null),
+
+  importCharacter: (bytes: Uint8Array): Promise<TavernResult<'character.import'>> =>
+    request('character.import', { bytes }),
+
+  createChat: (params: TavernParams<'chat.create'>): Promise<ChatView> =>
+    request('chat.create', params),
+
+  listChats: (character: string): Promise<readonly ChatView[]> =>
+    request('chat.list', { character }),
+
+  readChat: (character: string, chatId: string): Promise<ChatView> =>
+    request('chat.read', { character, chatId }),
+
+  sendChat: (params: TavernParams<'chat.send'>): Promise<null> => request('chat.send', params),
+
+  regenerateChat: (params: TavernParams<'chat.regenerate'>): Promise<null> =>
+    request('chat.regenerate', params),
+
+  continueChat: (params: TavernParams<'chat.continue'>): Promise<null> =>
+    request('chat.continue', params),
+
+  swipeChat: (params: TavernParams<'chat.swipe'>): Promise<ChatView> =>
+    request('chat.swipe', params),
+
+  abortChat: (runId: string): Promise<null> => request('chat.abort', { runId }),
+
+  subscribeChatEvents,
+}

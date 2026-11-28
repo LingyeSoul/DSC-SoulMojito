@@ -102,3 +102,14 @@
   gap: 8px;
   margin: 6px 10px 10px;
 }
+
+.unsupported {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  color: var(--dsw-alias-label-caption);
+  opacity: 0.5;
+  cursor: not-allowed;
+}

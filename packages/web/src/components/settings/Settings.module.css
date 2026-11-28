@@ -500,3 +500,42 @@
     max-width: 100%;
   }
 }
+
+.fieldHint {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  span {
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--dsw-alias-label-tertiary);
+  }
+
+  input {
+    box-sizing: border-box;
+    height: var(--ds-control-height-l);
+    padding: 0 14px;
+    border-radius: 12px;
+    border: 1px solid var(--dsw-alias-border-l2);
+    background: transparent;
+    color: var(--dsw-alias-label-primary);
+    font: inherit;
+    outline: none;
+    caret-color: var(--dsw-alias-brand-text);
+
+    &:focus {
+      border-color: var(--dsw-alias-brand-primary);
+    }
+
+    &::placeholder {
+      color: var(--dsw-alias-label-caption);
+    }
+  }
+}
