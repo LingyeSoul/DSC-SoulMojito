@@ -1,0 +1,134 @@
+/**
+ * Wire contract between the main thread and the browser runtime worker.
+ * This file is the single source of truth for both sides; bump
+ * `PROTOCOL_VERSION` when a message shape changes incompatibly.
+ */
+
+export const PROTOCOL_VERSION = 1 as const
+
+export interface OpenAiCompatibleProvider {
+  readonly kind: 'openai-compatible'
+  readonly baseUrl: string
+  readonly apiKey: string
+  readonly model: string
+  readonly temperature: number
+  readonly maxTokens: number
+}
+
+export interface FauxProvider {
+  readonly kind: 'faux'
+  readonly scenario: 'tools' | 'slow'
+}
+
+export type AgentProvider = OpenAiCompatibleProvider | FauxProvider
+
+export interface CanonicalContextInput {
+  readonly characterName: string
+  readonly persona: string
+  readonly worldInfo: string
+  readonly instructions: string
+}
+
+export interface AgentRunRequest {
+  readonly type: 'agent.run'
+  readonly protocol: typeof PROTOCOL_VERSION
+  readonly runId: string
+  readonly prompt: string
+  readonly provider: AgentProvider
+  readonly canonicalContext: CanonicalContextInput
+}
+
+export interface AgentAbortRequest {
+  readonly type: 'agent.abort'
+  readonly protocol: typeof PROTOCOL_VERSION
+  readonly runId: string
+}
+
+export interface StorageProbeRequest {
+  readonly type: 'storage.probe'
+  readonly protocol: typeof PROTOCOL_VERSION
+  readonly probeId: string
+}
+
+export type MainToWorker = AgentRunRequest | AgentAbortRequest | StorageProbeRequest
+
+export type ToolExecutionPhase = 'start' | 'update' | 'end'
+
+export interface ToolExecutionEvent {
+  readonly type: 'tool.execution'
+  readonly protocol: typeof PROTOCOL_VERSION
+  readonly runId: string
+  readonly callId: string
+  readonly toolName: string
+  readonly phase: ToolExecutionPhase
+  readonly args: Readonly<Record<string, unknown>>
+  readonly partialResult: string | null
+  readonly result: string | null
+  readonly isError: boolean
+  readonly durationMs: number | null
+}
+
+export interface AgentTextDelta {
+  readonly type: 'agent.text'
+  readonly protocol: typeof PROTOCOL_VERSION
+  readonly runId: string
+  readonly delta: string
+}
+
+export interface AgentContextEvent {
+  readonly type: 'agent.context'
+  readonly protocol: typeof PROTOCOL_VERSION
+  readonly runId: string
+  readonly canonicalPrompt: string
+}
+
+export interface AgentAborted {
+  readonly type: 'agent.aborted'
+  readonly protocol: typeof PROTOCOL_VERSION
+  readonly runId: string
+  readonly reason: string
+}
+
+export interface AgentFinished {
+  readonly type: 'agent.finished'
+  readonly protocol: typeof PROTOCOL_VERSION
+  readonly runId: string
+  readonly text: string
+}
+
+export interface AgentFailed {
+  readonly type: 'agent.failed'
+  readonly protocol: typeof PROTOCOL_VERSION
+  readonly runId: string
+  readonly message: string
+}
+
+export type AgentEvent =
+  | ToolExecutionEvent
+  | AgentTextDelta
+  | AgentContextEvent
+  | AgentAborted
+  | AgentFinished
+  | AgentFailed
+
+export interface StorageProbeCheck {
+  readonly name: string
+  readonly passed: boolean
+  readonly detail: string
+}
+
+export interface StorageProbeResult {
+  readonly type: 'storage.result'
+  readonly protocol: typeof PROTOCOL_VERSION
+  readonly probeId: string
+  readonly checks: readonly StorageProbeCheck[]
+  readonly error: string | null
+}
+
+export type WorkerToMain = AgentEvent | StorageProbeResult
+
+export const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+
+export const hasProtocol = (value: unknown): boolean =>
+  isRecord(value) && value.protocol === PROTOCOL_VERSION

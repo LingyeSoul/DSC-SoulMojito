@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "target": "ESNext",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "jsx": "react-jsx",
+    "noEmit": true,
+    "isolatedModules": true,
+    "lib": ["DOM", "DOM.Iterable", "ESNext"],
+    "types": ["node"],
+    "allowSyntheticDefaultImports": true,
+    "skipLibCheck": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitAny": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "useUnknownInCatchVariables": true
+  },
+  "include": ["src", "rspack.config.ts"],
+  // Build-time worker entry: it only registers the runtime side effects. Its own dependency
+  // graph is validated by @dsc/browser-runtime, so web's noUnusedLocals/noImplicitReturns
+  // must not be applied to another package's sources.
+  "exclude": ["node_modules", "src/spike/agentWorker.ts"]
+}

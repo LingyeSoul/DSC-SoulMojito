@@ -1,0 +1,105 @@
+import type {
+  AgentProvider,
+  CanonicalContextInput,
+  MainToWorker,
+  OpenAiCompatibleProvider,
+} from '@dsc/contracts'
+import { PROTOCOL_VERSION, isRecord } from '@dsc/contracts'
+
+const requireString = (record: Readonly<Record<string, unknown>>, field: string, context: string): string => {
+  const value = record[field]
+  if (typeof value !== 'string') {
+    throw new Error(`${context}: field "${field}" must be a string`)
+  }
+  return value
+}
+
+const requireNumber = (record: Readonly<Record<string, unknown>>, field: string, context: string): number => {
+  const value = record[field]
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new Error(`${context}: field "${field}" must be a finite number`)
+  }
+  return value
+}
+
+const parseProvider = (value: unknown): AgentProvider => {
+  if (!isRecord(value)) {
+    throw new Error('agent.run: provider must be an object')
+  }
+  const kind = requireString(value, 'kind', 'agent.run.provider')
+  if (kind === 'faux') {
+    const scenario = requireString(value, 'scenario', 'agent.run.provider')
+    if (scenario !== 'tools' && scenario !== 'slow') {
+      throw new Error(`agent.run.provider: unknown faux scenario "${scenario}"`)
+    }
+    return { kind: 'faux', scenario }
+  }
+  if (kind === 'openai-compatible') {
+    const provider: OpenAiCompatibleProvider = {
+      kind,
+      baseUrl: requireString(value, 'baseUrl', 'agent.run.provider'),
+      apiKey: requireString(value, 'apiKey', 'agent.run.provider'),
+      model: requireString(value, 'model', 'agent.run.provider'),
+      temperature: requireNumber(value, 'temperature', 'agent.run.provider'),
+      maxTokens: requireNumber(value, 'maxTokens', 'agent.run.provider'),
+    }
+    if (provider.baseUrl.length === 0 || provider.model.length === 0) {
+      throw new Error('agent.run.provider: baseUrl and model must be non-empty')
+    }
+    if (provider.apiKey.length === 0) {
+      throw new Error('agent.run.provider: apiKey is required for OpenAI-compatible endpoints')
+    }
+    if (!Number.isInteger(provider.maxTokens) || provider.maxTokens <= 0) {
+      throw new Error('agent.run.provider: maxTokens must be a positive integer')
+    }
+    return provider
+  }
+  throw new Error(`agent.run.provider: unknown kind "${kind}"`)
+}
+
+const parseCanonicalContext = (value: unknown): CanonicalContextInput => {
+  if (!isRecord(value)) {
+    throw new Error('agent.run: canonicalContext must be an object')
+  }
+  return {
+    characterName: requireString(value, 'characterName', 'agent.run.canonicalContext'),
+    persona: requireString(value, 'persona', 'agent.run.canonicalContext'),
+    worldInfo: requireString(value, 'worldInfo', 'agent.run.canonicalContext'),
+    instructions: requireString(value, 'instructions', 'agent.run.canonicalContext'),
+  }
+}
+
+export const parseMainToWorker = (value: unknown): MainToWorker => {
+  if (!isRecord(value)) {
+    throw new Error('worker message must be an object')
+  }
+  if (value.protocol !== PROTOCOL_VERSION) {
+    throw new Error(`Unsupported protocol version: ${String(value.protocol)}`)
+  }
+  const type = requireString(value, 'type', 'worker message')
+  if (type === 'agent.run') {
+    return {
+      type,
+      protocol: PROTOCOL_VERSION,
+      runId: requireString(value, 'runId', 'agent.run'),
+      prompt: requireString(value, 'prompt', 'agent.run'),
+      provider: parseProvider(value.provider),
+      canonicalContext: parseCanonicalContext(value.canonicalContext),
+    }
+  }
+  if (type === 'agent.abort') {
+    return {
+      type,
+      protocol: PROTOCOL_VERSION,
+      runId: requireString(value, 'runId', 'agent.abort'),
+    }
+  }
+  if (type === 'storage.probe') {
+    return {
+      type,
+      protocol: PROTOCOL_VERSION,
+      probeId: requireString(value, 'probeId', 'storage.probe'),
+    }
+  }
+  throw new Error(`Unknown worker message type: ${type}`)
+}

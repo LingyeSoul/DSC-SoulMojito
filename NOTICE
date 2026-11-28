@@ -1,0 +1,20 @@
+DSC-SoulMojito
+Copyright (C) 2026 DSC-SoulMojito contributors
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. See LICENSE.
+
+Third-party components:
+
+- packages/web is forked from deepseek-ai/chat-demo (MIT). The upstream license
+  text is kept at packages/web/LICENSE.
+- @earendil-works/pi-ai, @earendil-works/pi-agent-core and
+  @earendil-works/pi-schema are MIT-licensed. Their license texts ship inside
+  the published npm packages.
+- React, React DOM and the remaining npm dependencies keep their own licenses;
+  see each package's LICENSE file.
+
+No third-party character cards, world books, chat logs, API keys or private
+assets are distributed with this repository.
