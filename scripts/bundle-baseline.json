@@ -1,0 +1,7 @@
+{
+  "upstreamChatDemoCommit": "cdf9617",
+  "upstreamReact": "19.3.1",
+  "upstreamMainBytes": 557884,
+  "policy": "initial JS <= 1.5x upstream chat-demo main bundle",
+  "maxMainBytes": 836826
+}

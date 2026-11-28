@@ -1,5 +1,5 @@
 import { Agent } from '@earendil-works/pi-agent-core'
-import type { AgentMessage } from '@earendil-works/pi-agent-core'
+import type { AgentMessage, AgentTool } from '@earendil-works/pi-agent-core'
 import type { SystemMessage } from '@earendil-works/pi-ai'
 import type { AgentEvent, AgentProvider, CanonicalContextInput } from '@dsc/contracts'
 import { isRecord } from '@dsc/contracts'
@@ -18,6 +18,7 @@ export interface AgentRunOptions {
   readonly writer: AtomicWriter
   readonly basePath: string
   readonly emit: (event: AgentEvent) => void
+  readonly tavernTools?: readonly AgentTool<object>[]
 }
 
 export interface AgentRunHandle {
@@ -36,7 +37,8 @@ export const startAgentRun = (options: AgentRunOptions): AgentRunHandle => {
   const { runId, emit } = options
   const canonicalPrompt = buildCanonicalPrompt(options.canonicalContext)
   const { model, streamFn } = createProviderRuntime(options.provider)
-  const { tools } = createStoreTools(options.fs, options.writer, options.basePath)
+  const { tools: storeTools } = createStoreTools(options.fs, options.writer, options.basePath)
+  const tools = [...(options.tavernTools ?? storeTools)]
   let contextEmitted = false
   let abortRequested = false
   let settled = false

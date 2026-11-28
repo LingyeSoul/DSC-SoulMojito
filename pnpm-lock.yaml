@@ -178,9 +178,15 @@ importers:
       '@playwright/test':
         specifier: 1.65.1
         version: 1.65.1
+      '@types/node':
+        specifier: 24.10.1
+        version: 24.10.1
       typescript:
         specifier: 7.0.2
         version: 7.0.2
+      typescript-vendor:
+        specifier: npm:typescript@5.6.3
+        version: typescript@5.6.3
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@types/node@24.10.1)(vite@8.4.0(@types/node@24.10.1))
@@ -190,6 +196,24 @@ importers:
       '@dsc/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@dsh-soulmojito/format':
+        specifier: workspace:*
+        version: link:../../vendor/dsh-soulmojito/tavern-format
+      '@dsh-soulmojito/jsr':
+        specifier: workspace:*
+        version: link:../../vendor/dsh-soulmojito/tavern-jsr
+      '@dsh-soulmojito/lore':
+        specifier: workspace:*
+        version: link:../../vendor/dsh-soulmojito/tavern-lore
+      '@dsh-soulmojito/macros':
+        specifier: workspace:*
+        version: link:../../vendor/dsh-soulmojito/tavern-macros
+      '@dsh-soulmojito/pipeline':
+        specifier: workspace:*
+        version: link:../../vendor/dsh-soulmojito/tavern-pipeline
+      '@dsh-soulmojito/script':
+        specifier: workspace:*
+        version: link:../../vendor/dsh-soulmojito/tavern-script
       '@earendil-works/pi-agent-core':
         specifier: 1.7.0
         version: 1.7.0(@smithy/signature-v4@5.7.5)(google-auth-library@10.9.1)(ws@8.23.0)
@@ -220,6 +244,30 @@ importers:
         version: 5.1.2(@types/node@24.10.1)(vite@8.4.0(@types/node@24.10.1))
 
   packages/contracts: {}
+
+  packages/panel:
+    devDependencies:
+      '@types/node':
+        specifier: 24.10.1
+        version: 24.10.1
+      '@types/react':
+        specifier: 19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@24.10.1)(vite@8.4.0(@types/node@24.10.1))
 
   packages/web:
     dependencies:
@@ -317,6 +365,33 @@ importers:
       typescript:
         specifier: 7.0.2
         version: 7.0.2
+
+  vendor/dsh-soulmojito/tavern-format:
+    dependencies:
+      fflate:
+        specifier: ^0.8.0
+        version: 0.8.3
+
+  vendor/dsh-soulmojito/tavern-jsr: {}
+
+  vendor/dsh-soulmojito/tavern-lore: {}
+
+  vendor/dsh-soulmojito/tavern-macros: {}
+
+  vendor/dsh-soulmojito/tavern-pipeline:
+    dependencies:
+      '@dsh-soulmojito/format':
+        specifier: workspace:*
+        version: link:../tavern-format
+
+  vendor/dsh-soulmojito/tavern-script:
+    dependencies:
+      '@dsh-soulmojito/format':
+        specifier: workspace:*
+        version: link:../tavern-format
+      '@dsh-soulmojito/lore':
+        specifier: workspace:*
+        version: link:../tavern-lore
 
 packages:
 
@@ -2169,6 +2244,11 @@ packages:
 
   tslib@2.9.1:
     resolution: {integrity: sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==}
+
+  typescript@5.6.3:
+    resolution: {integrity: sha512-hjcS1mhfuyi4WW8IWtjP7brDrG2cuDZukyrYrSauoXGNgx0S7zceP07adYkJycEr56BOUTNPzbInooiN3fn1qw==}
+    engines: {node: '>=14.17'}
+    hasBin: true
 
   typescript@7.0.2:
     resolution: {integrity: sha512-8FYau96o3NKOhbjKi/qNvG/W5jhzxkbdm5sj9AbZ/5T5sWqn3hJgLfGx27sRKZWTvyzCP8dLRBTf5tBTSRVUNA==}
@@ -4313,6 +4393,8 @@ snapshots:
   ts-dedent@2.3.0: {}
 
   tslib@2.9.1: {}
+
+  typescript@5.6.3: {}
 
   typescript@7.0.2:
     optionalDependencies:

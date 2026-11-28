@@ -1,0 +1,89 @@
+{
+  "upstream": "DSH-SoulMojito",
+  "commit": "4b1d7e1cbabfdef171e5af0c23daa7b438bdcff7",
+  "packages": {
+    "tavern-format": {
+      "package.json": "0b541e8565f8fc2436289538aebae731a7268cf112537cbf6157a7840ef60c92",
+      "src/card.ts": "42f82b36672a6a1e1268d2ffadaf67fae9e1865ef922181ee57b8541ff6d697f",
+      "src/charx.ts": "b5c76a918a010f98e4fba05ea87a621d76623fa3470d237bf66bcd2ccfdbd95c",
+      "src/chat.ts": "102e60c391f6e6eece17e2e5fe489618b42c6d4b60ab5d680f2a8bd524c20cdf",
+      "src/group.ts": "0a7f569efbb1eba7c1115612dd047a79408f9affac1076160bc9770db3657527",
+      "src/index.ts": "7c4a20ab7c710a519e0f289464a6d8187906cb76166f9edd1e4b66d38c5f2159",
+      "src/png.ts": "d6282a92cf62915e92300ee97d2e325266af59c08fdab3ffcd717986ecde94bd",
+      "src/preset.ts": "d3c7ad330d171e544fa82a47133f83dbfa6a904729aa572d6192bf43056e87ab",
+      "src/regex-script.ts": "58c2a2ad0e58508b8ef411af0c1951bea7fa3e6f5f4c22d376c1671c5fc813da",
+      "src/roundtrip.ts": "c039d8f3aa072227dd5e8d83b4762a770d0835f917d6ab09af3430b9e0637e37",
+      "src/textcompletion.ts": "f334da50da175f2ef24bbc4458a08b1d2e78ec3921db1fadd4924a95a0990a10",
+      "src/types.ts": "06c79924e641e9310a01f1f1d01c55052491763a666db8c124205dac3b8ac81b",
+      "src/worldbook.ts": "027c3b0c278b9772197a8b8629c94d3429d899d8cf78fd8233aabf27ad45b0fe",
+      "src/zip.ts": "2f259170f68ef4af6da1a8888b7606af7c2169984e6c1fba6c7139d53d1d4af3",
+      "tests/card.spec.ts": "d3f80a4ab4fb3a0c618594d7a2b32b52b6e930d2833e34ae76c86afa9debe8f4",
+      "tests/charx.spec.ts": "fcbb82eec96efdef602228f3cc9095b2bf879b7e97f626a60073ce87f095d54b",
+      "tests/chat.spec.ts": "2c0a8d30e044f5590fa7bd31ab0bf77a4750a9ae62052b03f44aa1e621072d2b",
+      "tests/fixtures/preset-Default.json": "a6d38d645ec3ea6096402b29e86f282af36e34e30f9a0876c31660d147d9892b",
+      "tests/group.spec.ts": "653684b27c014c3f6f22913fc07aa3f838d1949b673ab165feee8053c28eea34",
+      "tests/helpers/synthetic.ts": "85286584fd9e06a74794ac568013d17f93828a2d703139b1b0d51475f51df956",
+      "tests/png.spec.ts": "182f1c70af32461287277f38b8818e733a617f6c98397e21a840d9ebf2f7b287",
+      "tests/preset.spec.ts": "dfcb2f8c86482a1fcfd241ccaee71f76cafbcd0be35e8cae9fb00a404ccf4a70",
+      "tests/regex-script.spec.ts": "9c48461c102afb75ba0f2a58433c62c9ef96697b4370dfab7e487a085d9e03d3",
+      "tests/textcompletion.spec.ts": "dfe0d572238a1fab67d553e2c2f4c6305597943a7c565188ee86032184fc2439",
+      "tests/worldbook.spec.ts": "d9cafa619d0d4ef7676e3db14af77ddf18449cb6c9692b5323b2f7f3ee9cb83f",
+      "tests/zip-limits.spec.ts": "885cd847b54c6398fa124c0ce8cd4fdb81ac66144aed83d4bbb03bd0dda6acbc",
+      "tests/zip.spec.ts": "b6789445ca59f906f11f060a47651bd408e52a2953539a7d72047e1341f0a66f",
+      "tsconfig.json": "bb1b9c94168604df70b1688acbd7cff10de4f8a4e3f13f7f3b7de0dff5d5caa4"
+    },
+    "tavern-macros": {
+      "package.json": "e126b7ae768c0e92641cf457b46b773ee299a12b351cf0bf2b8dd417612aada8",
+      "src/engine.ts": "983b35b8bb151d8993194efe5f359485b583e61e31a517858e9683d5b3471fa3",
+      "src/host-registry.ts": "4b0698edef6a5afd5ca4fec8175e4104ac980baaf33cb82f2db85a47f446715f",
+      "src/index.ts": "0925ae0e6df7d4e66cd153a131940cfa6ef161f7dd6f51b89e6fe52b1d32923a",
+      "src/random.ts": "11f5f4264d2de10f4223e33ccbb33c1e2f0a727516c37af537c6948cf1fcf9d6",
+      "src/time.ts": "7c1ca2e57748390e0c52aa662c6ade9dbcbc781ead2b6e515f5fc547fcb98ff8",
+      "src/types.ts": "36a84b0460095a5b23b864f89f3cde41e1913bfec7de181d9ac6f8f8f208f009",
+      "tests/host-registry.spec.ts": "7818d8f7dc20289f8759cb5259a66f4eb0fb6e0962da0103c34605fd4ed2e324",
+      "tests/macros.spec.ts": "83bb488c8baa7cd5631e2698f12cea842a6b141e06242c2b495dc9c57679d360",
+      "tsconfig.json": "bb1b9c94168604df70b1688acbd7cff10de4f8a4e3f13f7f3b7de0dff5d5caa4"
+    },
+    "tavern-lore": {
+      "package.json": "b17852b998cea5c3967734741332848c7db7937b982c039c2eee047a23aeb2c2",
+      "src/buffer.ts": "00a2b088c31b1b59064f4f36586ffc110a878d91ef7f05b35820131f57fb54b3",
+      "src/decorators.ts": "12d97b4a9e41c47d28d6ec7264fd2e82523852bf75ea4ba728678c3f63143f35",
+      "src/engine.ts": "29ac2eceb2db1feb81cfc43b0933336d2f851682f02e44df456942fccbff3a6d",
+      "src/entry.ts": "c6fc409df81299be370a56d4a4dbecd7d84cb30208a15f61e28d2e9d632f1f84",
+      "src/groups.ts": "83f5efdefb461a163dad02fa948979f4c1dd8325f0d010d2ba1738d871db6ead",
+      "src/index.ts": "58432a0301d0aad0467d98b2bb8ba4e9ac00bb81185437410b0f22d8f7ea6da4",
+      "src/regex.ts": "0c815d0b984ca7f6c03aeeeb4614524790b8e2f845a4286a613e58d91beddf03",
+      "src/timed.ts": "5f82a12fb3e72f12e30bf7cc4a4c8ce5d8b7d86ea448507903197818146d220d",
+      "src/types.ts": "bd0ed170f334910c956d031b8a0551ca88924c1fa5273ee0c9af9cb1dc0e0fed",
+      "tests/engine.spec.ts": "09359a4f0f1bbc1db9c61091161b990c6c7b94887b66b4eddff68bb4fbc36869",
+      "tests/vectorized.spec.ts": "a8688801a0375db2a28db60829b2e5916a3307ff0503d853f2f5f300641b2e01",
+      "tsconfig.json": "bb1b9c94168604df70b1688acbd7cff10de4f8a4e3f13f7f3b7de0dff5d5caa4"
+    },
+    "tavern-pipeline": {
+      "package.json": "1009dce647e21f06b101d956ff6ed034157aa5a631fdb1753ea1fc9399f3c538",
+      "src/group.ts": "3aa2a1987a2ce20f635a4ef25b7779f4eb31a5bf9041bb52d2ddee0cc86c08d7",
+      "src/index.ts": "d85c8ef7d101c38ebc360c6b2a36689b4ab4fbcf3e0475c49ed914f512c8f4d4",
+      "src/pipeline.ts": "896b24ca52ade593b77486f3709efe58aa123d344081aa0d72b27022db5836b0",
+      "tests/group.spec.ts": "d00b3a9bf1192c3a2dbe2d1a225d2af9ff0ab6730ff597aa4d7c952e755bebc5",
+      "tests/pipeline.spec.ts": "b44ed74d5afe9880bb66a8db7302fd36c6fdd68fd811ae3ffafdaefe6c9ef23f",
+      "tsconfig.json": "bb1b9c94168604df70b1688acbd7cff10de4f8a4e3f13f7f3b7de0dff5d5caa4"
+    },
+    "tavern-script": {
+      "package.json": "cbf11e69395afb1e78e0a200e1b50f254cb435a507f8edbcaab0a0db240025f0",
+      "src/index.ts": "74a5af1b012d4f5c396ebb5b581f105fe530e862714b7b961f2be9fe67705bc2",
+      "src/regex-safety.ts": "b9fdf059ade55363360b7b37304733371fdad04161411896c140458b6cc9932b",
+      "src/regex.ts": "54d3db37df72aff30388e7aa8c31e33d1ad7dcf2873cd71696ed9f3164b9c9c9",
+      "src/stscript.ts": "4f6d93feca60ab59c1c73e346bcb42e0e6a007505535c7984bad5ed5c4ba96d4",
+      "tests/regex.spec.ts": "13bc68fb5b4ec4f3a2ba56b4539be898563e45f3ba965f840acf262608da38ee",
+      "tests/stscript.spec.ts": "a008c8cda3c809bb7cff1ce047485b63db100ea3e14285192f9a7bb4c9ba1aad",
+      "tsconfig.json": "bb1b9c94168604df70b1688acbd7cff10de4f8a4e3f13f7f3b7de0dff5d5caa4"
+    },
+    "tavern-jsr": {
+      "package.json": "d28e4f41b06b5cbdfe60dd748e8098573a4133dcff10ab5a9f844b4fb594b539",
+      "src/client.ts": "ceb58d656f46950b021978f006de543ca4772aa63d20fbea61fab9320ffebd87",
+      "src/index.ts": "aa139885a435470f28319e2966b2e7521984b56810ed1fffca56ebee2ee69566",
+      "tests/runtime.spec.ts": "f50c58d9a4bff8e3cf0eb4d39d5609b30ed9b8579345fbc78c817968571f48b4",
+      "tsconfig.json": "bb1b9c94168604df70b1688acbd7cff10de4f8a4e3f13f7f3b7de0dff5d5caa4"
+    }
+  }
+}

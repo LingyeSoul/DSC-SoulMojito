@@ -17,7 +17,7 @@ export interface OpenAiCompatibleProvider {
 
 export interface FauxProvider {
   readonly kind: 'faux'
-  readonly scenario: 'tools' | 'slow'
+  readonly scenario: 'tools' | 'slow' | 'chat'
 }
 
 export type AgentProvider = OpenAiCompatibleProvider | FauxProvider
@@ -36,6 +36,10 @@ export interface AgentRunRequest {
   readonly prompt: string
   readonly provider: AgentProvider
   readonly canonicalContext: CanonicalContextInput
+  readonly tavernSession?: {
+    readonly character: string
+    readonly chatId: string
+  }
 }
 
 export interface AgentAbortRequest {
@@ -50,7 +54,7 @@ export interface StorageProbeRequest {
   readonly probeId: string
 }
 
-export type MainToWorker = AgentRunRequest | AgentAbortRequest | StorageProbeRequest
+export type MainToWorker = AgentRunRequest | AgentAbortRequest | StorageProbeRequest | import('./tavern.js').TavernRpcRequest
 
 export type ToolExecutionPhase = 'start' | 'update' | 'end'
 
@@ -125,10 +129,11 @@ export interface StorageProbeResult {
   readonly error: string | null
 }
 
-export type WorkerToMain = AgentEvent | StorageProbeResult
+export type WorkerToMain = AgentEvent | StorageProbeResult | import('./tavern.js').TavernRpcResult | import('./tavern.js').TavernChatEvent
 
 export const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
 
 export const hasProtocol = (value: unknown): boolean =>
   isRecord(value) && value.protocol === PROTOCOL_VERSION
+export * from './tavern.js'

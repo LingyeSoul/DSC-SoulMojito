@@ -29,10 +29,12 @@ export const createConfig = ({
   devServer,
 }: ConfigOptions = {}): Configuration => ({
   mode: dev ? 'development' : 'production',
-  // The chat shell and the contract spike are separate entries with separate bundles
+  // The chat shell, the contract spike and the tavern workspace are separate entries
+  // with separate bundles
   entry: {
     main: './src/main.tsx',
     spike: './src/spike/main.tsx',
+    workspace: './src/workspace/main.tsx',
   },
   output: {
     path: path.resolve(root, 'dist'),
@@ -100,6 +102,13 @@ export const createConfig = ({
       template: './src/spike/index.html',
       filename: 'spike.html',
       chunks: ['spike'],
+      scriptLoading: 'defer',
+      meta: { 'application-version': version },
+    }),
+    new rspack.HtmlRspackPlugin({
+      template: './src/workspace/index.html',
+      filename: 'workspace.html',
+      chunks: ['workspace'],
       scriptLoading: 'defer',
       meta: { 'application-version': version },
     }),

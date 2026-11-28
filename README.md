@@ -2,7 +2,7 @@
 
 浏览器内运行的角色扮演工作台：以 `chat-demo` 的 React 界面为壳，以 `pi` 的 Agent 循环为内核，复用 `DSH-SoulMojito` 的角色卡、世界书、预设、聊天与工具逻辑。
 
-> 状态：设计阶段（2026-11-28），P0 预研进行中。仓库已有 `chat-demo` fork 骨架；P0 四项 spike 未全部通过前不进入 P1，也不宣称实现完成。
+> 状态：v1 主链路可运行（2026-11-28）。`/workspace.html` 已支持资产导入、ST 提示词装配、OpenAI 兼容流式聊天、swipe/regenerate 与 OPFS 持久化；能力边界见[能力矩阵](docs/05-capability-matrix.md)。JSR/EJS/多 provider 配置集等未接线项不宣称完成。
 
 ## 目标
 
@@ -23,13 +23,16 @@ IM（QQ / 微信 / OneBot）、自更新、本地 ONNX embedding、EJS Prompt Te
 | [实现说明](docs/02-implementation-spec.md) | 架构、契约、数据真源、pi 适配、UI / 构建 / 安全 |
 | [参考说明](docs/03-references.md) | 上游证据、版本、许可证、复核命令 |
 | [P0 预研报告](docs/04-p0-report.md) | 四项 spike 的实测证据、缺口与风险 |
+| [能力矩阵](docs/05-capability-matrix.md) | 当前可用链路、未接线能力、浏览器支持与运行命令 |
+| [升级说明](docs/06-upgrade-notes.md) | 上游 pin、vendor 同步、升级复核命令 |
+| [执行状态](docs/07-execution-status.md) | 各阶段状态、证据、刻意偏离与剩余工作 |
 
 ## 关键决策
 
 1. **运行时**：`pi-agent-core` + `pi-ai` 在浏览器 Worker 内运行；不使用 Node 版 `pi-coding-agent`。
 2. **真源**：聊天与资产由 `TavernStore`（OPFS）拥有；pi Agent 只是运行时，不持久化会话。
-3. **界面**：fork `chat-demo` 作为壳，替换其服务层；SoulMojito 面板通过宿主垫片挂载。
-4. **复用**：HTTP 路由层原样进 Worker；纯核心包与 DSH 插件共享，禁止复制后各改各的。
+3. **界面**：`packages/web` 保留 chat-demo fork 与主题；v1 主链使用新的 `workspace` 页面，避免把未验证的 chat-demo 服务层直接搬进主链。
+4. **复用**：vendor `tavern-format/macros/lore/pipeline/script/jsr` 纯核心（哈希清单）；浏览器宿主使用 typed RPC + OPFS，不搬 31 个 Node HTTP 路由。
 5. **对照**：DSH 插件保留为 parity oracle；同一夹具的提示词与行为对齐是发布门禁。
 6. **供应商**：OpenAI 兼容端点为一等公民，用户自填 Base URL、API key 与模型；浏览器直连，密钥只进 IndexedDB，CORS 被拒时明确报错，不做隐藏中继。
 
@@ -37,16 +40,18 @@ IM（QQ / 微信 / OneBot）、自更新、本地 ONNX embedding、EJS Prompt Te
 
 ```text
 packages/
-  web/               # chat-demo fork（React 19）
+  web/               # chat-demo fork（React 19）+ workspace 主链
   panel/             # SoulMojito 面板宿主垫片与挂载
-  browser-runtime/   # Worker：存储垫片、pi 宿主适配、HTTP 桥
+  browser-runtime/   # Worker：OPFS、Tavern store、pi 适配、typed RPC
   contracts/         # API 与宿主契约类型
+vendor/
+  dsh-soulmojito/    # 纯核心 vendor + manifest.json
 docs/
 ```
 
 ## 下一步
 
-P0 预研（2 周）：OPFS 存储语义、Worker 内 pi Agent、`prepareRequest` 规范上下文、chat-demo 工具步渲染。四条全部通过才进入 P1。
+按[能力矩阵](docs/05-capability-matrix.md)收口 P4/P5/P6：JSR iframe、EJS 关闭说明、多 provider 配置集、真机 Safari 与备份 ZIP；未接线项在 UI/文档中明示。
 
 ## 许可证
 

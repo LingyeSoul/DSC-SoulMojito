@@ -17,7 +17,13 @@
     "@earendil-works/pi-agent-core": "1.7.0",
     "@earendil-works/pi-ai": "1.7.0",
     "@earendil-works/pi-schema": "1.7.0",
-    "@noble/hashes": "2.4.0"
+    "@noble/hashes": "2.4.0",
+    "@dsh-soulmojito/format": "workspace:*",
+    "@dsh-soulmojito/macros": "workspace:*",
+    "@dsh-soulmojito/lore": "workspace:*",
+    "@dsh-soulmojito/pipeline": "workspace:*",
+    "@dsh-soulmojito/script": "workspace:*",
+    "@dsh-soulmojito/jsr": "workspace:*"
   },
   "devDependencies": {
     "@rspack/cli": "2.0.2",

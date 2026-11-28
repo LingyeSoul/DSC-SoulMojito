@@ -201,6 +201,9 @@ export const SpikePage = () => {
         setProbePending(false)
         return
       }
+      if (message.type === 'tavern.rpc.result' || message.type.startsWith('tavern.chat.')) {
+        return
+      }
       if (message.runId !== activeRunIdRef.current) {
         return
       }

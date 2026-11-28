@@ -1,0 +1,11 @@
+<!-- dsc:main -->
+Answer in one short sentence.
+<!-- dsc:worldInfoBefore -->
+A lamp burns somewhere.
+<!-- dsc:charDescription -->
+A sailor with a map.
+<!-- dsc:scenario -->
+A beach at night.
+<!-- dsc:chatHistory -->
+Robin: Hello.
+Mira Voss: Hello.

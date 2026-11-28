@@ -22,5 +22,5 @@
   // Build-time worker entry: it only registers the runtime side effects. Its own dependency
   // graph is validated by @dsc/browser-runtime, so web's noUnusedLocals/noImplicitReturns
   // must not be applied to another package's sources.
-  "exclude": ["node_modules", "src/spike/agentWorker.ts"]
+  "exclude": ["node_modules", "src/spike/agentWorker.ts", "src/workspace/workspaceWorker.ts"]
 }

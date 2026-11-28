@@ -264,10 +264,15 @@ const handleCompletions = async (
   res.writeHead(200, SSE_HEADERS)
   res.flushHeaders()
 
-  if (hasToolResult(body.messages)) {
-    await streamTextTurn(res, id, created, model)
+  const hasTools = Array.isArray(body.tools) && body.tools.length > 0
+  if (hasTools) {
+    if (hasToolResult(body.messages)) {
+      await streamTextTurn(res, id, created, model)
+    } else {
+      await streamToolCallTurn(res, id, created, model)
+    }
   } else {
-    await streamToolCallTurn(res, id, created, model)
+    await streamTextTurn(res, id, created, model)
   }
 
   if (!res.destroyed && !res.writableEnded) {

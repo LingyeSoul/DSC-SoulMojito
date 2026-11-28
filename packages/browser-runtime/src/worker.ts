@@ -7,6 +7,10 @@ import { createOpfsFs, createOpfsRoot } from './fs/opfs.js'
 import type { LockManagerLike, TavernFs } from './fs/types.js'
 import { parseMainToWorker } from './protocol/validate.js'
 import { runStorageProbe } from './storage/probe.js'
+import { handleTavernRpc } from './tavern/rpc.js'
+import type { TavernContext } from './tavern/store.js'
+import { ensureTavernDirs } from './tavern/store.js'
+import { createTavernTools } from './tavern/tools.js'
 
 const workerScope = self as unknown as DedicatedWorkerGlobalScope
 const activeRuns = new Map<string, AgentRunHandle>()
@@ -50,6 +54,31 @@ const getStore = (): Promise<TavernFs> => {
   return storePromise
 }
 
+let tavernContextPromise: Promise<TavernContext> | null = null
+const initializeTavernContext = async (): Promise<TavernContext> => {
+  const fs = await getStore()
+  const context: TavernContext = {
+    fs,
+    writer: createAtomicWriter({
+      fs,
+      lockManager: getLockManager(),
+      tabId: `tavern.${crypto.randomUUID()}`,
+    }),
+    root: 'dsc',
+  }
+  await ensureTavernDirs(context)
+  return context
+}
+const getTavernContext = (): Promise<TavernContext> => {
+  if (tavernContextPromise === null) {
+    tavernContextPromise = initializeTavernContext().catch((error: unknown) => {
+      tavernContextPromise = null
+      throw error
+    })
+  }
+  return tavernContextPromise
+}
+
 const handleRun = async (message: Extract<MainToWorker, { type: 'agent.run' }>): Promise<void> => {
   const fs = await getStore()
   const writer = createAtomicWriter({
@@ -66,6 +95,15 @@ const handleRun = async (message: Extract<MainToWorker, { type: 'agent.run' }>):
     writer,
     basePath: 'probe',
     emit: post,
+    ...(message.tavernSession === undefined
+      ? {}
+      : {
+          tavernTools: createTavernTools(
+            await getTavernContext(),
+            message.tavernSession.character,
+            message.tavernSession.chatId
+          ),
+        }),
   })
   activeRuns.set(message.runId, handle)
   if (pendingAborts.delete(message.runId)) {
@@ -117,6 +155,10 @@ const handle = async (message: MainToWorker): Promise<void> => {
   }
   if (message.type === 'storage.probe') {
     await handleProbe(message)
+    return
+  }
+  if (message.type === 'tavern.rpc') {
+    await handleTavernRpc(message, { getContext: getTavernContext, post })
     return
   }
   try {

@@ -30,10 +30,10 @@ export const createOpenAiCompatibleRuntime = (
       throw new Error(`openai-compatible runtime received model api "${modelArgument.api}"`)
     }
     return openAiCompletionsStreamSimple(modelArgument as Model<'openai-completions'>, context, {
-      ...options,
+      ...(options ?? {}),
       apiKey: provider.apiKey,
-      temperature: provider.temperature,
-      maxTokens: provider.maxTokens,
+      temperature: options?.temperature ?? provider.temperature,
+      maxTokens: options?.maxTokens ?? provider.maxTokens,
     })
   }
   return { model, streamFn }
@@ -54,17 +54,19 @@ export const createFauxRuntime = (
   faux.setResponses(
     provider.scenario === 'slow'
       ? [fauxAssistantMessage(SLOW_TEXT)]
-      : [
-          fauxAssistantMessage(
-            [
-              fauxToolCall('store_write', { path: 'agent/faux.txt', text: TOOL_TEXT }),
-              fauxToolCall('store_read', { path: 'agent/faux.txt' }),
-              fauxToolCall('store_hash', { text: TOOL_TEXT }),
-            ],
-            { stopReason: 'toolUse' }
-          ),
-          fauxAssistantMessage('faux tool loop complete'),
-        ]
+      : provider.scenario === 'chat'
+        ? [fauxAssistantMessage('Hello from faux chat.')]
+        : [
+            fauxAssistantMessage(
+              [
+                fauxToolCall('store_write', { path: 'agent/faux.txt', text: TOOL_TEXT }),
+                fauxToolCall('store_read', { path: 'agent/faux.txt' }),
+                fauxToolCall('store_hash', { text: TOOL_TEXT }),
+              ],
+              { stopReason: 'toolUse' }
+            ),
+            fauxAssistantMessage('faux tool loop complete'),
+          ]
   )
   return { model: faux.getModel(), streamFn: faux.provider.streamSimple }
 }
