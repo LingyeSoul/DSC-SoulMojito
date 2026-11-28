@@ -118,6 +118,13 @@ const newestChat = (chats: readonly ChatView[]): ChatView | null => {
 
 const isUserMessage = (message: ChatMessageView): boolean => message.isUser
 
+/** Copies bytes into a plain ArrayBuffer so Blob accepts a worker transfer result. */
+const toArrayBuffer = (bytes: Uint8Array): ArrayBuffer => {
+  const copy = new Uint8Array(bytes.length)
+  copy.set(bytes)
+  return copy.buffer
+}
+
 /** Starts a browser download for `blob` and releases the object URL once the click is handled. */
 const downloadFile = (fileName: string, blob: Blob): void => {
   const url = URL.createObjectURL(blob)
@@ -161,6 +168,7 @@ export const WorkspacePage = () => {
   const [scriptId, setScriptId] = useState('')
   const [scriptOpen, setScriptOpen] = useState(false)
   const [compactNotice, setCompactNotice] = useState('')
+  const [backupNotice, setBackupNotice] = useState('')
   const activeRunRef = useRef<{ readonly runId: string } | null>(null)
   const characterRequestRef = useRef(0)
   const assetRequestRef = useRef(0)
@@ -686,6 +694,40 @@ export const WorkspacePage = () => {
     })().catch((cause: unknown) => {
       setError(errorMessage(cause))
     })
+  }
+
+  const handleExportBackup = () => {
+    setError('')
+    setBackupNotice('')
+    void tavernRpc
+      .exportBackup()
+      .then((result) => {
+        downloadFile(result.fileName, new Blob([toArrayBuffer(result.bytes)], { type: 'application/zip' }))
+      })
+      .catch((cause: unknown) => {
+        setError(errorMessage(cause))
+      })
+  }
+
+  const handleImportBackup = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (file === undefined) {
+      return
+    }
+    setError('')
+    setBackupNotice('')
+    void file
+      .arrayBuffer()
+      .then(async (buffer) => {
+        const result = await tavernRpc.importBackup(new Uint8Array(buffer))
+        const next = await tavernRpc.bootstrap()
+        await applyBootstrap(next, null)
+        setBackupNotice(`已导入 ${result.imported} 个文件，并重新载入资产。`)
+      })
+      .catch((cause: unknown) => {
+        setError(errorMessage(cause))
+      })
   }
 
   const handleCreateChat = () => {
@@ -1227,6 +1269,32 @@ export const WorkspacePage = () => {
                 保存资产
               </button>
             </div>
+            <div className={styles.actions}>
+              <button
+                {...testId('export-backup')}
+                type="button"
+                className={styles.smallButton}
+                onClick={handleExportBackup}
+              >
+                导出整库 ZIP
+              </button>
+              <label className={styles.smallButton} htmlFor="import-backup">
+                导入整库 ZIP
+                <input
+                  {...testId('import-backup')}
+                  id="import-backup"
+                  type="file"
+                  accept=".zip,application/zip"
+                  className={styles.hiddenInput}
+                  onChange={handleImportBackup}
+                />
+              </label>
+            </div>
+            {backupNotice !== '' && (
+              <p className={styles.notice} aria-live="polite">
+                {backupNotice}
+              </p>
+            )}
           </section>
 
           <section className={styles.card}>
@@ -1466,6 +1534,7 @@ export const WorkspacePage = () => {
           card={cardJson}
           chat={activeChat}
           script={selectedScript}
+          provider={toAgentProvider(form)}
           userName={userName}
           onClose={() => {
             setScriptOpen(false)

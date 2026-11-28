@@ -2,7 +2,7 @@
 
 浏览器内运行的角色扮演工作台：以 `/workspace.html` 为 v1 主壳，以 `pi` 的 Agent 循环为内核，复用 `DSH-SoulMojito` 的角色卡、世界书、预设、聊天与工具逻辑；`chat-demo` 保留为上游参考与主题来源。
 
-> 状态：v1 主链路可运行（2026-11-28）。`/workspace.html` 支持资产导入、ST 提示词装配、OpenAI 兼容流式聊天、swipe/regenerate、OPFS 持久化、多 Provider 档案、可复用 Agent 会话与 JSR 卡脚本沙箱；EJS 模板、JSR generate/slash、真机 Safari 与备份 ZIP 仍未接线，不宣称完成。能力边界见[能力矩阵](docs/05-capability-matrix.md)。
+> 状态：v1 主链路可运行（2026-11-28）。`/workspace.html` 支持资产导入、ST 提示词装配与 EJS preset 渲染、OpenAI 兼容流式聊天、swipe/regenerate、OPFS 持久化、多 Provider 档案、可复用 Agent 会话、JSR 卡脚本沙箱（含 generate/abort/slash/template.render）与整库 ZIP 备份/恢复；真机 Safari/WebKit OPFS 仍是上游阻塞。能力边界见[能力矩阵](docs/05-capability-matrix.md)。
 
 ## 目标
 
@@ -51,7 +51,7 @@ docs/
 
 ## 下一步
 
-按[能力矩阵](docs/05-capability-matrix.md)继续收口：EJS 模板关闭说明、JSR generate/slash 宿主操作、真机 Safari 与备份 ZIP；NDJSON/chat-demo 服务层按 `docs/06-upgrade-notes.md` 的决策不再保留第二套传输。
+按[能力矩阵](docs/05-capability-matrix.md)继续收口：真机 Safari/WebKit OPFS、JSR 未实现的 slash 命令与宿主操作；NDJSON/chat-demo 服务层按 `docs/06-upgrade-notes.md` 的决策不再保留第二套传输。
 
 ## 许可证
 

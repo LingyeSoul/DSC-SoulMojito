@@ -9,14 +9,18 @@ import type {
 import { isRecord } from '@dsc/contracts'
 import { RevisionConflictError } from '../fs/atomic.js'
 import { readRevision } from '../store/chat.js'
+import { renderChatTemplate } from '../template/render.js'
+import { renderPresetTemplates, templateVariablesOf } from '../template/prompt.js'
+import { exportTavernBackup, importTavernBackup } from './backup.js'
 import { appendAssistantSwipe, selectSwipe } from './chat-actions.js'
 import { compactChat } from './compaction.js'
 import { createBrowserPluginContext } from './host-context.js'
 import type { HostLogger } from './host-context.js'
 import { createDefaultPreset, DEFAULT_PRESET_NAME } from './default-preset.js'
-import { ChatGenerationAborted } from './generate.js'
+import { ChatGenerationAborted, streamChatCompletion } from './generate.js'
 import type { BuildRequestResult } from './prompt.js'
 import { buildChatRequest } from './prompt.js'
+import { mutateChatMetadata } from './metadata.js'
 import { buildCardScriptDocument, collectCardScripts } from './scripts.js'
 import { parseAgentProvider } from '../protocol/validate.js'
 import type { TavernContext } from './store.js'
@@ -179,19 +183,174 @@ const buildStoredRequest = async (
     summary !== '' && keepRecent !== null && keepRecent > 0
       ? messages.slice(-keepRecent)
       : messages
+  const localVariables = templateVariablesOf(log.header.chat_metadata)
+  const renderedPreset = await renderPresetTemplates({
+    preset,
+    card,
+    worlds,
+    userName: state.userName,
+    persona: state.persona,
+    localVariables,
+    globalVariables: {},
+  })
   return buildChatRequest({
     card,
-    preset,
+    preset: renderedPreset,
     worlds,
     messages: effectiveMessages,
     userName: state.userName,
     personaDescription: state.persona,
     contextSize: params.maxContextTokens,
     maxResponseTokens: params.maxResponseTokens,
-    localVariables: {},
+    localVariables,
     globalVariables: {},
     ...(summary === '' ? {} : { summary }),
   })
+}
+
+const activeScriptGenerations = new Map<string, AbortController>()
+
+const parseScriptMessages = (
+  config: Readonly<Record<string, unknown>>
+): Array<{ readonly role: 'system' | 'user' | 'assistant'; readonly content: string }> => {
+  const raw = config['messages']
+  const messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = []
+  if (Array.isArray(raw)) {
+    for (const entry of raw) {
+      if (!isRecord(entry) || typeof entry['content'] !== 'string') {
+        continue
+      }
+      const role = entry['role']
+      if (role === 'system' || role === 'user' || role === 'assistant') {
+        messages.push({ role, content: entry['content'] })
+      }
+    }
+  }
+  if (messages.length > 0) {
+    return messages
+  }
+  const system = typeof config['system_prompt'] === 'string' ? config['system_prompt'].trim() : ''
+  const prompt =
+    typeof config['prompt'] === 'string'
+      ? config['prompt']
+      : typeof config['user_input'] === 'string'
+        ? config['user_input']
+        : ''
+  if (prompt.trim() === '') {
+    throw new Error('script.generate requires messages or a non-empty prompt/user_input')
+  }
+  return [...(system === '' ? [] : [{ role: 'system' as const, content: system }]), { role: 'user' as const, content: prompt }]
+}
+
+const runScriptGenerate = async (
+  provider: AgentProvider,
+  config: Readonly<Record<string, unknown>>,
+  controller: AbortController
+): Promise<string> => {
+  const generated = await streamChatCompletion({
+    provider,
+    messages: parseScriptMessages(config),
+    sampling: {
+      temperature: provider.kind === 'openai-compatible' ? provider.temperature : null,
+      maxTokens: provider.kind === 'openai-compatible' ? provider.maxTokens : null,
+      topP: null,
+      topK: null,
+      minP: null,
+      repetitionPenalty: null,
+      warnings: [],
+    },
+    signal: controller.signal,
+    onDelta: () => undefined,
+  })
+  return generated.text
+}
+
+const setChatVariableFromSlash = async (
+  ctx: TavernContext,
+  character: string,
+  chatId: string,
+  argument: string
+): Promise<string> => {
+  const separator = argument.indexOf('=')
+  if (separator <= 0) {
+    throw new Error('Usage: /setvar key=value')
+  }
+  const key = argument.slice(0, separator).trim()
+  const raw = argument.slice(separator + 1).trim()
+  let value: unknown = raw
+  try {
+    value = JSON.parse(raw)
+  } catch {
+    // Plain strings are the common case; JSON parsing is best-effort.
+  }
+  await mutateChatMetadata(ctx, character, chatId, (metadata) => ({
+    ...metadata,
+    variables: {
+      ...(isRecord(metadata['variables']) ? metadata['variables'] : {}),
+      [key]: value,
+    },
+  }))
+  return `${key} = ${JSON.stringify(value)}`
+}
+
+const runSlashCommand = async (
+  ctx: TavernContext,
+  character: string,
+  chatId: string,
+  command: string
+): Promise<string> => {
+  const match = /^\/([A-Za-z][\w-]*)(?:\s+([\s\S]*))?$/.exec(command.trim())
+  if (match === null) {
+    throw new Error(`Slash command must start with "/": ${command}`)
+  }
+  const name = match[1] ?? ''
+  const argument = match[2] ?? ''
+  switch (name) {
+    case 'echo':
+      return argument
+    case 'help':
+      return 'Supported slash commands: /echo, /help, /getvar, /setvar, /send, /sys, /stop'
+    case 'getvar': {
+      if (chatId === '') {
+        throw new Error('/getvar requires an open chat')
+      }
+      const log = await readChat(ctx, character, chatId)
+      const variables = isRecord(log.header.chat_metadata['variables'])
+        ? log.header.chat_metadata['variables']
+        : {}
+      return JSON.stringify(variables[argument.trim()] ?? null)
+    }
+    case 'setvar':
+      return setChatVariableFromSlash(ctx, character, chatId, argument)
+    case 'send':
+    case 'sys': {
+      if (chatId === '') {
+        throw new Error(`/${name} requires an open chat`)
+      }
+      const state = await readTavernState(ctx)
+      const { card } = await readCharacter(ctx, character)
+      await appendMessage(ctx, {
+        character,
+        chatId,
+        text: argument,
+        isUser: name === 'send',
+        isSystem: name === 'sys',
+        userName: state.userName,
+        characterName: card.data.name,
+      })
+      return name === 'send' ? 'sent' : 'system message appended'
+    }
+    case 'stop': {
+      let stopped = 0
+      for (const controller of activeScriptGenerations.values()) {
+        controller.abort()
+        stopped += 1
+      }
+      return String(stopped)
+    }
+    default:
+      throw new Error(`Unsupported slash command: /${name}`)
+  }
 }
 
 const runGeneration = async (
@@ -441,6 +600,47 @@ const dispatch = async (
       }
       return { html: buildCardScriptDocument(script, token) }
     }
+    case 'template.render': {
+      const params = requireRecord(request.params, 'template.render.params')
+      const code = requireString(params, 'code', 'template.render.params')
+      const context = requireRecord(params['context'], 'template.render.params.context')
+      const character = requireString(params, 'character', 'template.render.params')
+      const chatId = requireString(params, 'chatId', 'template.render.params')
+      return renderChatTemplate(ctx, { code, context, character, chatId })
+    }
+    case 'script.generate': {
+      const params = requireRecord(request.params, 'script.generate.params')
+      const generationId = requireString(params, 'generationId', 'script.generate.params')
+      if (activeScriptGenerations.has(generationId)) {
+        throw new Error(`Script generation already running: ${generationId}`)
+      }
+      const provider = parseAgentProvider(params['provider'])
+      const config = requireRecord(params['config'], 'script.generate.params.config')
+      const controller = new AbortController()
+      activeScriptGenerations.set(generationId, controller)
+      try {
+        return { text: await runScriptGenerate(provider, config, controller) }
+      } finally {
+        activeScriptGenerations.delete(generationId)
+      }
+    }
+    case 'script.abort': {
+      const params = requireRecord(request.params, 'script.abort.params')
+      const generationId = requireString(params, 'generationId', 'script.abort.params')
+      const controller = activeScriptGenerations.get(generationId)
+      if (controller === undefined) {
+        return { stopped: false }
+      }
+      controller.abort()
+      return { stopped: true }
+    }
+    case 'script.slash': {
+      const params = requireRecord(request.params, 'script.slash.params')
+      const command = requireString(params, 'command', 'script.slash.params')
+      const character = requireString(params, 'character', 'script.slash.params')
+      const chatId = requireString(params, 'chatId', 'script.slash.params')
+      return { output: await runSlashCommand(ctx, character, chatId, command) }
+    }
     case 'world.import': {
       const params = requireRecord(request.params, 'world.import.params')
       const name = requireString(params, 'name', 'world.import.params')
@@ -610,6 +810,19 @@ const dispatch = async (
       const runId = requireString(params, 'runId', 'chat.abort.params')
       activeChats.get(runId)?.abort()
       return null
+    }
+    case 'backup.export':
+      return exportTavernBackup(ctx)
+    case 'backup.import': {
+      const params = requireRecord(request.params, 'backup.import.params')
+      const bytes = params['bytes']
+      if (!(bytes instanceof Uint8Array)) {
+        throw new Error('backup.import.params.bytes must be a Uint8Array')
+      }
+      if (typeof params['replace'] !== 'boolean') {
+        throw new Error('backup.import.params.replace must be a boolean')
+      }
+      return importTavernBackup(ctx, bytes, params['replace'])
     }
   }
 }

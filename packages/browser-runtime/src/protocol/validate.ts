@@ -31,6 +31,10 @@ const TAVERN_METHODS = new Set<TavernMethod>([
   'character.raw',
   'character.scripts',
   'character.scriptDocument',
+  'template.render',
+  'script.generate',
+  'script.abort',
+  'script.slash',
   'world.import',
   'world.export',
   'preset.import',
@@ -45,6 +49,8 @@ const TAVERN_METHODS = new Set<TavernMethod>([
   'chat.continue',
   'chat.impersonate',
   'chat.compact',
+  'backup.export',
+  'backup.import',
 ])
 
 const isTavernMethod = (value: string): value is TavernMethod =>

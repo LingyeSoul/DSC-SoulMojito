@@ -29,6 +29,11 @@ export interface CharacterScriptsView {
   readonly scripts: readonly CharacterScriptView[]
 }
 
+export interface BackupArchiveView {
+  readonly fileName: string
+  readonly bytes: Uint8Array
+}
+
 export interface WorldView {
   readonly name: string
   readonly fileName: string
@@ -101,6 +106,37 @@ export interface TavernMethodMap {
   readonly 'character.scriptDocument': {
     readonly params: { readonly name: string; readonly scriptId: string; readonly token: string }
     readonly result: { readonly html: string }
+  }
+  readonly 'template.render': {
+    readonly params: {
+      readonly code: string
+      readonly context: Readonly<Record<string, unknown>>
+      readonly character: string
+      readonly chatId: string
+    }
+    readonly result: { readonly text: string }
+  }
+  readonly 'script.generate': {
+    readonly params: {
+      readonly generationId: string
+      readonly provider: AgentProvider
+      readonly config: Readonly<Record<string, unknown>>
+      readonly character: string
+      readonly chatId: string
+    }
+    readonly result: { readonly text: string }
+  }
+  readonly 'script.abort': {
+    readonly params: { readonly generationId: string }
+    readonly result: { readonly stopped: boolean }
+  }
+  readonly 'script.slash': {
+    readonly params: {
+      readonly command: string
+      readonly character: string
+      readonly chatId: string
+    }
+    readonly result: { readonly output: string }
   }
   readonly 'world.import': {
     readonly params: { readonly name: string; readonly json: Readonly<Record<string, unknown>> }
@@ -203,6 +239,14 @@ export interface TavernMethodMap {
       readonly maxTokens: number
     }
     readonly result: { readonly summary: string; readonly dropped: number; readonly chat: ChatView }
+  }
+  readonly 'backup.export': {
+    readonly params: null
+    readonly result: BackupArchiveView
+  }
+  readonly 'backup.import': {
+    readonly params: { readonly bytes: Uint8Array; readonly replace: boolean }
+    readonly result: { readonly imported: number }
   }
 }
 

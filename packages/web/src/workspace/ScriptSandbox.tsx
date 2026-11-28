@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { CharacterScriptView, ChatView } from '@dsc/contracts'
+import type { AgentProvider, CharacterScriptView, ChatView } from '@dsc/contracts'
 import { tavernRpc } from './rpcClient.js'
 import styles from './ScriptSandbox.module.css'
 
@@ -10,6 +10,7 @@ interface ScriptSandboxProps {
   readonly card: Readonly<Record<string, unknown>>
   readonly chat: ChatView | null
   readonly script: CharacterScriptView
+  readonly provider: AgentProvider | null
   readonly userName: string
   readonly onClose: () => void
 }
@@ -85,7 +86,7 @@ const makeSnapshot = (
 }
 
 export const ScriptSandbox = (props: ScriptSandboxProps) => {
-  const { character, card, chat, script, userName, onClose } = props
+  const { character, card, chat, script, provider, userName, onClose } = props
   const [html, setHtml] = useState('')
   const [error, setError] = useState('')
   const [frameHeight, setFrameHeight] = useState(420)
@@ -99,6 +100,7 @@ export const ScriptSandbox = (props: ScriptSandboxProps) => {
     character: {},
   })
   const scriptVariablesRef = useRef<Record<string, unknown>>({})
+  const activeGenerationsRef = useRef<Set<string>>(new Set())
 
   useEffect(() => {
     let cancelled = false
@@ -172,6 +174,78 @@ export const ScriptSandbox = (props: ScriptSandboxProps) => {
           reply({ messages: snapshot['messages'] })
           break
         }
+        case 'template.render': {
+          const code = typeof request.payload['code'] === 'string' ? request.payload['code'] : ''
+          const context = isRecord(request.payload['context']) ? request.payload['context'] : {}
+          void tavernRpc
+            .renderTemplate(code, context, character, chat?.chatId ?? '')
+            .then((result) => {
+              reply({ text: result.text })
+            })
+            .catch((cause: unknown) => {
+              fail(cause instanceof Error ? cause.message : String(cause))
+            })
+          break
+        }
+        case 'generate': {
+          if (provider === null) {
+            fail('Configure an OpenAI-compatible provider before running a script that calls generate()')
+            break
+          }
+          const config = isRecord(request.payload['config']) ? request.payload['config'] : {}
+          const rawId = config['generation_id']
+          const generationId =
+            typeof rawId === 'string' && rawId !== '' ? rawId : crypto.randomUUID()
+          activeGenerationsRef.current.add(generationId)
+          void tavernRpc
+            .scriptGenerate(generationId, provider, config, character, chat?.chatId ?? '')
+            .then((result) => {
+              reply(result.text)
+            })
+            .catch((cause: unknown) => {
+              fail(cause instanceof Error ? cause.message : String(cause))
+            })
+            .finally(() => {
+              activeGenerationsRef.current.delete(generationId)
+            })
+          break
+        }
+        case 'generate.stop': {
+          const generationId =
+            typeof request.payload['generationId'] === 'string' ? request.payload['generationId'] : ''
+          if (generationId === '') {
+            reply({ stopped: false })
+            break
+          }
+          void tavernRpc
+            .scriptAbort(generationId)
+            .then(reply)
+            .catch((cause: unknown) => {
+              fail(cause instanceof Error ? cause.message : String(cause))
+            })
+          break
+        }
+        case 'generate.stop-all': {
+          const ids = [...activeGenerationsRef.current]
+          void Promise.all(ids.map((id) => tavernRpc.scriptAbort(id)))
+            .then((results) => {
+              reply({ stopped: results.filter((result) => result.stopped).length })
+            })
+            .catch((cause: unknown) => {
+              fail(cause instanceof Error ? cause.message : String(cause))
+            })
+          break
+        }
+        case 'slash': {
+          const command = typeof request.payload['command'] === 'string' ? request.payload['command'] : ''
+          void tavernRpc
+            .scriptSlash(command, character, chat?.chatId ?? '')
+            .then(reply)
+            .catch((cause: unknown) => {
+              fail(cause instanceof Error ? cause.message : String(cause))
+            })
+          break
+        }
         case 'frame.prefs': {
           const nextHeight = numberValue(request.payload['height'])
           if (nextHeight !== null) {
@@ -190,7 +264,7 @@ export const ScriptSandbox = (props: ScriptSandboxProps) => {
     return () => {
       window.removeEventListener('message', handleMessage)
     }
-  }, [card, character, chat, userName])
+  }, [card, character, chat, provider, userName])
 
   return (
     <div className={styles.overlay} role="dialog" aria-modal="true" aria-label={`卡脚本：${script.name}`}>

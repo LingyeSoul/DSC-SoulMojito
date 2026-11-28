@@ -1,6 +1,8 @@
 import {
   PROTOCOL_VERSION,
+  type AgentProvider,
   type ChatView,
+  type BackupArchiveView,
   type CharacterScriptsView,
   type CharacterView,
   type PresetView,
@@ -133,6 +135,38 @@ export const tavernRpc = {
     token: string
   ): Promise<{ readonly html: string }> =>
     request('character.scriptDocument', { name, scriptId, token }),
+
+  exportBackup: (): Promise<BackupArchiveView> => request('backup.export', null),
+
+  renderTemplate: (
+    code: string,
+    context: Readonly<Record<string, unknown>>,
+    character: string,
+    chatId: string
+  ): Promise<{ readonly text: string }> =>
+    request('template.render', { code, context, character, chatId }),
+
+  scriptGenerate: (
+    generationId: string,
+    provider: AgentProvider,
+    config: Readonly<Record<string, unknown>>,
+    character: string,
+    chatId: string
+  ): Promise<{ readonly text: string }> =>
+    request('script.generate', { generationId, provider, config, character, chatId }),
+
+  scriptAbort: (generationId: string): Promise<{ readonly stopped: boolean }> =>
+    request('script.abort', { generationId }),
+
+  scriptSlash: (
+    command: string,
+    character: string,
+    chatId: string
+  ): Promise<{ readonly output: string }> =>
+    request('script.slash', { command, character, chatId }),
+
+  importBackup: (bytes: Uint8Array): Promise<{ readonly imported: number }> =>
+    request('backup.import', { bytes, replace: true }),
 
   importWorld: (name: string, json: Readonly<Record<string, unknown>>): Promise<WorldView> =>
     request('world.import', { name, json }),

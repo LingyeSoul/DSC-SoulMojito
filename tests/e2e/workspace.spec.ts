@@ -206,4 +206,17 @@ test('workspace imports assets, chats and persists the reply across a reload', a
 
   await expect(userRows(page).filter({ hasText: userText })).toHaveCount(1)
   await expect(assistantRows(page).filter({ hasText: ASSISTANT_REPLY })).toHaveCount(1)
+
+  const downloadPromise = page.waitForEvent('download')
+  await testId(page, 'export-backup').click()
+  const download = await downloadPromise
+  const backupPath = await download.path()
+  if (backupPath === null) {
+    throw new Error('ZIP backup download did not produce a local path')
+  }
+  await testId(page, 'import-backup').setInputFiles(backupPath)
+  await expect(page.getByText(/已导入 \d+ 个文件/)).toBeVisible()
+  await waitForSettled(page)
+  await openChat(page, chatId)
+  await expect(assistantRows(page).filter({ hasText: ASSISTANT_REPLY })).toHaveCount(1)
 })

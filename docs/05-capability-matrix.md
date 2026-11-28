@@ -20,14 +20,16 @@
 | OPFS 原子写、journal 恢复、CAS、分支复制 | ✅ | `fs/atomic.ts`、P0 报告、Chromium/Firefox |
 | 面板宿主垫片（ModuleLoader/slots/6 primitives/29 `--dsw-*` 映射） | ✅ | `packages/panel`，28 tests |
 | parity CLI 与合成夹具 | ✅ | `scripts/compare-prompts.mjs`、`tests/parity` |
+| 卡脚本 JSR 沙箱（脚本树、快照、变量、消息、frame.prefs） | ✅ | `tavern/scripts.ts` + workspace `ScriptSandbox`；`sandbox="allow-scripts"`，token 校验 |
+| JSR generate / stop / slash / template.render | ✅ | `script.generate`/`script.abort`/`script.slash`/`template.render`；未实现命令显式报错 |
+| EJS Prompt Template（preset 内容 + JSR EjsTemplate） | ✅ | `template/runtime.ts`、`template/prompt.ts`；Worker `Function` 执行，仅信任用户卡片，模板可用 `await` |
+| 整库 ZIP 备份/恢复 | ✅ | `tavern/backup.ts`；导出根目录 ZIP，导入 `replace` 恢复，20k 条目/64 MiB/文件/512 MiB 上限 |
 | 初始 JS 预算 | ✅ | `scripts/check-bundle-budget.mjs`，559,204 / 836,826 bytes |
 
 ## 2. 明确未接线 / 推迟
 
 | 能力 | v1 决策 | 原因 |
 | --- | --- | --- |
-| 卡脚本 JSR 沙箱（脚本树、快照、变量、消息、frame.prefs） | ✅ | `tavern/scripts.ts` + workspace `ScriptSandbox`；`sandbox="allow-scripts"`，token 校验 |
-| JSR generate / slash / 模板宿主操作 | ❌ | 未实现宿主域操作，脚本调用时显式报错；模板 v1 关闭 |
 | 组聊 / 群组资产 | 推迟 | 单角色主链路优先 |
 | 小说 / 写卡工作台 / 数据银行 | 推迟 v1.1 | 计划已列为非 v1 主链 |
 | Mods / IM / 自更新 / 云同步 | 裁剪 | 计划非目标 |

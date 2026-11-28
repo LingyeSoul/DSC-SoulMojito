@@ -28,7 +28,7 @@
 ## 3. 验证
 
 - `pnpm typecheck`：contracts/runtime/web/panel 全过。
-- `pnpm test`：runtime 33 + panel 28。
+- `pnpm test`：runtime 39 + panel 28。
 - `pnpm test:parity`：8。
 - `pnpm build`：vendor + runtime + web 成功。
 - `pnpm check:node`：runtime/web 产物零 `node:`。
@@ -43,10 +43,10 @@
 | 每聊天持久 `Agent` | 完成（Agent 模式） | `agent/runner.ts` 可复用 `AgentSession`；worker 按 character/chat/provider 缓存，事件仍投影为 `AgentEvent` |
 | NDJSON API 桥 / chat-demo services 替换 | 未采用 | 不保留第二套 HTTP/NDJSON 传输；workspace 直接走 typed RPC，流式/abort/blob URL 已由新壳交付 |
 | 多 provider 档案 | 完成 | IndexedDB `profile:<id>` + active 指针；workspace Provider 卡片切换/新建/删除 |
-| JSR iframe | 完成（v1 子集） | 卡脚本树 + 快照/变量/消息/角色/frame.prefs；generate/slash 等显式报错，模板 v1 关闭 |
+| JSR iframe | 完成（v1 子集） | 卡脚本树 + 快照/变量/消息/角色/frame.prefs + generate/abort/slash/template.render；未实现命令显式报错 |
+| 备份 ZIP / 恢复 | 完成 | `backup.export`/`backup.import`；整库 ZIP、replace 恢复、workspace 导出/导入按钮与 e2e |
 | 真机 Safari / WebKit OPFS | 阻塞 | Playwright WebKit `getDirectory()` 失败（#18235）；矩阵已跑，OPFS 用例显式跳过，不能造假通过 |
-| 备份 ZIP / 恢复 | 未接线 | 当前逐资产导出；DSH 整库 ZIP 迁移待做 |
 
 ## 5. 结论
 
-v1 主链可运行并有 e2e 证据；计划中的 DSH HTTP/PluginContext 原样复用路线被 typed RPC + 纯核心 vendor 取代，必须按能力矩阵阅读，不能把“31 路由未搬”误读成已完成。JSR 已提供 v1 沙箱子集与模板关闭说明；真机 Safari/WebKit OPFS 与备份 ZIP 仍是显式未接线项，NDJSON/chat-demo 服务层按文档决策不保留第二套传输。
+v1 主链可运行并有 e2e 证据；计划中的 DSH HTTP/PluginContext 原样复用路线被 typed RPC + 纯核心 vendor 取代，必须按能力矩阵阅读，不能把“31 路由未搬”误读成已完成。JSR 已支持 v1 沙箱子集、generate/abort/slash 与 EJS；整库 ZIP 备份/恢复已接线；真机 Safari/WebKit OPFS 仍是上游阻塞，NDJSON/chat-demo 服务层按文档决策不保留第二套传输。

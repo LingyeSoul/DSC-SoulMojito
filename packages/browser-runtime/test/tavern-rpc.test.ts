@@ -137,5 +137,41 @@ describe('tavern RPC', () => {
       'hello rpc',
       'Hello from faux chat.',
     ])
+
+    const echo = (await rpc('script.slash', {
+      command: '/echo hi',
+      character: 'Rpc Hero',
+      chatId: 'rpc-chat.jsonl',
+    })) as { output: string }
+    expect(echo.output).toBe('hi')
+
+    await rpc('script.slash', {
+      command: '/setvar mood=calm',
+      character: 'Rpc Hero',
+      chatId: 'rpc-chat.jsonl',
+    })
+    const mood = (await rpc('script.slash', {
+      command: '/getvar mood',
+      character: 'Rpc Hero',
+      chatId: 'rpc-chat.jsonl',
+    })) as { output: string }
+    expect(mood.output).toBe('"calm"')
+
+    const template = (await rpc('template.render', {
+      code: '<%= await getvar("mood") %>',
+      context: {},
+      character: 'Rpc Hero',
+      chatId: 'rpc-chat.jsonl',
+    })) as { text: string }
+    expect(template.text).toBe('calm')
+
+    const scripted = (await rpc('script.generate', {
+      generationId: 'script-1',
+      provider: { kind: 'faux', scenario: 'chat' },
+      config: { prompt: 'scripted prompt' },
+      character: 'Rpc Hero',
+      chatId: 'rpc-chat.jsonl',
+    })) as { text: string }
+    expect(scripted.text).toBe('Hello from faux chat.')
   })
 })
