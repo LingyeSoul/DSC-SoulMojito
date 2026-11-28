@@ -3,6 +3,7 @@ import type {
   AgentProvider,
   ChatMessageView,
   ChatView,
+  CharacterScriptView,
   CharacterView,
   PresetView,
   TavernBootstrap,
@@ -22,6 +23,7 @@ import {
   type ProviderSettings,
 } from '../spike/settings.js'
 import { tavernRpc } from './rpcClient.js'
+import { ScriptSandbox } from './ScriptSandbox.js'
 import styles from './WorkspacePage.module.css'
 
 type ChatStatus = 'idle' | 'running' | 'finished' | 'aborted' | 'error'
@@ -154,10 +156,15 @@ export const WorkspacePage = () => {
   const [profileName, setProfileName] = useState(DEFAULT_PROFILE_NAME)
   const [assetKind, setAssetKind] = useState<AssetKind>('character')
   const [assetEditor, setAssetEditor] = useState('')
+  const [cardJson, setCardJson] = useState<Readonly<Record<string, unknown>>>({})
+  const [scripts, setScripts] = useState<readonly CharacterScriptView[]>([])
+  const [scriptId, setScriptId] = useState('')
+  const [scriptOpen, setScriptOpen] = useState(false)
   const [compactNotice, setCompactNotice] = useState('')
   const activeRunRef = useRef<{ readonly runId: string } | null>(null)
   const characterRequestRef = useRef(0)
   const assetRequestRef = useRef(0)
+  const scriptRequestRef = useRef(0)
   const logRef = useRef<HTMLDivElement | null>(null)
 
   const fillFromProfile = (profile: ProviderProfile) => {
@@ -177,6 +184,37 @@ export const WorkspacePage = () => {
     setStatus('idle')
     setError('')
     setCompactNotice('')
+  }
+
+  /** Loads JSR card scripts for the character; latest request wins. */
+  const loadScripts = async (name: string): Promise<void> => {
+    scriptRequestRef.current += 1
+    const requestId = scriptRequestRef.current
+    if (name === '') {
+      setScripts([])
+      setScriptId('')
+      setScriptOpen(false)
+      return
+    }
+    try {
+      const result = await tavernRpc.characterScripts(name)
+      if (scriptRequestRef.current !== requestId) {
+        return
+      }
+      setScripts(result.scripts)
+      const first = result.scripts.find((entry) => entry.enabled) ?? result.scripts[0]
+      setScriptId(first?.id ?? '')
+      if (result.scripts.length === 0) {
+        setScriptOpen(false)
+      }
+    } catch (cause) {
+      if (scriptRequestRef.current === requestId) {
+        setScripts([])
+        setScriptId('')
+        setScriptOpen(false)
+        setError(errorMessage(cause))
+      }
+    }
   }
 
   /** Loads the selected asset as pretty-printed JSON; the latest request wins. */
@@ -199,6 +237,10 @@ export const WorkspacePage = () => {
       }
       if (assetRequestRef.current === requestId) {
         setAssetEditor(JSON.stringify(json, null, 2))
+        if (kind === 'character') {
+          setCardJson(json)
+          void loadScripts(name)
+        }
       }
     } catch (cause) {
       if (assetRequestRef.current === requestId) {
@@ -219,10 +261,17 @@ export const WorkspacePage = () => {
     setStatus('idle')
     setError('')
     setCompactNotice('')
-    void loadAsset('character', name)
     if (name === '') {
+      setCardJson({})
+      scriptRequestRef.current += 1
+      setScripts([])
+      setScriptId('')
+      setScriptOpen(false)
+      setAssetEditor('')
+      setAssetKind('character')
       return
     }
+    void loadAsset('character', name)
     try {
       const list = await tavernRpc.listChats(name)
       if (characterRequestRef.current !== requestId) {
@@ -844,6 +893,8 @@ export const WorkspacePage = () => {
   }
 
   const streaming = streamingText !== null
+  const runnableScripts = scripts.filter((entry) => entry.enabled)
+  const selectedScript = scripts.find((entry) => entry.id === scriptId) ?? null
   let lastAssistantIndex = -1
   for (let index = 0; index < messages.length; index += 1) {
     if (!isUserMessage(messages[index])) {
@@ -1033,6 +1084,38 @@ export const WorkspacePage = () => {
                 </button>
               </div>
             </div>
+
+            {runnableScripts.length > 0 && (
+              <div className={styles.field}>
+                <label htmlFor="script-select">卡脚本</label>
+                <div className={styles.fieldRow}>
+                  <select
+                    {...testId('script-select')}
+                    value={scriptId}
+                    onChange={(event) => {
+                      setScriptId(event.target.value)
+                    }}
+                  >
+                    {runnableScripts.map((entry) => (
+                      <option key={entry.id} value={entry.id}>
+                        {entry.name}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    {...testId('run-script')}
+                    type="button"
+                    className={styles.smallButton}
+                    disabled={selectedScript === null || !selectedScript.enabled}
+                    onClick={() => {
+                      setScriptOpen(true)
+                    }}
+                  >
+                    运行
+                  </button>
+                </div>
+              </div>
+            )}
 
             <div className={styles.field}>
               <label htmlFor="world-file">世界书文件</label>
@@ -1377,6 +1460,18 @@ export const WorkspacePage = () => {
           </form>
         </section>
       </div>
+      {scriptOpen && selectedScript !== null && character !== '' && (
+        <ScriptSandbox
+          character={character}
+          card={cardJson}
+          chat={activeChat}
+          script={selectedScript}
+          userName={userName}
+          onClose={() => {
+            setScriptOpen(false)
+          }}
+        />
+      )}
     </main>
   )
 }

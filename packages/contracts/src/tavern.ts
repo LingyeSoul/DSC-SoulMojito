@@ -16,6 +16,19 @@ export interface CharacterView {
   readonly postHistoryInstructions: string
 }
 
+export interface CharacterScriptView {
+  readonly id: string
+  readonly name: string
+  readonly content: string
+  readonly info: string
+  readonly enabled: boolean
+}
+
+export interface CharacterScriptsView {
+  readonly world: string | null
+  readonly scripts: readonly CharacterScriptView[]
+}
+
 export interface WorldView {
   readonly name: string
   readonly fileName: string
@@ -80,6 +93,14 @@ export interface TavernMethodMap {
   readonly 'character.raw': {
     readonly params: { readonly name: string }
     readonly result: { readonly fileName: string; readonly json: Readonly<Record<string, unknown>> }
+  }
+  readonly 'character.scripts': {
+    readonly params: { readonly name: string }
+    readonly result: CharacterScriptsView
+  }
+  readonly 'character.scriptDocument': {
+    readonly params: { readonly name: string; readonly scriptId: string; readonly token: string }
+    readonly result: { readonly html: string }
   }
   readonly 'world.import': {
     readonly params: { readonly name: string; readonly json: Readonly<Record<string, unknown>> }

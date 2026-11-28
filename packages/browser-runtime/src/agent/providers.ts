@@ -55,7 +55,7 @@ export const createFauxRuntime = (
     provider.scenario === 'slow'
       ? [fauxAssistantMessage(SLOW_TEXT)]
       : provider.scenario === 'chat'
-        ? [fauxAssistantMessage('Hello from faux chat.')]
+        ? [fauxAssistantMessage('Hello from faux chat.'), fauxAssistantMessage('Hello from faux chat again.')]
         : [
             fauxAssistantMessage(
               [

@@ -1,19 +1,21 @@
 import { isRecord } from '@dsc/contracts'
 import type { MainToWorker, StorageProbeResult, WorkerToMain } from '@dsc/contracts'
 import { startAgentRun } from './agent/runner.js'
-import type { AgentRunHandle } from './agent/runner.js'
+import type { AgentRunHandle, AgentSession } from './agent/runner.js'
 import { createAtomicWriter } from './fs/atomic.js'
 import { createOpfsFs, createOpfsRoot } from './fs/opfs.js'
 import type { LockManagerLike, TavernFs } from './fs/types.js'
 import { parseMainToWorker } from './protocol/validate.js'
 import { runStorageProbe } from './storage/probe.js'
+import { createConsoleLogger, createBrowserPluginContext } from './tavern/host-context.js'
 import { handleTavernRpc } from './tavern/rpc.js'
 import type { TavernContext } from './tavern/store.js'
 import { ensureTavernDirs } from './tavern/store.js'
-import { createTavernTools } from './tavern/tools.js'
 
 const workerScope = self as unknown as DedicatedWorkerGlobalScope
 const activeRuns = new Map<string, AgentRunHandle>()
+const agentSessions = new Map<string, AgentSession>()
+const tavernLogger = createConsoleLogger('tavern')
 
 const post = (message: WorkerToMain): void => {
   workerScope.postMessage(message)
@@ -86,6 +88,15 @@ const handleRun = async (message: Extract<MainToWorker, { type: 'agent.run' }>):
     lockManager: getLockManager(),
     tabId: `${message.runId}.${crypto.randomUUID()}`,
   })
+  const sessionKey =
+    message.tavernSession === undefined
+      ? null
+      : `${message.tavernSession.character}\u0000${message.tavernSession.chatId}\u0000${
+          message.provider.kind === 'openai-compatible'
+            ? `${message.provider.baseUrl}\u0000${message.provider.model}`
+            : `faux:${message.provider.scenario}`
+        }`
+  const session = sessionKey === null ? undefined : agentSessions.get(sessionKey)
   const handle = startAgentRun({
     runId: message.runId,
     prompt: message.prompt,
@@ -95,14 +106,17 @@ const handleRun = async (message: Extract<MainToWorker, { type: 'agent.run' }>):
     writer,
     basePath: 'probe',
     emit: post,
+    ...(session === undefined ? {} : { session }),
+    ...(sessionKey === null
+      ? {}
+      : { onSession: (next: AgentSession) => agentSessions.set(sessionKey, next) }),
     ...(message.tavernSession === undefined
       ? {}
       : {
-          tavernTools: createTavernTools(
+          tavernTools: createBrowserPluginContext(
             await getTavernContext(),
-            message.tavernSession.character,
-            message.tavernSession.chatId
-          ),
+            tavernLogger
+          ).tools(message.tavernSession.character, message.tavernSession.chatId),
         }),
   })
   activeRuns.set(message.runId, handle)
@@ -158,7 +172,7 @@ const handle = async (message: MainToWorker): Promise<void> => {
     return
   }
   if (message.type === 'tavern.rpc') {
-    await handleTavernRpc(message, { getContext: getTavernContext, post })
+    await handleTavernRpc(message, { getContext: getTavernContext, post, logger: tavernLogger })
     return
   }
   try {

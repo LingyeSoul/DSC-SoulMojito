@@ -26,8 +26,8 @@
 
 | 能力 | v1 决策 | 原因 |
 | --- | --- | --- |
-| JSR / 卡脚本 iframe | 暂不挂载编辑器；`tavern-jsr` 只 vendored | 需要宿主快照、变量、按钮与 iframe 生命周期，不能半接线 |
-| EJS Prompt Template | 关闭 | `node:vm` 同步语义无浏览器等价；不伪造同步 |
+| 卡脚本 JSR 沙箱（脚本树、快照、变量、消息、frame.prefs） | ✅ | `tavern/scripts.ts` + workspace `ScriptSandbox`；`sandbox="allow-scripts"`，token 校验 |
+| JSR generate / slash / 模板宿主操作 | ❌ | 未实现宿主域操作，脚本调用时显式报错；模板 v1 关闭 |
 | 组聊 / 群组资产 | 推迟 | 单角色主链路优先 |
 | 小说 / 写卡工作台 / 数据银行 | 推迟 v1.1 | 计划已列为非 v1 主链 |
 | Mods / IM / 自更新 / 云同步 | 裁剪 | 计划非目标 |

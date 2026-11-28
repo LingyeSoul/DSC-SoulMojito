@@ -1,6 +1,7 @@
 import {
   PROTOCOL_VERSION,
   type ChatView,
+  type CharacterScriptsView,
   type CharacterView,
   type PresetView,
   type TavernBootstrap,
@@ -122,6 +123,16 @@ export const tavernRpc = {
 
   characterRaw: (name: string): Promise<TavernResult<'character.raw'>> =>
     request('character.raw', { name }),
+
+  characterScripts: (name: string): Promise<CharacterScriptsView> =>
+    request('character.scripts', { name }),
+
+  characterScriptDocument: (
+    name: string,
+    scriptId: string,
+    token: string
+  ): Promise<{ readonly html: string }> =>
+    request('character.scriptDocument', { name, scriptId, token }),
 
   importWorld: (name: string, json: Readonly<Record<string, unknown>>): Promise<WorldView> =>
     request('world.import', { name, json }),

@@ -11,10 +11,13 @@ import { RevisionConflictError } from '../fs/atomic.js'
 import { readRevision } from '../store/chat.js'
 import { appendAssistantSwipe, selectSwipe } from './chat-actions.js'
 import { compactChat } from './compaction.js'
+import { createBrowserPluginContext } from './host-context.js'
+import type { HostLogger } from './host-context.js'
 import { createDefaultPreset, DEFAULT_PRESET_NAME } from './default-preset.js'
-import { ChatGenerationAborted, streamChatCompletion } from './generate.js'
+import { ChatGenerationAborted } from './generate.js'
 import type { BuildRequestResult } from './prompt.js'
 import { buildChatRequest } from './prompt.js'
+import { buildCardScriptDocument, collectCardScripts } from './scripts.js'
 import { parseAgentProvider } from '../protocol/validate.js'
 import type { TavernContext } from './store.js'
 import {
@@ -47,6 +50,7 @@ const SAVE_ATTEMPTS = 3
 export interface TavernRpcDeps {
   readonly getContext: () => Promise<TavernContext>
   readonly post: (message: WorkerToMain) => void
+  readonly logger: HostLogger
 }
 
 const activeChats = new Map<string, AbortController>()
@@ -202,8 +206,10 @@ const runGeneration = async (
   activeChats.set(runId, controller)
   try {
     const ctx = await deps.getContext()
+    const host = createBrowserPluginContext(ctx, deps.logger)
     const request = await buildStoredRequest(ctx, params, messages)
-    const generated = await streamChatCompletion({
+    host.logger.info('chat.generate.start', { runId, chatId })
+    const generated = await host.llm.stream({
       provider: params.provider,
       messages: request.messages,
       sampling: request.sampling,
@@ -213,6 +219,7 @@ const runGeneration = async (
       },
     })
     const updated = await append(ctx, character, chatId, generated.text)
+    host.logger.info('chat.generate.finish', { runId, chatId, usage: generated.usage })
     emit({
       type: 'tavern.chat.finished',
       protocol: 1,
@@ -224,6 +231,7 @@ const runGeneration = async (
     })
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error)
+    deps.logger.warn('chat.generate.failed', { runId, chatId, message: detail })
     if (error instanceof ChatGenerationAborted || controller.signal.aborted) {
       emit({ type: 'tavern.chat.aborted', protocol: 1, runId, chatId, reason: detail })
     } else {
@@ -240,9 +248,10 @@ const runChatSend = async (
   text: string
 ): Promise<void> => {
   const ctx = await deps.getContext()
+  const host = createBrowserPluginContext(ctx, deps.logger)
   const state = await readTavernState(ctx)
   const { card } = await readCharacter(ctx, params.character)
-  await appendMessage(ctx, {
+  await host.sessions.append({
     character: params.character,
     chatId: params.chatId,
     text,
@@ -251,7 +260,7 @@ const runChatSend = async (
     userName: state.userName,
     characterName: card.data.name,
   })
-  const log = await readChat(ctx, params.character, params.chatId)
+  const log = await host.sessions.read(params.character, params.chatId)
   await runGeneration(deps, params, log.messages, appendAssistant)
 }
 
@@ -414,6 +423,23 @@ const dispatch = async (
     case 'character.raw': {
       const params = requireRecord(request.params, 'character.raw.params')
       return readCharacterRaw(ctx, requireString(params, 'name', 'character.raw.params'))
+    }
+    case 'character.scripts': {
+      const params = requireRecord(request.params, 'character.scripts.params')
+      const { card } = await readCharacter(ctx, requireString(params, 'name', 'character.scripts.params'))
+      return collectCardScripts(card, true)
+    }
+    case 'character.scriptDocument': {
+      const params = requireRecord(request.params, 'character.scriptDocument.params')
+      const name = requireString(params, 'name', 'character.scriptDocument.params')
+      const scriptId = requireString(params, 'scriptId', 'character.scriptDocument.params')
+      const token = requireString(params, 'token', 'character.scriptDocument.params')
+      const { card } = await readCharacter(ctx, name)
+      const script = collectCardScripts(card, true).scripts.find((entry) => entry.id === scriptId)
+      if (script === undefined) {
+        throw new Error(`Character script not found: ${scriptId}`)
+      }
+      return { html: buildCardScriptDocument(script, token) }
     }
     case 'world.import': {
       const params = requireRecord(request.params, 'world.import.params')

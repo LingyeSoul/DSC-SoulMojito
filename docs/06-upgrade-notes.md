@@ -40,3 +40,9 @@ pnpm check
 ```
 
 等价于：全包 typecheck、runtime 单测、parity、panel 单测、vendor+应用构建、零 `node:` 扫描、bundle 预算、Playwright 矩阵。WebKit 的 OPFS 用例受上游 Playwright 缺陷跳过；跳过不等于通过，真机 Safari 需单独记录。
+
+## 5. API 层决策
+
+- v1 不实现 DSH 的 NDJSON/HTTP 路由桥，也不把 chat-demo 的 `services/api`、`services/chat` 原层改成另一套 HTTP 客户端。
+- 浏览器主链是 `tavern.rpc`（request/response）加 `tavern.chat.*`（流式事件）；workspace 直接消费这套 typed RPC，资产导出仍用 Blob URL。
+- 这样只有一套错误映射、一套 abort 和一套类型；再加 NDJSON 层会制造第二套状态机。若未来外部宿主需要 HTTP，可在 RPC 外包一层薄适配器，而不是反向重写 Web 壳。

@@ -29,6 +29,8 @@ const TAVERN_METHODS = new Set<TavernMethod>([
   'character.read',
   'character.export',
   'character.raw',
+  'character.scripts',
+  'character.scriptDocument',
   'world.import',
   'world.export',
   'preset.import',

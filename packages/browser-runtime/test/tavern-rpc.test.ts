@@ -83,7 +83,7 @@ describe('tavern RPC', () => {
       pending.set(id, { resolve: waiter.resolve, reject: waiter.reject })
       await handleTavernRpc(
         { type: 'tavern.rpc', protocol: 1, id, method, params },
-        { getContext: async () => context, post }
+        { getContext: async () => context, post, logger: { info: () => undefined, warn: () => undefined, error: () => undefined } }
       )
       return waiter.promise
     }
@@ -95,6 +95,11 @@ describe('tavern RPC', () => {
       bytes: new TextEncoder().encode(JSON.stringify(CARD)),
     })) as { name: string }
     expect(imported.name).toBe('Rpc Hero')
+
+    const scripts = (await rpc('character.scripts', { name: 'Rpc Hero' })) as {
+      scripts: readonly unknown[]
+    }
+    expect(scripts.scripts).toEqual([])
 
     const created = (await rpc('chat.create', {
       character: 'Rpc Hero',

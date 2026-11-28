@@ -28,7 +28,7 @@
 ## 3. 验证
 
 - `pnpm typecheck`：contracts/runtime/web/panel 全过。
-- `pnpm test`：runtime 29 + panel 28。
+- `pnpm test`：runtime 33 + panel 28。
 - `pnpm test:parity`：8。
 - `pnpm build`：vendor + runtime + web 成功。
 - `pnpm check:node`：runtime/web 产物零 `node:`。
@@ -39,12 +39,12 @@
 
 | 项 | 状态 | 原因 / 下一步 |
 | --- | --- | --- |
-| DSH `PluginContext` 子集 | 未采用 | 浏览器宿主用 typed RPC + Tavern store；不搬 31 个 Node 路由 |
-| 每聊天持久 `Agent` | 未采用 | ST 生成走无状态 provider 请求；Agent 工具模式保留 `agent.run.tavernSession` 入口 |
-| NDJSON API 桥 / chat-demo services 替换 | 偏离 | workspace 页面为主链；chat-demo 保留参考，不再强行替换其服务层 |
+| DSH `PluginContext` 子集 | 完成（浏览器子集） | `tavern/host-context.ts` 提供 llm/sessions/tools/logger；RPC 生成与 Agent 工具均走该上下文，不搬 31 个 Node 路由 |
+| 每聊天持久 `Agent` | 完成（Agent 模式） | `agent/runner.ts` 可复用 `AgentSession`；worker 按 character/chat/provider 缓存，事件仍投影为 `AgentEvent` |
+| NDJSON API 桥 / chat-demo services 替换 | 未采用 | 不保留第二套 HTTP/NDJSON 传输；workspace 直接走 typed RPC，流式/abort/blob URL 已由新壳交付 |
 | 多 provider 档案 | 完成 | IndexedDB `profile:<id>` + active 指针；workspace Provider 卡片切换/新建/删除 |
-| JSR iframe | 未接线 | 需要宿主快照/变量/按钮/iframe 生命周期；`tavern-jsr` 仅 vendored |
-| 真机 Safari / WebKit OPFS | 阻塞 | Playwright WebKit `getDirectory()` 失败（#18235）；不能造假通过 |
+| JSR iframe | 完成（v1 子集） | 卡脚本树 + 快照/变量/消息/角色/frame.prefs；generate/slash 等显式报错，模板 v1 关闭 |
+| 真机 Safari / WebKit OPFS | 阻塞 | Playwright WebKit `getDirectory()` 失败（#18235）；矩阵已跑，OPFS 用例显式跳过，不能造假通过 |
 | 备份 ZIP / 恢复 | 未接线 | 当前逐资产导出；DSH 整库 ZIP 迁移待做 |
 
 ## 5. 结论
