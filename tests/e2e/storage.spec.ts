@@ -13,7 +13,7 @@ const CHECKS = [
   'crash-recovery',
 ] as const
 
-test('storage probe reports every check passing', async ({ page }) => {
+test('the storage probe reports every check passing', async ({ page }) => {
   await page.goto('/spike.html')
 
   await testId(page, 'storage-probe').click()
@@ -40,4 +40,21 @@ test('storage probe reports every check passing', async ({ page }) => {
   await testId(page, 'storage-probe').click()
   await expectState(page, 'probe-status', 'passed', 15_000)
   await expect(probeRows(page)).toHaveCount(CHECKS.length)
+})
+
+test('a browser without storage.persist still loads the workspace', async ({ page }) => {
+  await page.addInitScript(() => {
+    // Some embedded browsers expose OPFS and estimate/persisted but not persist.
+    Object.defineProperty(navigator.storage, 'persist', {
+      configurable: true,
+      value: undefined,
+    })
+  })
+  await page.goto('/')
+
+  await expect(testId(page, 'import-character-primary')).toBeVisible()
+  await testId(page, 'open-settings').click()
+  await testId(page, 'settings-tab-storage').click()
+  await expect(testId(page, 'storage-persist')).toHaveCount(0)
+  await expect(testId(page, 'storage-persist-unsupported')).toBeVisible()
 })

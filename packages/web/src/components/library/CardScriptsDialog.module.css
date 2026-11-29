@@ -1,0 +1,151 @@
+/* Solid Glass pane over the library: the scripts of one card, and one sandboxed run. */
+.dialog {
+  width: min(760px, calc(100vw - 32px));
+  max-height: min(88vh, 840px);
+}
+
+.main {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-3);
+}
+
+.hint {
+  margin: 0;
+  color: var(--mo-ink-3);
+  font-size: var(--mo-text-sm);
+  line-height: var(--mo-leading);
+}
+
+.empty {
+  margin: 0;
+  color: var(--mo-ink-3);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-space-3);
+  padding: var(--mo-space-3) var(--mo-space-4);
+  border-radius: var(--mo-r-lg);
+  background-color: var(--mo-glass-card-bg);
+  box-shadow: var(--mo-glass-card-shadow);
+}
+
+.rowText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rowName {
+  overflow: hidden;
+  color: var(--mo-ink);
+  font-size: var(--mo-text-md);
+  font-weight: 600;
+  line-height: var(--mo-leading);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowHint {
+  overflow: hidden;
+  color: var(--mo-ink-3);
+  font-size: var(--mo-text-sm);
+  line-height: var(--mo-leading);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stateOn,
+.stateOff {
+  flex-shrink: 0;
+  padding: 2px var(--mo-space-2);
+  border-radius: var(--mo-r-md);
+  font-size: var(--mo-text-xs);
+  line-height: var(--mo-leading);
+}
+
+.stateOn {
+  background-color: var(--mo-accent-soft);
+  color: var(--mo-accent-ink);
+}
+
+.stateOff {
+  background-color: var(--mo-glass-control-bg);
+  color: var(--mo-ink-3);
+}
+
+.error {
+  margin: 0;
+  color: var(--mo-danger);
+  font-size: var(--mo-text-sm);
+  line-height: var(--mo-leading);
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-2);
+  padding: var(--mo-space-3);
+  border-radius: var(--mo-r-lg);
+  background-color: var(--mo-glass-card-bg);
+  box-shadow: var(--mo-glass-card-shadow);
+}
+
+.previewToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mo-space-2);
+}
+
+.previewTitle {
+  overflow: hidden;
+  color: var(--mo-ink);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.previewHint {
+  color: var(--mo-ink-3);
+  font-size: var(--mo-text-sm);
+}
+
+.toolbarSpacer {
+  flex: 1;
+}
+
+/* The runtime's document has no height reporter, so the frame keeps one stable height. */
+.frame,
+.frameExpanded {
+  width: 100%;
+  border: none;
+  border-radius: var(--mo-r-md);
+  background-color: var(--background);
+}
+
+.frame {
+  height: 480px;
+}
+
+.frameExpanded {
+  height: min(80vh, 900px);
+}

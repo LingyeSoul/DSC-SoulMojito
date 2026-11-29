@@ -5,7 +5,13 @@ import { useAnchoredPosition, useDismiss } from './anchored.js'
 import { IconCheckOutline16, IconChevronDownOutline14 } from './icons.js'
 import styles from './Select.module.css'
 
-export type SelectOption<T extends string> = { value: T; label: string; lang?: string }
+export type SelectOption<T extends string> = {
+  value: T
+  label: string
+  lang?: string
+  /** Stable hook for tests; options are portalled, so a label alone can move with the locale. */
+  testId?: string
+}
 
 /**
  * 胶囊形选择器：触发器高 36px、圆角 18px、浅灰底，下拉菜单选中项右侧打勾；
@@ -18,6 +24,7 @@ export const Select = <T extends string>({
   placeholder,
   ariaLabel,
   className,
+  testId,
   disabled = false,
 }: {
   value: T
@@ -26,6 +33,7 @@ export const Select = <T extends string>({
   placeholder?: string
   ariaLabel?: string
   className?: string
+  testId?: string
   disabled?: boolean
 }) => {
   const [open, setOpen] = useState(false)
@@ -44,6 +52,8 @@ export const Select = <T extends string>({
         ref={anchorRef}
         type="button"
         className={clsx(styles.trigger, open && styles.open, className)}
+        data-testid={testId}
+        data-value={value}
         aria-label={ariaLabel}
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -73,6 +83,7 @@ export const Select = <T extends string>({
                   key={option.value}
                   role="option"
                   lang={option.lang}
+                  data-testid={option.testId}
                   aria-selected={option.value === value}
                   className={styles.option}
                   onClick={() => {

@@ -66,7 +66,9 @@ const createRecorder = (): { readonly logger: HostLogger; readonly warnings: Log
 }
 
 const isChatEvent = (message: WorkerToMain): message is Extract<WorkerToMain, TavernChatEvent> =>
-  message.type === 'tavern.chat.delta' || TERMINAL_TYPES.has(message.type as TavernChatEvent['type'])
+  message.type === 'tavern.chat.delta' ||
+  message.type === 'tavern.chat.tool' ||
+  TERMINAL_TYPES.has(message.type as TavernChatEvent['type'])
 
 interface TerminalWaiter {
   readonly resolve: (event: TavernChatEvent) => void

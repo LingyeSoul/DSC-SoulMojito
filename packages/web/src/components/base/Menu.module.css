@@ -37,6 +37,31 @@
   font-size: 16px;
 }
 
+.text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.detail {
+  overflow: hidden;
+  max-width: 280px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--mo-ink-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+
+  &:hover {
+    background-color: transparent;
+  }
+}
+
 .danger {
   color: var(--dsw-alias-state-error-primary);
 

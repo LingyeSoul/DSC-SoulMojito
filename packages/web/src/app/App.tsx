@@ -5,14 +5,17 @@ import {
   initChat,
   reloadActiveChat,
   selectActiveChat,
+  selectActiveGroup,
   useChatStore,
 } from '../services/chat/store.js'
 import { ChatScreen } from '../components/session/ChatScreen.js'
 import { EmptyWorkspace } from '../components/session/EmptyWorkspace.js'
 import { LoadScreen } from '../components/session/LoadScreen.js'
 import { StartScreen } from '../components/session/StartScreen.js'
+import { GroupStartScreen } from '../components/session/GroupStartScreen.js'
 import { SettingsDialog } from '../components/settings/SettingsDialog.js'
 import { LibraryDialog } from '../components/library/LibraryDialog.js'
+import { DisclaimerDialog } from '../components/disclaimer/DisclaimerDialog.js'
 import { Toast } from '../components/base/Toast.js'
 import { closeMobileSider } from '../components/sider/mobileSiderState.js'
 import { MobileSider, Sider } from '../components/sider/Sider.js'
@@ -26,6 +29,7 @@ const MainStage = () => {
   const characters = useChatStore((state) => state.characters)
   const activeCharacter = useChatStore((state) => state.activeCharacter)
   const activeId = useChatStore((state) => state.activeId)
+  const group = useChatStore(selectActiveGroup)
   const chat = useChatStore(selectActiveChat)
   const chatError = useChatStore((state) =>
     state.activeId === null ? null : (state.chatErrors[state.activeId] ?? null)
@@ -41,7 +45,7 @@ const MainStage = () => {
     return <LoadScreen error={null} onRetry={() => undefined} />
   }
   if (activeId === null) {
-    return <StartScreen />
+    return group === undefined ? <StartScreen /> : <GroupStartScreen />
   }
   if (chat === undefined) {
     return <LoadScreen error={chatError} onRetry={() => void reloadActiveChat()} />
@@ -54,6 +58,7 @@ export const App = () => {
   const locale = useSettings((state) => state.locale)
   const isMobile = useIsMobile()
   const siderCollapsed = useSettings((state) => state.siderCollapsed) && !isMobile
+  const disclaimerAccepted = useSettings((state) => state.disclaimerAccepted)
   const frameRef = useMobileViewport(isMobile)
 
   usePreventPageScroll(isMobile)
@@ -73,7 +78,7 @@ export const App = () => {
 
   return (
     <>
-      <div ref={frameRef} className={styles.frame}>
+      <div ref={frameRef} className={styles.frame} inert={!disclaimerAccepted}>
         {isMobile ? <MobileSider /> : siderCollapsed ? <CollapsedSider /> : <Sider mobile={false} />}
         <main className={styles.main}>
           <div className={styles.content}>
@@ -83,6 +88,7 @@ export const App = () => {
       </div>
       <SettingsDialog />
       <LibraryDialog />
+      <DisclaimerDialog />
       <Toast />
     </>
   )

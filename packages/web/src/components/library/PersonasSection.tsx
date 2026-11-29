@@ -138,6 +138,7 @@ const PersonaEditor = ({ initial, existing, onDone, onCancel }: EditorProps) => 
           ariaLabel={t('libraryPersonaPosition')}
           size="s"
           disabled={false}
+          fill={false}
         />
       </div>
       <div className={`${styles.actions} ${styles.formWide}`}>

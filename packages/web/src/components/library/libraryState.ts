@@ -1,7 +1,16 @@
 import { create } from 'zustand'
 
 /** Sections of the library, in navigation order. */
-export type LibrarySection = 'characters' | 'worlds' | 'presets' | 'regex' | 'personas' | 'quickReplies' | 'backup'
+export type LibrarySection =
+  | 'characters'
+  | 'groups'
+  | 'worlds'
+  | 'presets'
+  | 'regex'
+  | 'personas'
+  | 'quickReplies'
+  | 'dataBank'
+  | 'backup'
 
 /** Whether the library is open and which section it shows. */
 export const useLibraryDialog = create<{ open: boolean; section: LibrarySection }>(() => ({

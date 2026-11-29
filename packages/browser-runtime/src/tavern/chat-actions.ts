@@ -134,6 +134,13 @@ const withMetadata = (log: ChatLogIR, metadata: Readonly<Record<string, unknown>
   header: { ...log.header, chat_metadata: { ...log.header.chat_metadata, ...metadata } },
 })
 
+/** Metadata of the write for this attempt: the log-derived variant wins when supplied. */
+const writeMetadata = (
+  log: ChatLogIR,
+  write: SwipeWrite
+): Readonly<Record<string, unknown>> =>
+  write.metadataOf === undefined ? write.metadata : write.metadataOf(log)
+
 /** The messages with the one at `from` moved so it lands at `target`; the others keep their order. */
 const movedTo = (messages: readonly ChatMessage[], from: number, target: number): ChatMessage[] => {
   const next = [...messages]
@@ -240,6 +247,19 @@ export interface SwipeWrite {
   readonly extrasOf: (storedText: string) => SwipeExtras
   /** Header fields written in the same compare-and-swap as the message. */
   readonly metadata: Readonly<Record<string, unknown>>
+  /**
+   * Header fields derived from the log the write lands on; when present it wins
+   * over `metadata` and runs again on every CAS retry, so a settlement reads the
+   * variables a concurrent tool wrote instead of the ones the request started
+   * with. It receives the log after the message mutation.
+   */
+  readonly metadataOf?: (log: ChatLogIR) => Readonly<Record<string, unknown>>
+  /**
+   * Name of an assistant message this write opens; omitted uses the header's
+   * character name. A group reply names the member that produced it. A write
+   * that lands as a swipe of an existing message keeps that message's name.
+   */
+  readonly messageName?: string
 }
 
 const NO_EXTRAS: SwipeExtras = { swipe: {}, message: {} }
@@ -290,19 +310,18 @@ export const appendAssistantSwipe = async (
     if (last !== undefined && last.is_user !== true && last.is_system !== true) {
       const swipes = [...(swipePoolOf(last) ?? [last.mes]), text]
       const appended = withSwipe(last, swipes, swipes.length - 1, write)
-      return withMetadata(withMessage(log, log.messages.length - 1, appended), write.metadata)
+      const next = withMessage(log, log.messages.length - 1, appended)
+      return withMetadata(next, writeMetadata(next, write))
     }
     const message: ChatMessage = {
-      name: log.header.character_name,
+      name: write.messageName ?? log.header.character_name,
       is_user: false,
       is_system: false,
       send_date: write.sendDate,
       mes: text,
     }
-    return withMetadata(
-      { ...log, messages: [...log.messages, withSwipe(message, [text], 0, write)] },
-      write.metadata
-    )
+    const next = { ...log, messages: [...log.messages, withSwipe(message, [text], 0, write)] }
+    return withMetadata(next, writeMetadata(next, write))
   })
 
 /**
@@ -319,16 +338,14 @@ export const appendAssistantMessage = async (
 ): Promise<ChatLogIR> =>
   mutateChatLog(ctx, character, chatId, (log) => {
     const message: ChatMessage = {
-      name: log.header.character_name,
+      name: write.messageName ?? log.header.character_name,
       is_user: false,
       is_system: false,
       send_date: write.sendDate,
       mes: text,
     }
-    return withMetadata(
-      { ...log, messages: [...log.messages, withSwipe(message, [text], 0, write)] },
-      write.metadata
-    )
+    const next = { ...log, messages: [...log.messages, withSwipe(message, [text], 0, write)] }
+    return withMetadata(next, writeMetadata(next, write))
   })
 
 /** Appends a message written in the user's voice; it carries a swipe pool like an assistant message. */
@@ -348,10 +365,8 @@ export const appendUserSwipe = async (
       send_date: write.sendDate,
       mes: text,
     }
-    return withMetadata(
-      { ...log, messages: [...log.messages, withSwipe(message, [text], 0, write)] },
-      write.metadata
-    )
+    const next = { ...log, messages: [...log.messages, withSwipe(message, [text], 0, write)] }
+    return withMetadata(next, writeMetadata(next, write))
   })
 
 /** Extends the selected swipe of the last assistant message with more of its text. */
@@ -375,7 +390,8 @@ export const continueAssistantMessage = async (
     const selected = selectedSwipeOf(last, pool)
     const swipes = selected === null ? [...pool, merged] : pool.map((swipe, index) => (index === selected ? merged : swipe))
     const continued = withSwipe({ ...last, swipes }, swipes, selected ?? swipes.length - 1, write)
-    return withMetadata(withMessage(log, log.messages.length - 1, continued), write.metadata)
+    const next = withMessage(log, log.messages.length - 1, continued)
+    return withMetadata(next, writeMetadata(next, write))
   })
 
 /** Point a message at one of its swipes; `mes` follows the chosen swipe. */

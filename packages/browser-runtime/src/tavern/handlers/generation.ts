@@ -10,6 +10,7 @@ import type { ChatLogIR, ChatMessage } from '@dsh-soulmojito/format'
 import { RegexPlacement } from '@dsh-soulmojito/format'
 import type {
   AgentProvider,
+  ChatToolStepView,
   GenerationParams,
   PromptParamValue,
   TavernChatEvent,
@@ -18,7 +19,7 @@ import type {
 } from '@dsc/contracts'
 import { createProviderRuntime } from '../../agent/providers.js'
 import type { Decoder } from '../../protocol/decode.js'
-import { decode, nonEmptyString, nullable, object, string } from '../../protocol/decode.js'
+import { DecodeError, decode, nonEmptyString, nullable, object, string } from '../../protocol/decode.js'
 import {
   appendAssistantMessage,
   appendAssistantSwipe,
@@ -27,10 +28,14 @@ import {
 } from '../chat-actions.js'
 import type { SwipeWrite } from '../chat-actions.js'
 import { sameVariables, withVariableChanges } from '../chat-variables.js'
+import { mvuReceiptsOf, mvuStoredText, settleMvuReply, withMvuReceipts } from '../mvu.js'
 import { FEEDBACK_MAX_LENGTH } from '../request/blocks.js'
 import { ChatGenerationAborted, streamChatCompletion } from '../generate.js'
 import type { StreamChatOptions, StreamChatResult } from '../generate.js'
 import { registerGeneration, releaseGeneration } from '../generation-runs.js'
+import { resolveGroupSpeaker } from '../group-turn.js'
+import { runManagedGeneration } from '../managed-agent.js'
+import type { ManagedToolProgress } from '../managed-agent.js'
 import type { SamplingConfig } from '../prompt.js'
 import { recordPromptView } from '../prompt-views.js'
 import type { GenerationMode } from '../request/lore-settings.js'
@@ -39,6 +44,7 @@ import type { StoredRequest } from '../request/stored.js'
 import { createWarningSink, regexDeps, runRegexLayer, saveScripts } from '../regex-apply.js'
 import { appendMessage, readChat, readCharacter, readTavernState } from '../store.js'
 import type { TavernContext } from '../store.js'
+import { agentModeOf, chatGroupSnapshotOf } from '../views.js'
 import type { TavernHandlerTable, TavernRpcDeps } from './context.js'
 import { storedChatView } from './project.js'
 import { generationFields } from './schemas.js'
@@ -66,6 +72,28 @@ interface GenerationInput {
   /** The history the generation answers. */
   readonly messages: readonly ChatMessage[]
   readonly store: ReplyStore
+  /** Group member the generation must answer as; null lets the strategy choose. */
+  readonly triggerMember: string | null
+  /** Regenerate and continue keep the member that spoke last. */
+  readonly preferLastSpeaker: boolean
+}
+
+/**
+ * The optional `triggerMember` of a generation request. A group member must be
+ * a non-empty name; absent and null both mean "let the group decide".
+ */
+const triggerMemberOf = (params: unknown, path: string): string | null => {
+  if (typeof params !== 'object' || params === null || Array.isArray(params)) {
+    return null
+  }
+  const raw = (params as Record<string, unknown>)['triggerMember']
+  if (raw === undefined || raw === null) {
+    return null
+  }
+  if (typeof raw !== 'string' || raw.trim() === '') {
+    throw new DecodeError(`${path}.triggerMember`, 'a non-empty string or null')
+  }
+  return raw
 }
 
 interface FinalReply {
@@ -127,12 +155,12 @@ const finalizeReply = (request: StoredRequest, generated: StreamChatResult): Fin
   }
 }
 
-/** The chat variables after the prompt's macros ran; null when they wrote nothing. */
-const promptVariables = (request: StoredRequest): Record<string, unknown> | null => {
+/** The macro writes of this prompt run; null when the prompt changed no scalar. */
+const promptVariableChange = (request: StoredRequest) => {
   const after = request.macro.snapshotVars().local
   return sameVariables(request.variablesBefore, after)
     ? null
-    : withVariableChanges(request.storedVariables, request.variablesBefore, after)
+    : { before: request.variablesBefore, after }
 }
 
 /**
@@ -147,14 +175,49 @@ const replyWrite = (
   model: string,
   usage: TokenUsage | null,
   feedback: string | null,
-  now: string
+  now: string,
+  tools: readonly ChatToolStepView[],
+  /** The group member the reply is stored as; null keeps the header's character name. */
+  messageName: string | null,
+  /** False for an impersonated user message: only an assistant floor settles MVU. */
+  settlesMvu: boolean
 ): SwipeWrite => {
   const api = providerLabel(provider)
   const reasoning = reply.reasoning === '' ? {} : { reasoning: reply.reasoning }
   const used = usage === null ? {} : { usage }
-  const variables = promptVariables(request)
+  /**
+   * Rebuilt against the log each CAS attempt takes: a managed run's tools may
+   * have written variables while the reply streamed, and the MVU patch must see
+   * those values rather than the request's starting tree.
+   */
+  const metadataOf = (log: ChatLogIR): Readonly<Record<string, unknown>> => {
+    const change = promptVariableChange(request)
+    const fresh = log.header.chat_metadata['variables']
+    const variables =
+      change === null ? fresh : withVariableChanges(fresh, change.before, change.after)
+    const settlement = settlesMvu
+      ? settleMvuReply({
+          text: reply.text,
+          variables,
+          card: request.card,
+          // The write lands this reply on the last message (swipe or new floor).
+          turnKey: String(log.messages.length - 1),
+          at: now,
+          receipts: mvuReceiptsOf(log.header.chat_metadata),
+        })
+      : null
+    const metadata: Record<string, unknown> = { timedWorldInfo: request.lore.timedState }
+    if (change !== null || (settlement !== null && settlement.receipt !== null)) {
+      metadata['variables'] = settlement === null ? variables : settlement.variables
+    }
+    if (settlement !== null && settlement.receipt !== null) {
+      metadata['mvu'] = withMvuReceipts(log.header.chat_metadata, settlement.receipts)
+    }
+    return metadata
+  }
   return {
     sendDate: now,
+    ...(messageName === null ? {} : { messageName }),
     extrasOf: (storedText) => ({
       swipe: {
         provider: api,
@@ -163,6 +226,9 @@ const replyWrite = (
         ...used,
         tokenCount: estimateMessageTokens(storedText),
         ...(feedback === null ? {} : { feedback }),
+        // Only a managed run calls tools; the ST path stores nothing. The steps belong
+        // to the swipe that produced them, so switching versions never shows another's.
+        ...(tools.length === 0 ? {} : { tools }),
       },
       message: {
         api,
@@ -173,10 +239,8 @@ const replyWrite = (
         activatedLore: request.lore.activated.map((entry) => entry.entryId),
       },
     }),
-    metadata: {
-      timedWorldInfo: request.lore.timedState,
-      ...(variables === null ? {} : { variables }),
-    },
+    metadata: { timedWorldInfo: request.lore.timedState },
+    metadataOf,
   }
 }
 
@@ -192,10 +256,28 @@ const runGeneration = async (
   try {
     const ctx = await deps.getContext()
     const model = createProviderRuntime(params.provider).model.id
+    const log = await readChat(ctx, character, chatId)
+    const group = chatGroupSnapshotOf(log.header.chat_metadata)
+    if (group === null && input.triggerMember !== null) {
+      throw new Error('triggerMember names a group member, but this chat is not a group chat')
+    }
+    const speaker =
+      group === null
+        ? character
+        : await resolveGroupSpeaker({
+            ctx,
+            groupName: character,
+            members: group.members,
+            disabledMembers: group.disabledMembers,
+            log,
+            preferLastSpeaker: input.preferLastSpeaker,
+            triggerMember: input.triggerMember,
+          })
     const request = await buildStoredRequest({
       ctx,
       character,
       chatId,
+      speaker,
       mode: input.mode,
       messages: input.messages,
       maxContextTokens: params.maxContextTokens,
@@ -222,26 +304,70 @@ const runGeneration = async (
       deps.logger
     )
     deps.logger.info('chat.generate.start', { runId, chatId, mode: input.mode })
-    const generated = await completion({
-      provider: params.provider,
-      messages: request.messages,
-      sampling: request.sampling,
-      signal: controller.signal,
-      onDelta: (delta) => {
-        if (params.stream) {
-          emit({ type: 'tavern.chat.delta', protocol: 1, runId, chatId, channel: 'text', delta })
-        }
-      },
-      onReasoning: (delta) => {
-        if (params.stream) {
-          emit({ type: 'tavern.chat.delta', protocol: 1, runId, chatId, channel: 'reasoning', delta })
-        }
-      },
-    })
+    const agentMode = agentModeOf(log.header.chat_metadata)
+    const onDelta = (delta: string): void => {
+      if (params.stream) {
+        emit({ type: 'tavern.chat.delta', protocol: 1, runId, chatId, channel: 'text', delta })
+      }
+    }
+    const onReasoning = (delta: string): void => {
+      if (params.stream) {
+        emit({ type: 'tavern.chat.delta', protocol: 1, runId, chatId, channel: 'reasoning', delta })
+      }
+    }
+    const onTool = (progress: ManagedToolProgress): void => {
+      emit({
+        type: 'tavern.chat.tool',
+        protocol: 1,
+        runId,
+        chatId,
+        callId: progress.callId,
+        toolName: progress.toolName,
+        phase: progress.phase,
+        args: progress.args,
+        result: progress.result,
+        isError: progress.isError,
+        durationMs: progress.durationMs,
+      })
+    }
+    let generated: StreamChatResult
+    let tools: readonly ChatToolStepView[] = []
+    if (agentMode) {
+      const managed = await runManagedGeneration({
+        ctx,
+        character,
+        chatId,
+        provider: params.provider,
+        request,
+        signal: controller.signal,
+        onDelta,
+        onReasoning,
+        onTool,
+      })
+      generated = managed
+      tools = managed.tools
+    } else {
+      generated = await completion({
+        provider: params.provider,
+        messages: request.messages,
+        sampling: request.sampling,
+        signal: controller.signal,
+        onDelta,
+        onReasoning,
+      })
+    }
     if (generated.text.trim() === '') {
       throw new Error('The model returned no text')
     }
-    const reply = finalizeReply(request, generated)
+    const finalized = finalizeReply(request, generated)
+    // Stored text keeps the MVU block; the transcript strips it when projecting.
+    // An impersonated message is not an assistant floor, so it gets no policy.
+    const reply = {
+      ...finalized,
+      text: input.mode === 'impersonate' ? finalized.text : mvuStoredText(finalized.text, request.card),
+    }
+    // A managed run's tools and the MVU settlement both read the chat the write
+    // lands on (see SwipeWrite.metadataOf), so neither overwrites the other.
     const write = replyWrite(
       params.provider,
       request,
@@ -249,7 +375,10 @@ const runGeneration = async (
       generated.model,
       generated.usage,
       input.feedback,
-      new Date().toISOString()
+      new Date().toISOString(),
+      tools,
+      group === null ? null : speaker,
+      input.mode !== 'impersonate'
     )
     const updated = await input.store(ctx, reply.text, write)
     deps.logger.info('chat.generate.finish', { runId, chatId, usage: generated.usage })
@@ -299,7 +428,12 @@ const normalizeFeedback = (feedback: string | null): string | null => {
 /** Appends the text as a user message; the stored message keeps exactly what was typed. */
 const appendUserMessage = async (ctx: TavernContext, character: string, chatId: string, text: string): Promise<void> => {
   const state = await readTavernState(ctx)
-  const { card } = await readCharacter(ctx, character)
+  const log = await readChat(ctx, character, chatId)
+  // A group chat has no card under its name; the header names the owner instead.
+  const characterName =
+    chatGroupSnapshotOf(log.header.chat_metadata) === null
+      ? (await readCharacter(ctx, character)).card.data.name
+      : log.header.character_name
   await appendMessage(ctx, {
     character,
     chatId,
@@ -307,7 +441,7 @@ const appendUserMessage = async (ctx: TavernContext, character: string, chatId: 
     isUser: true,
     isSystem: false,
     userName: state.userName,
-    characterName: card.data.name,
+    characterName,
   })
 }
 
@@ -344,6 +478,8 @@ export const createGenerationHandlers = (completion: ChatCompletion): TavernHand
         feedback: null,
         messages: log.messages,
         store: swipeStore(generation.character, generation.chatId),
+        triggerMember: triggerMemberOf(params, 'chat.send.params'),
+        preferLastSpeaker: false,
       })
     },
     'chat.regenerate': async (ctx, params, deps) => {
@@ -365,6 +501,8 @@ export const createGenerationHandlers = (completion: ChatCompletion): TavernHand
         feedback: rewrite,
         messages: target === null ? log.messages : log.messages.slice(0, -1),
         store: swipeStore(generation.character, generation.chatId),
+        triggerMember: triggerMemberOf(params, 'chat.regenerate.params'),
+        preferLastSpeaker: true,
       })
     },
     'chat.continue': async (ctx, params, deps) => {
@@ -381,6 +519,8 @@ export const createGenerationHandlers = (completion: ChatCompletion): TavernHand
         feedback: null,
         messages: [...log.messages, directive(CONTINUE_DIRECTIVE)],
         store: (ctx, text, write) => continueAssistantMessage(ctx, character, chatId, text, write),
+        triggerMember: triggerMemberOf(params, 'chat.continue.params'),
+        preferLastSpeaker: true,
       })
     },
     'chat.impersonate': async (ctx, params, deps) => {
@@ -398,6 +538,8 @@ export const createGenerationHandlers = (completion: ChatCompletion): TavernHand
           directive(`Write ${state.userName}'s next message as the user. Output only that message.`),
         ],
         store: (ctx, text, write) => appendUserSwipe(ctx, character, chatId, state.userName, text, write),
+        triggerMember: triggerMemberOf(params, 'chat.impersonate.params'),
+        preferLastSpeaker: true,
       })
     },
     'chat.trigger': async (ctx, params, deps) => {
@@ -413,6 +555,8 @@ export const createGenerationHandlers = (completion: ChatCompletion): TavernHand
         feedback: null,
         messages: log.messages,
         store: (ctx, text, write) => appendAssistantMessage(ctx, character, chatId, text, write),
+        triggerMember: triggerMemberOf(params, 'chat.trigger.params'),
+        preferLastSpeaker: false,
       })
     },
   }

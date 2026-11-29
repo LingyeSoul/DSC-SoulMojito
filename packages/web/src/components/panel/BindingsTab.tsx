@@ -1,6 +1,7 @@
 import { useTranslate } from '../../i18n/index.js'
-import { setChatPreset, setChatWorlds, useChatStore } from '../../services/chat/store.js'
+import { patchSettings, setChatPreset, setChatWorlds, useChatStore } from '../../services/chat/store.js'
 import { Button } from '../base/Button.js'
+import { Tag } from '../base/Tag.js'
 import { openLibrary } from '../library/libraryState.js'
 import styles from './Panel.module.css'
 
@@ -8,16 +9,45 @@ interface BindingsTabProps {
   /** The chat as stored; its `worlds` and `preset` are what this tab changes. */
   readonly worlds: readonly string[]
   readonly preset: string
+  /** `data.extensions.world` of the chat's card, when it links one. */
+  readonly linkedWorld: string | null
 }
 
 /** Which world info files and which preset this chat uses, as opposed to the global defaults. */
-export const BindingsTab = ({ worlds, preset }: BindingsTabProps) => {
+export const BindingsTab = ({ worlds, preset, linkedWorld }: BindingsTabProps) => {
   const t = useTranslate()
   const library = useChatStore((state) => state.worlds)
   const presets = useChatStore((state) => state.presets)
-  const defaultPreset = useChatStore((state) => state.settings?.activePreset ?? '')
+  const settings = useChatStore((state) => state.settings)
+  const defaultPreset = settings?.activePreset ?? ''
+  const follow = settings?.worldFollowsCharacter ?? true
+  const disabledAutoWorlds = settings?.disabledAutoWorlds ?? []
+  const autoWorld = follow && linkedWorld !== null && linkedWorld.trim() !== '' ? linkedWorld.trim() : null
+  const autoOn = autoWorld !== null && !disabledAutoWorlds.includes(autoWorld)
+  const isOn = (name: string): boolean => worlds.includes(name) || (name === autoWorld && autoOn)
 
   const toggleWorld = (name: string): void => {
+    if (name === autoWorld) {
+      if (!autoOn) {
+        void patchSettings({ disabledAutoWorlds: disabledAutoWorlds.filter((entry) => entry !== name) })
+        return
+      }
+      // Turning the auto world off means three things: stop following it,
+      // remove the old automatic/manual entry from activeWorlds (manual wins
+      // over disabledAutoWorlds), and drop a per-chat pin when there is one.
+      const nextDisabled = [...new Set([...disabledAutoWorlds, name])]
+      const activeWorlds = settings?.activeWorlds ?? []
+      void patchSettings({
+        disabledAutoWorlds: nextDisabled,
+        ...(activeWorlds.includes(name)
+          ? { activeWorlds: activeWorlds.filter((entry) => entry !== name) }
+          : {}),
+      })
+      if (worlds.includes(name)) {
+        void setChatWorlds(worlds.filter((entry) => entry !== name))
+      }
+      return
+    }
     const next = worlds.includes(name) ? worlds.filter((entry) => entry !== name) : [...worlds, name]
     void setChatWorlds(next)
   }
@@ -34,7 +64,8 @@ export const BindingsTab = ({ worlds, preset }: BindingsTabProps) => {
         ) : (
           <ul className={styles.stack} data-testid="binding-worlds">
             {library.map((world) => {
-              const on = worlds.includes(world.name)
+              const on = isOn(world.name)
+              const auto = world.name === autoWorld
               return (
                 <li key={world.name}>
                   <Button
@@ -45,12 +76,14 @@ export const BindingsTab = ({ worlds, preset }: BindingsTabProps) => {
                     onClick={() => toggleWorld(world.name)}
                   >
                     {world.name}
+                    {auto ? <Tag tone="neutral" onRemove={null}>{t('bindingsWorldAuto')}</Tag> : null}
                   </Button>
                 </li>
               )
             })}
           </ul>
         )}
+        {autoWorld === null ? null : <p className={styles.empty}>{t('bindingsWorldAutoHint')}</p>}
       </section>
 
       <section className={styles.stack}>

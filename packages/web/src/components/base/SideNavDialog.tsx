@@ -19,6 +19,8 @@ interface SideNavDialogProps<T extends string> {
   readonly onSectionChange: (section: T) => void
   readonly onClose: () => void
   readonly testIdPrefix: string
+  /** `large` gives the library more room on desktop; phones stay full-screen. */
+  readonly size: 'default' | 'large'
   readonly children: ReactNode
 }
 
@@ -34,6 +36,7 @@ export const SideNavDialog = <T extends string>({
   onSectionChange,
   onClose,
   testIdPrefix,
+  size,
   children,
 }: SideNavDialogProps<T>) => {
   const t = useTranslate()
@@ -72,7 +75,7 @@ export const SideNavDialog = <T extends string>({
     <Modal
       title={title}
       closable
-      className={styles.dialog}
+      className={clsx(styles.dialog, size === 'large' && styles.large)}
       headerClassName={styles.header}
       titleClassName={styles.title}
       mainClassName={styles.main}

@@ -61,6 +61,7 @@ const SettingsContent = () => {
       onSectionChange={setSection}
       onClose={closeSettings}
       testIdPrefix="settings-tab"
+      size="default"
     >
       <SectionBody section={section} />
     </SideNavDialog>

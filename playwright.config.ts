@@ -12,6 +12,17 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   use: {
     baseURL: 'http://127.0.0.1:8090',
+    // Existing flows start from an accepted disclaimer; the disclaimer spec
+    // clears this storage state to exercise the gate itself.
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: 'http://127.0.0.1:8090',
+          localStorage: [{ name: 'soulmojito:disclaimer-version', value: '1' }],
+        },
+      ],
+    },
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'], ...chromiumLaunchOptions } },

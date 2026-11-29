@@ -8,6 +8,41 @@ import type { PROTOCOL_VERSION } from './index.js'
 
 export type ChatVariableValue = string | number | boolean
 
+/** A JSON value as stored in an MVU patch or variable tree. */
+export type MvuJsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | readonly MvuJsonValue[]
+  | { readonly [key: string]: MvuJsonValue }
+
+/** One leaf change of a settled MVU patch; an absent side means added or removed. */
+export interface MvuChangeView {
+  /** Dotted path in the chat variable tree, e.g. `stat_data.属性.生命`. */
+  readonly path: string
+  readonly before?: MvuJsonValue
+  readonly after?: MvuJsonValue
+  /** Guard/rule note when a future pass adjusted the value. */
+  readonly reason: string | null
+}
+
+export type MvuReceiptStatus = 'updated' | 'unchanged' | 'failed'
+
+/** One settled assistant reply; `turnKey` is the message index it belongs to. */
+export interface MvuReceiptView {
+  readonly at: string
+  readonly turnKey: string
+  readonly status: MvuReceiptStatus
+  readonly changes: readonly MvuChangeView[]
+  readonly failures: readonly string[]
+}
+
+/** MVU state projected from `chat_metadata.mvu`; receipts are newest first. */
+export interface ChatMvuView {
+  readonly receipts: readonly MvuReceiptView[]
+}
+
 /** Per-swipe metadata recorded when the swipe was generated. */
 export interface SwipeInfoView {
   readonly reasoning: string | null
@@ -15,6 +50,26 @@ export interface SwipeInfoView {
   readonly tokenCount: number | null
   /** The feedback that produced this swipe; null for plain swipes. */
   readonly feedback: string | null
+}
+
+/** One tool call of a managed reply, as it was executed and stored. */
+export interface ChatToolStepView {
+  readonly callId: string
+  readonly toolName: string
+  /** The call arguments as JSON text; truncated to the stored preview. */
+  readonly args: string
+  /** The tool's text result; empty while the call is still running. */
+  readonly result: string
+  readonly isError: boolean
+  /** Milliseconds the tool ran; null when it never executed or the runtime measured none. */
+  readonly durationMs: number | null
+}
+
+/** One durable chat-scoped memory the tools and the context tab write. */
+export interface ChatMemoryView {
+  readonly id: string
+  readonly text: string
+  readonly createdAt: string
 }
 
 export interface ChatMessageView {
@@ -41,6 +96,8 @@ export interface ChatMessageView {
   readonly provider: string | null
   /** Tokens the provider reported for the selected swipe; null before usage was recorded. */
   readonly usage: TokenUsage | null
+  /** Tool calls a managed generation ran for this message; empty for every other reply. */
+  readonly tools: readonly ChatToolStepView[]
 }
 
 export type ChatNoteRole = 'system' | 'user' | 'assistant'
@@ -78,6 +135,23 @@ export interface ChatView {
   readonly worlds: readonly string[]
   readonly preset: string
   readonly variables: Readonly<Record<string, ChatVariableValue>>
+  /** MVU settlement receipts, newest first; empty when no reply carried a patch. */
+  readonly mvu: ChatMvuView
+  /** Durable chat-scoped memories; they reach the prompt as reference data, never as messages. */
+  readonly memories: readonly ChatMemoryView[]
+  /** Data bank files attached to this chat; their matching excerpts reach the prompt as reference data. */
+  readonly dataBankIds: readonly string[]
+  /** True when this chat generates through the managed Agent instead of the plain ST completion. */
+  readonly agentMode: boolean
+  /** The member snapshot of a group chat; null for a single-character chat. */
+  readonly group: ChatGroupView | null
+}
+
+/** The members a group chat was opened with; the definition may later change. */
+export interface ChatGroupView {
+  readonly name: string
+  readonly members: readonly string[]
+  readonly disabledMembers: readonly string[]
 }
 
 /** A link back to the chat a branch or checkpoint was copied from. */
@@ -109,6 +183,11 @@ export interface GenerationParams {
   readonly maxResponseTokens: number
   /** False delivers no deltas: the reply appears once, when it finishes. */
   readonly stream: boolean
+  /**
+   * Group member a generation must answer as. Absent outside group chats; a
+   * member that is not enabled is refused instead of silently replaced.
+   */
+  readonly triggerMember?: string | null
 }
 
 /**
@@ -143,6 +222,15 @@ export interface TavernChatMethodMap {
     readonly params: {
       readonly character: string
       readonly greetingIndex: number
+      readonly preset: string
+      readonly worlds: readonly string[]
+    }
+    readonly result: ChatView
+  }
+  /** Creates a group chat: one opening message per enabled member's group-only greeting. */
+  readonly 'chat.createGroup': {
+    readonly params: {
+      readonly group: string
       readonly preset: string
       readonly worlds: readonly string[]
     }
@@ -198,6 +286,41 @@ export interface TavernChatMethodMap {
   /** Pins the chat to a preset; an empty `preset` releases the pin so the chat follows the global selection. */
   readonly 'chat.preset': {
     readonly params: { readonly character: string; readonly chatId: string; readonly preset: string }
+    readonly result: ChatView
+  }
+  /** Switches this chat between the plain ST completion and the managed Agent. */
+  readonly 'chat.agentMode': {
+    readonly params: { readonly character: string; readonly chatId: string; readonly enabled: boolean }
+    readonly result: ChatView
+  }
+  /**
+   * Replaces the scalar chat-scoped variables. Nested trees written by MVU or
+   * other tools survive; a scalar key the caller submits wins over its tree.
+   */
+  readonly 'chat.variables': {
+    readonly params: {
+      readonly character: string
+      readonly chatId: string
+      readonly variables: Readonly<Record<string, ChatVariableValue>>
+    }
+    readonly result: ChatView
+  }
+  /** Replaces the attached data bank files; every id must exist, duplicates collapse and an empty list detaches all. */
+  readonly 'chat.dataBank': {
+    readonly params: {
+      readonly character: string
+      readonly chatId: string
+      readonly ids: readonly string[]
+    }
+    readonly result: ChatView
+  }
+  /** Replaces every chat-scoped memory; ids are unique and `createdAt` is an ISO timestamp. */
+  readonly 'chat.memories': {
+    readonly params: {
+      readonly character: string
+      readonly chatId: string
+      readonly memories: readonly ChatMemoryView[]
+    }
     readonly result: ChatView
   }
   readonly 'chat.compact': {
@@ -324,8 +447,27 @@ export interface TavernChatFailed {
   readonly message: string
 }
 
+/** A tool call of a managed generation starting or finishing; emitted before the reply is stored. */
+export interface TavernChatTool {
+  readonly type: 'tavern.chat.tool'
+  readonly protocol: typeof PROTOCOL_VERSION
+  readonly runId: string
+  readonly chatId: string
+  readonly callId: string
+  readonly toolName: string
+  readonly phase: 'start' | 'end'
+  /** The call arguments as JSON text. */
+  readonly args: string
+  /** The tool's text result; empty while the call is still running. */
+  readonly result: string
+  readonly isError: boolean
+  /** Measured run time of the call; null when it did not execute. */
+  readonly durationMs: number | null
+}
+
 export type TavernChatEvent =
   | TavernChatDelta
+  | TavernChatTool
   | TavernChatFinished
   | TavernChatAborted
   | TavernChatFailed

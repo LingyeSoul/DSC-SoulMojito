@@ -25,7 +25,12 @@ interface Settings {
   readonly accentColor: string
   readonly siderCollapsed: boolean
   readonly sendWithEnter: boolean
+  /** True once the user has accepted the current pre-use disclaimer. */
+  readonly disclaimerAccepted: boolean
 }
+
+/** Bump this when the disclaimer text changes so it is shown again. */
+const DISCLAIMER_VERSION = '1'
 
 const KEYS = {
   locale: 'chat-demo:locale',
@@ -33,6 +38,7 @@ const KEYS = {
   accentColor: 'soulmojito:accent-color',
   siderCollapsed: 'chat-demo:sider-collapsed',
   sendWithEnter: 'soulmojito:send-with-enter',
+  disclaimerVersion: 'soulmojito:disclaimer-version',
 } as const
 
 const read = (key: string): string | null => {
@@ -77,6 +83,7 @@ export const useSettings = create<Settings>(() => ({
   accentColor: initialAccentColor(),
   siderCollapsed: read(KEYS.siderCollapsed) === 'true',
   sendWithEnter: read(KEYS.sendWithEnter) !== 'false',
+  disclaimerAccepted: read(KEYS.disclaimerVersion) === DISCLAIMER_VERSION,
 }))
 
 export const setLocale = (locale: Locale): void => {
@@ -106,4 +113,10 @@ export const setSiderCollapsed = (siderCollapsed: boolean): void => {
 export const setSendWithEnter = (sendWithEnter: boolean): void => {
   write(KEYS.sendWithEnter, String(sendWithEnter))
   useSettings.setState({ sendWithEnter })
+}
+
+/** Remembers the accepted disclaimer across reloads; bumping its version shows it again. */
+export const acceptDisclaimer = (): void => {
+  write(KEYS.disclaimerVersion, DISCLAIMER_VERSION)
+  useSettings.setState({ disclaimerAccepted: true })
 }

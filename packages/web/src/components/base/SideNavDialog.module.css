@@ -13,6 +13,13 @@
   box-shadow: var(--mo-glass-pop-shadow);
 }
 
+/* The library needs room for long world info, preset and regex editors on desktop. */
+.large {
+  width: min(1040px, calc(100vw - 48px));
+  max-width: none;
+  height: min(720px, calc(100dvh - 48px));
+}
+
 .header {
   box-sizing: border-box;
   flex-shrink: 0;

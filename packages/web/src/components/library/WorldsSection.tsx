@@ -224,7 +224,7 @@ const EntryEditor = ({ entry, onChange, onRemove }: EntryEditorProps) => {
         />
       </div>
       <div className={styles.form}>
-        <div>
+        <div className={styles.formWide}>
           <span className={styles.rowLabel}>{t('libraryWorldEntryPosition')}</span>
           <SegmentedControl<string>
             options={segmentOptions(t, Object.entries(POSITION_LABELS))}
@@ -233,18 +233,22 @@ const EntryEditor = ({ entry, onChange, onRemove }: EntryEditorProps) => {
             ariaLabel={t('libraryWorldEntryPosition')}
             size="s"
             disabled={false}
+            fill
           />
         </div>
-        <div>
+        <div className={styles.formWide}>
           <span className={styles.rowLabel}>{t('libraryWorldEntryRole')}</span>
-          <SegmentedControl<string>
-            options={segmentOptions(t, ROLE_LABELS.map((label, index) => [String(index), label] as const))}
-            value={String(entry.role)}
-            onChange={(value) => set({ role: Number(value) })}
-            ariaLabel={t('libraryWorldEntryRole')}
-            size="s"
-            disabled={false}
-          />
+          <div>
+            <SegmentedControl<string>
+              options={segmentOptions(t, ROLE_LABELS.map((label, index) => [String(index), label] as const))}
+              value={String(entry.role)}
+              onChange={(value) => set({ role: Number(value) })}
+              ariaLabel={t('libraryWorldEntryRole')}
+              size="s"
+              disabled={false}
+              fill={false}
+            />
+          </div>
         </div>
         <NumberField
           value={entry.depth}

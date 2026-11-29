@@ -1,0 +1,75 @@
+import { Buffer } from 'node:buffer'
+import { expect, test, type Page } from '@playwright/test'
+import { addModelService, messageBodies, testId, waitForReply } from './support'
+
+const CARD = {
+  spec: 'chara_card_v2',
+  spec_version: '2.0',
+  data: {
+    name: 'E2E Agent Bard',
+    description: 'A test character for managed Agent mode.',
+    personality: 'Cheerful',
+    scenario: 'A candle-lit tavern.',
+    first_mes: 'The managed bard is ready.',
+    alternate_greetings: [],
+    mes_example: '',
+    creator_notes: '',
+    system_prompt: '',
+    post_history_instructions: '',
+    tags: ['e2e'],
+    creator: 'e2e',
+    character_version: '1',
+    extensions: {},
+  },
+}
+
+const MOCK_REPLY = 'OpenAI 兼容链路 验证通过'
+
+const openPanel = async (page: Page): Promise<void> => {
+  await testId(page, 'chat-menu').click()
+  await page.getByRole('menuitem', { name: /Open side panel|打开侧面板/ }).click()
+  await expect(testId(page, 'side-panel')).toBeVisible()
+}
+
+test.skip(
+  ({ browserName }) => browserName === 'webkit',
+  'Playwright WebKit has no working OPFS (microsoft/playwright#18235)'
+)
+
+test('a chat toggles managed Agent mode and keeps it across reload', async ({ page }) => {
+  await page.goto('/')
+  await addModelService(page, 'http://127.0.0.1:8791/v1', 'test-model', 'test-key')
+  await expect(testId(page, 'import-character-primary')).toBeVisible()
+  await testId(page, 'import-character-primary-input').setInputFiles({
+    name: 'e2e-agent-bard.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(CARD)),
+  })
+  await testId(page, 'greeting-0').click()
+  await expect(testId(page, 'chat-input')).toBeVisible()
+
+  await openPanel(page)
+  await testId(page, 'panel-tab-session').click()
+  const toggle = testId(page, 'session-agent-mode').getByRole('switch')
+  await expect(toggle).toHaveAttribute('aria-checked', 'false')
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-checked', 'true')
+
+  await testId(page, 'chat-input').fill('Say hello through the managed loop')
+  await testId(page, 'send-message').click()
+  await waitForReply(page)
+  await expect(messageBodies(page)).toHaveText([
+    'The managed bard is ready.',
+    'Say hello through the managed loop',
+    MOCK_REPLY,
+  ])
+
+  await page.reload()
+  await expect(messageBodies(page)).toHaveCount(3, { timeout: 30_000 })
+  await openPanel(page)
+  await testId(page, 'panel-tab-session').click()
+  await expect(testId(page, 'session-agent-mode').getByRole('switch')).toHaveAttribute(
+    'aria-checked',
+    'true'
+  )
+})

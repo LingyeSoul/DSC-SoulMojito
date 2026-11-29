@@ -59,6 +59,8 @@ export interface TavernSettings {
   readonly defaultContextTokens: number
   readonly defaultResponseTokens: number
   readonly streamReplies: boolean
+  /** New chats start in the managed Agent mode instead of the plain ST completion. */
+  readonly defaultAgentMode: boolean
 }
 
 /** A partial settings update; absent keys keep their stored value. */
@@ -76,12 +78,15 @@ export interface TavernSettingsPatch {
   readonly defaultContextTokens?: number
   readonly defaultResponseTokens?: number
   readonly streamReplies?: boolean
+  readonly defaultAgentMode?: boolean
 }
 
 export interface StorageInfo {
   readonly usage: number | null
   readonly quota: number | null
   readonly persisted: boolean
+  /** False when the browser does not expose `navigator.storage.persist`. */
+  readonly persistable: boolean
 }
 
 export interface PromptViewSummary {

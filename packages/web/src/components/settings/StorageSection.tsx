@@ -22,7 +22,7 @@ export const StorageSection = () => {
       await tavernRpc.call('storage.persist', null)
       await refreshStorageInfo()
     } catch (error) {
-      reportError('actionLoadWorkspace', error)
+      reportError('actionRequestStoragePersist', error)
     } finally {
       setRequesting(false)
     }
@@ -30,6 +30,7 @@ export const StorageSection = () => {
 
   const usage = storageOf(storage)
   const quota = storage?.quota ?? null
+  const persistable = storage?.persistable !== false
 
   return (
     <div className={styles.stack}>
@@ -54,7 +55,7 @@ export const StorageSection = () => {
           {storage?.persisted === true ? t('storagePersistOn') : t('storagePersistOff')}
         </Tag>
       </div>
-      {storage?.persisted === true ? null : (
+      {storage?.persisted === true ? null : persistable ? (
         <div className={styles.actions}>
           <Button
             variant="outlined"
@@ -67,6 +68,10 @@ export const StorageSection = () => {
             {t('storagePersistAction')}
           </Button>
         </div>
+      ) : (
+        <p className={styles.inlineHint} data-testid="storage-persist-unsupported">
+          {t('storagePersistUnsupported')}
+        </p>
       )}
     </div>
   )

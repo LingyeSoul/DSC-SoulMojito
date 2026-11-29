@@ -204,3 +204,29 @@
     transition: none;
   }
 }
+
+/* The enabled members of a group, as faces rather than a count. */
+.members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mo-space-2);
+  margin: 0 0 var(--mo-space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.member {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mo-space-2);
+  padding: var(--mo-space-1) var(--mo-space-3) var(--mo-space-1) var(--mo-space-1);
+  border-radius: var(--mo-r-lg);
+  background-color: var(--mo-glass-card-bg);
+  box-shadow: var(--mo-glass-card-shadow);
+}
+
+.memberName {
+  font-size: var(--mo-text-sm);
+  line-height: var(--mo-leading);
+  color: var(--mo-ink);
+}

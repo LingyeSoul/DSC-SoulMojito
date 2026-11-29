@@ -28,18 +28,21 @@ import {
 import { sameVariables, withChatVariables, withVariableChanges } from './chat-variables.js'
 import { chatMacroInit } from './macros.js'
 import { mutateChatMetadata } from './metadata.js'
+import { addScriptInjection } from './script-injections.js'
+import type { ScriptInjection, ScriptInjectionPosition } from './script-injections.js'
 import { createWarningSink, regexDeps, runSlashRegex } from './regex-apply.js'
 import { collectRegexScripts } from './regex.js'
 import { abortAllScriptGenerations } from './script-generations.js'
-import { appendMessage, readCharacter, readChat } from './store.js'
+import { appendMessage, findCharacterFile, readCharacter, readChat } from './store.js'
 import type { TavernContext } from './store.js'
 import { readTavernState, updateTavernState } from './state.js'
 import type { StateVariable, TavernState } from './state.js'
 import { readQuickReplySets } from './quick-replies.js'
 import { resolveChatPresetName } from './chat-preset.js'
+import { lastSpeakerOf } from './group-turn.js'
 import { storedChatView } from './handlers/project.js'
 import type { HostLogger } from './host-context.js'
-import { chatVariablesOf } from './views.js'
+import { chatGroupSnapshotOf, chatVariablesOf } from './views.js'
 
 export interface ScriptHost {
   readonly ctx: TavernContext
@@ -82,6 +85,75 @@ const requireAction = <A>(action: A | undefined, command: string): A => {
     throw new ScriptError(`/${command} is not available in this context`)
   }
   return action
+}
+
+type ScriptMessageRole = 'system' | 'user' | 'assistant'
+
+/**
+ * Actions the host's own command variants need beyond the interpreter's
+ * `ScriptEnv`: the chat append with an explicit role, and the one-shot
+ * `/inject` queue. The interpreter never reads them; the specs below cast the
+ * environment they are given back to this shape.
+ */
+interface ScriptHostActions {
+  readonly append: (role: ScriptMessageRole, text: string) => Promise<void>
+  readonly inject: (injection: ScriptInjection) => Promise<void>
+  /** `/gen`: the same trigger request as `/trigger`, labelled with the command that asked. */
+  readonly requestTrigger?: (command: string, member: string | undefined,) => void
+}
+
+interface HostScriptEnv extends ScriptEnv {
+  readonly hostActions?: ScriptHostActions
+}
+
+const isMessageRole = (value: string): value is ScriptMessageRole =>
+  value === 'system' || value === 'user' || value === 'assistant'
+
+/** `/message` and `/inject` roles; an omitted role is the caller's fallback. */
+const messageRole = (
+  value: string | undefined,
+  fallback: ScriptMessageRole,
+  command: string
+): ScriptMessageRole => {
+  if (value === undefined) {
+    return fallback
+  }
+  if (!isMessageRole(value)) {
+    throw new ScriptError(`/${command}: role must be system, user or assistant, got "${value}"`)
+  }
+  return value
+}
+
+/**
+ * ST's emote form: the body wrapped in one pair of asterisks (`*waves*`), which
+ * the transcript renders as italic action text. A body already wrapped is kept
+ * as written instead of gaining a second pair.
+ */
+const emoteText = (text: string): string =>
+  text.length >= 2 && text.startsWith('*') && text.endsWith('*') ? text : `*${text}*`
+
+/** ST's prompt-manager default depth for an injection that names none. */
+const DEFAULT_INJECTION_DEPTH = 4
+
+const injectionPosition = (value: string | undefined,): ScriptInjectionPosition => {
+  if (value === undefined || value === 'in_chat') {
+    return 'in_chat'
+  }
+  if (value === 'before_prompt') {
+    return 'before_prompt'
+  }
+  throw new ScriptError(`/inject: position must be in_chat or before_prompt, got "${value}"`)
+}
+
+const injectionDepth = (value: string | undefined,): number => {
+  if (value === undefined) {
+    return DEFAULT_INJECTION_DEPTH
+  }
+  const depth = Number(value)
+  if (!Number.isInteger(depth) || depth < 0) {
+    throw new ScriptError(`/inject: depth must be a non-negative integer, got "${value}"`)
+  }
+  return depth
 }
 
 /** A `/setvar` value: a number or boolean literal stays typed, everything else is text. */
@@ -159,6 +231,62 @@ const sysCommand: StscriptCommandSpec = {
   },
 }
 
+const messageCommand: StscriptCommandSpec = {
+  name: 'message',
+  run: async (cmd, env) => {
+    const { append } = requireAction((env as HostScriptEnv).hostActions, 'message')
+    const role = messageRole(cmd.named['role'], 'assistant', 'message')
+    const text = cmd.args.join(' ').trim()
+    if (text === '') {
+      throw new ScriptError('/message requires text')
+    }
+    await append(role, text)
+    return changed(`message appended as ${role}`)
+  },
+}
+
+const emoteCommand: StscriptCommandSpec = {
+  name: 'emote',
+  run: async (cmd, env) => {
+    const { append } = requireAction((env as HostScriptEnv).hostActions, 'emote')
+    const text = cmd.args.join(' ').trim()
+    if (text === '') {
+      throw new ScriptError('/emote requires text')
+    }
+    await append('assistant', emoteText(text))
+    return changed('emote appended')
+  },
+}
+
+const injectCommand: StscriptCommandSpec = {
+  name: 'inject',
+  run: async (cmd, env) => {
+    const { inject } = requireAction((env as HostScriptEnv).hostActions, 'inject')
+    const role = messageRole(cmd.named['role'], 'system', 'inject')
+    const text = cmd.args.join(' ').trim()
+    if (text === '') {
+      throw new ScriptError('/inject requires text')
+    }
+    await inject({
+      position: injectionPosition(cmd.named['position']),
+      depth: injectionDepth(cmd.named['depth']),
+      role,
+      text,
+    })
+    return changed('injected')
+  },
+}
+
+/** `/gen` requests the same trigger generation as `/trigger`; one script still asks at most once. */
+const genCommand: StscriptCommandSpec = {
+  name: 'gen',
+  run: (cmd, env) => {
+    const request = requireAction((env as HostScriptEnv).hostActions?.requestTrigger, 'gen')
+    request('gen', cmd.args[0])
+    return changed('generation requested')
+  },
+}
+
 const stopCommand: StscriptCommandSpec = {
   name: 'stop',
   run: (_cmd, env) => {
@@ -180,7 +308,18 @@ const registerHostCommands = (): void => {
   if (hostCommandsRegistered) {
     return
   }
-  for (const spec of [setvarCommand, getvarCommand, helpCommand, sendCommand, sysCommand, stopCommand]) {
+  for (const spec of [
+    setvarCommand,
+    getvarCommand,
+    helpCommand,
+    sendCommand,
+    sysCommand,
+    messageCommand,
+    emoteCommand,
+    injectCommand,
+    genCommand,
+    stopCommand,
+  ]) {
     registerStscriptCommand(spec)
   }
   hostCommandsRegistered = true
@@ -190,37 +329,34 @@ const registerHostCommands = (): void => {
 
 const appendScriptMessage = async (
   deps: ScriptEnvDeps,
-  text: string,
-  isUser: boolean
+  role: ScriptMessageRole,
+  text: string
 ): Promise<void> => {
   const { host } = deps
   await appendMessage(host.ctx, {
     character: host.character,
     chatId: host.chatId,
     text,
-    isUser,
-    isSystem: !isUser,
+    isUser: role === 'user',
+    isSystem: role === 'system',
     userName: deps.state.userName,
     characterName: deps.card.data.name,
   })
 }
 
-/** Records the generation a script asks for; one script asks once, and a group member has no meaning in a single-character chat. */
+/** Records the generation a script asks for; one script asks once. A named member is carried as-is and validated when the group turn resolves it. */
 const requestGeneration = (
   session: ScriptSession,
   mode: ScriptGenerationMode,
   command: string,
   member: string | undefined
 ): void => {
-  if (member !== undefined) {
-    throw new ScriptError('/trigger with a group member is not available: this chat has one character')
-  }
   if (session.generation !== null) {
     throw new ScriptError(
       `/${command}: this script already asked for a /${session.generationCommand} generation`
     )
   }
-  session.generation = { mode, member: null }
+  session.generation = { mode, member: member ?? null }
   session.generationCommand = command
 }
 
@@ -252,7 +388,25 @@ export const createScriptEnv = (deps: ScriptEnvDeps): ScriptEnv => {
           },
         }
       : {}
-  const env: ScriptEnv = {
+  const hostActions: ScriptHostActions = {
+    append: async (role, text) => {
+      const trimmed = text.trim()
+      if (trimmed !== '') {
+        await appendScriptMessage(deps, role, trimmed)
+      }
+    },
+    inject: async (injection) => {
+      await addScriptInjection(host.ctx, host.character, host.chatId, injection)
+    },
+    ...(deps.canGenerate
+      ? {
+          requestTrigger: (command: string, member: string | undefined,): void => {
+            requestGeneration(session, 'trigger', command, member)
+          },
+        }
+      : {}),
+  }
+  const env: HostScriptEnv = {
     expand,
     getVar: (name) => macros.getVar(name),
     setVar: (name, value) => {
@@ -264,18 +418,9 @@ export const createScriptEnv = (deps: ScriptEnvDeps): ScriptEnv => {
       macros.setGlobalVar(name, value)
     },
     deleteGlobalVar: (name) => macros.deleteGlobalVar(name),
-    send: async (text) => {
-      const trimmed = text.trim()
-      if (trimmed !== '') {
-        await appendScriptMessage(deps, trimmed, true)
-      }
-    },
-    system: async (text) => {
-      const trimmed = text.trim()
-      if (trimmed !== '') {
-        await appendScriptMessage(deps, trimmed, false)
-      }
-    },
+    hostActions,
+    send: (text) => hostActions.append('user', text),
+    system: (text) => hostActions.append('system', text),
     ...generation,
     stop: () => abortAllScriptGenerations(),
     cut: async (from, to) => {
@@ -401,16 +546,39 @@ const persistVariables = async (
  * variables the script wrote are stored when it ends, whether or not it ended
  * in an error.
  */
+/** The member a group script acts as: the last speaker, else the first enabled card. */
+const scriptSpeakerOf = async (
+  ctx: TavernContext,
+  groupName: string,
+  log: ChatLogIR,
+  group: { readonly members: readonly string[]; readonly disabledMembers: readonly string[] }
+): Promise<string> => {
+  const enabled = group.members.filter((member) => !group.disabledMembers.includes(member))
+  const last = lastSpeakerOf(log)
+  if (last !== null && enabled.includes(last) && (await findCharacterFile(ctx, last)) !== null) {
+    return last
+  }
+  for (const member of enabled) {
+    if ((await findCharacterFile(ctx, member)) !== null) {
+      return member
+    }
+  }
+  throw new Error(`no eligible group member: group "${groupName}" has no readable card`)
+}
+
 export const runTavernScript = async (host: ScriptHost, script: string): Promise<ScriptResultView> => {
   registerHostCommands()
   const { ctx } = host
   const state = await readTavernState(ctx)
-  const { card } = await readCharacter(ctx, host.character)
   const log = await readChat(ctx, host.character, host.chatId)
+  const group = chatGroupSnapshotOf(log.header.chat_metadata)
+  const speaker =
+    group === null ? host.character : await scriptSpeakerOf(ctx, host.character, log, group)
+  const { card } = await readCharacter(ctx, speaker)
   const collectionWarnings: string[] = []
   const regexScripts = await collectRegexScripts(
     ctx,
-    host.character,
+    speaker,
     resolveChatPresetName(log.header.chat_metadata, state.activePreset),
     (message) => {
       collectionWarnings.push(message)

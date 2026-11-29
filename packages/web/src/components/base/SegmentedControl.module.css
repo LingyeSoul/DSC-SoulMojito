@@ -1,9 +1,11 @@
 .group {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: stretch;
   gap: 2px;
   box-sizing: border-box;
   max-width: 100%;
+  min-width: 0;
   padding: 2px;
   border-radius: var(--mo-r-md);
   background-color: var(--mo-glass-well-bg);
@@ -13,6 +15,7 @@
 .option {
   flex: 1 1 auto;
   min-width: 0;
+  box-sizing: border-box;
   position: relative;
   padding: 0 var(--mo-space-3);
   border: none;
@@ -41,6 +44,22 @@
     opacity: 0.55;
     cursor: not-allowed;
   }
+}
+
+/* Fill mode: every option gets the same column width, wrapping by available room. */
+.group.fill {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));
+}
+
+.group.fill .option {
+  height: auto;
+  min-height: 32px;
+  padding: 6px var(--mo-space-2);
+  line-height: 1.3;
+  white-space: normal;
+  text-align: center;
 }
 
 /* Heights are hit targets: never under 32px. */

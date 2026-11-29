@@ -80,6 +80,50 @@ test('a saved quick reply set is still listed after a reload', async ({ page }) 
   await expect(testId(page, 'quick-reply-name')).toHaveValue('Greetings')
 })
 
+test('the library dialog uses the large desktop frame', async ({ page }) => {
+  await page.goto('/')
+  await testId(page, 'open-library').click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  // The dialog springs in; measure after its transform has settled.
+  await expect.poll(async () => (await dialog.boundingBox())?.width ?? 0).toBeGreaterThan(900)
+  await expect.poll(async () => (await dialog.boundingBox())?.height ?? 0).toBeGreaterThan(600)
+})
+
+test('world entry selectors do not overlap at a narrow desktop width', async ({ page }) => {
+  await page.setViewportSize({ width: 804, height: 600 })
+  await page.goto('/')
+  await testId(page, 'open-library').click()
+  await testId(page, 'library-tab-worlds').click()
+  await testId(page, 'world-new').click()
+  await testId(page, 'world-new-name').fill('Narrow Harbor')
+  await testId(page, 'world-create-confirm').click()
+  await testId(page, 'world-editor').waitFor()
+  await testId(page, 'world-entry-add').click()
+
+  const position = page.getByRole('radiogroup', { name: 'Position' })
+  const role = page.getByRole('radiogroup', { name: 'Role' })
+  await expect(position).toBeVisible()
+  await expect(role).toBeVisible()
+  const [positionBox, roleBox] = await Promise.all([position.boundingBox(), role.boundingBox()])
+  expect(positionBox).not.toBeNull()
+  expect(roleBox).not.toBeNull()
+  if (positionBox === null || roleBox === null) {
+    return
+  }
+  const overlaps =
+    positionBox.x < roleBox.x + roleBox.width &&
+    roleBox.x < positionBox.x + positionBox.width &&
+    positionBox.y < roleBox.y + roleBox.height &&
+    roleBox.y < positionBox.y + positionBox.height
+  expect(overlaps).toBe(false)
+
+  const optionWidths = await position
+    .getByRole('radio')
+    .evaluateAll((options) => options.map((option) => Math.round(option.getBoundingClientRect().width)))
+  expect(new Set(optionWidths).size).toBe(1)
+})
+
 test('a regex import waits for unsaved edits', async ({ page }) => {
   await page.goto('/')
   await testId(page, 'open-library').click()

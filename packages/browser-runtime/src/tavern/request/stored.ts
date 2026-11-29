@@ -4,14 +4,18 @@
  * preset templates and hands the pure assembler its parts.
  */
 
-import type { ChatLogIR, ChatMessage, RegexScriptIR } from '@dsh-soulmojito/format'
+import type { CharacterCardIR, ChatLogIR, ChatMessage, RegexScriptIR } from '@dsh-soulmojito/format'
 import type { ChatNotesView } from '@dsc/contracts'
 import type { TimedEffectsState } from '@dsh-soulmojito/lore'
 import type { VariableMap } from '@dsh-soulmojito/macros'
 import { renderPresetTemplates, templateVariablesOf } from '../../template/prompt.js'
 import { readActivePersona } from '../active-persona.js'
 import { resolveChatPresetName } from '../chat-preset.js'
-import { notesOf } from '../views.js'
+import { dataBankRequestBlock } from '../data-bank-context.js'
+import { groupTurnMessages } from '../group-turn.js'
+import { toPresetSampler } from '../preset-format.js'
+import { chatGroupSnapshotOf, chatMemoriesOf, notesOf } from '../views.js'
+import { clearScriptInjections, scriptInjectionsOf } from '../script-injections.js'
 import type { TavernContext } from '../store.js'
 import { readCharacter, readChat, readPreset } from '../store.js'
 import { readTavernState } from '../state.js'
@@ -26,8 +30,11 @@ import { collectRequestWorlds } from './worlds.js'
 
 export interface StoredRequestInput {
   readonly ctx: TavernContext
+  /** Chat owner: a character name, or the group name of a group chat. */
   readonly character: string
   readonly chatId: string
+  /** The card that answers: the member a group turn chose. Omitted means the chat owner. */
+  readonly speaker?: string
   readonly mode: GenerationMode
   /** The history the generation answers, as the handler prepared it. */
   readonly messages: readonly ChatMessage[]
@@ -40,12 +47,14 @@ export interface StoredRequestInput {
 }
 
 export interface StoredRequest extends BuildRequestResult {
+  /** The card the request answers as: the character, or the group member of the turn. */
+  readonly speaker: string
+  /** The speaker's card; the generation reads MVU declarations and status policies from it. */
+  readonly card: CharacterCardIR
   /** Names of the world files in effect. */
   readonly worlds: readonly string[]
   /** The regex scripts of the chat, every layer included; the reply is saved through them. */
   readonly regexScripts: readonly RegexScriptIR[]
-  /** `chat_metadata.variables` as stored before the request was built. */
-  readonly storedVariables: unknown
   /** The scalar chat variables the request started with; what the prompt's macros wrote shows against them. */
   readonly variablesBefore: VariableMap
 }
@@ -79,18 +88,23 @@ const authorsNoteOf = (notes: ChatNotesView): AuthorsNoteInput => ({
 /** Assembles the provider request for the chat as it is stored right now. */
 export const buildStoredRequest = async (input: StoredRequestInput): Promise<StoredRequest> => {
   const { ctx } = input
+  const speaker = input.speaker ?? input.character
   const state = await readTavernState(ctx)
-  const { card } = await readCharacter(ctx, input.character)
+  const { card } = await readCharacter(ctx, speaker)
   const log = await readChat(ctx, input.character, input.chatId)
   const metadata = log.header.chat_metadata
+  const group = chatGroupSnapshotOf(metadata)
   const presetName = resolveChatPresetName(metadata, state.activePreset)
   const preset = await readPreset(ctx, presetName)
   const worlds = await collectRequestWorlds(ctx, state, card, metadata)
   const persona = await readActivePersona(ctx, state)
   const placement = persona === null ? NO_PERSONA : placePersona(persona)
   const notes = notesOf(metadata)
+  // `/inject` blocks belong to exactly one request; this build takes them and
+  // clears the queue once the request is assembled.
+  const scriptInjections = scriptInjectionsOf(metadata)
   const collectionWarnings: string[] = []
-  const regexScripts = await collectRegexScripts(ctx, input.character, presetName, (message) => {
+  const regexScripts = await collectRegexScripts(ctx, speaker, presetName, (message) => {
     collectionWarnings.push(message)
   })
   const localVariables = templateVariablesOf(metadata)
@@ -105,12 +119,24 @@ export const buildStoredRequest = async (input: StoredRequestInput): Promise<Sto
     globalVariables,
   })
   const timedState = timedStateOf(log)
+  const windowed = withSummaryWindow(log, input.messages)
+  const dataBankBlock = await dataBankRequestBlock(ctx, metadata, windowed)
+  const messages =
+    group === null
+      ? windowed
+      : groupTurnMessages({
+          speaker,
+          messages: windowed,
+          members: group.members.filter((member) => !group.disabledMembers.includes(member)),
+          userName: state.userName,
+          nudgePrompt: toPresetSampler(preset.sampler).groupNudgePrompt,
+        })
   const request = buildChatRequest({
     card,
     preset: rendered,
     worlds: worlds.books,
     embeddedBook: worlds.embeddedBook,
-    messages: withSummaryWindow(log, input.messages),
+    messages,
     userName: state.userName,
     personaDescription: placement.description,
     contextSize: input.maxContextTokens,
@@ -120,11 +146,14 @@ export const buildStoredRequest = async (input: StoredRequestInput): Promise<Sto
     ...(typeof metadata['summary'] === 'string' && metadata['summary'].trim() !== ''
       ? { summary: metadata['summary'] }
       : {}),
+    memories: chatMemoriesOf(metadata).map((memory) => memory.text),
+    ...(dataBankBlock === undefined ? {} : { dataBankBlock }),
     context: {
       mode: input.mode,
       loreSettings: toLoreSettings(state.worldInfo),
       regexScripts,
       personaInjections: placement.injections,
+      scriptInjections,
       personaText: persona?.description ?? '',
       authorsNote: authorsNoteOf(notes),
       guides: notes.guides,
@@ -133,12 +162,16 @@ export const buildStoredRequest = async (input: StoredRequestInput): Promise<Sto
       ...(timedState === undefined ? {} : { timedState }),
     },
   })
+  if (scriptInjections.length > 0) {
+    await clearScriptInjections(ctx, input.character, input.chatId)
+  }
   return {
     ...request,
+    speaker,
+    card,
     warnings: [...worlds.warnings, ...collectionWarnings, ...request.warnings],
     worlds: worlds.names,
     regexScripts,
-    storedVariables: metadata['variables'],
     variablesBefore: { ...localVariables },
   }
 }

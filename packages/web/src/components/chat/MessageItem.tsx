@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { ChatMessageView } from '@dsc/contracts'
 import { useTranslate } from '../../i18n/index.js'
 import { useSettings } from '../../services/settings.js'
@@ -13,7 +13,10 @@ import { IconButton } from '../base/IconButton.js'
 import { IconEye16 } from '../base/icons-extra.js'
 import { Markdown } from '../markdown/Markdown.js'
 import { AutoGrowTextArea } from '../chatInput/AutoGrowTextArea.js'
+import { detectFrontendDocument } from '../frontend/detectFrontendDocument.js'
+import { FrontendFrame } from '../frontend/FrontendFrame.js'
 import { MessageActions } from './MessageActions.js'
+import { ToolActivity } from './ToolActivity.js'
 import styles from './MessageItem.module.css'
 
 interface MessageItemProps {
@@ -26,6 +29,10 @@ interface MessageItemProps {
   readonly busy: boolean
   readonly avatarUrl: string | null
   readonly characterName: string
+  /** Speaker of a group reply; null keeps the single-character name. */
+  readonly speakerName?: string | null
+  /** Avatar of that speaker; null draws the initial. */
+  readonly speakerAvatarUrl?: string | null
 }
 
 const EDIT_MIN_ROWS = 3
@@ -40,6 +47,8 @@ export const MessageItem = ({
   busy,
   avatarUrl,
   characterName,
+  speakerName,
+  speakerAvatarUrl,
 }: MessageItemProps) => {
   const t = useTranslate()
   const locale = useSettings((state) => state.locale)
@@ -54,7 +63,11 @@ export const MessageItem = ({
   const waiting = streamed !== null && streamed.text === '' && streamed.reasoning === ''
   const text = streamed === null ? message.displayText : streamed.text
   const reasoning = streamed === null ? message.reasoning : streamed.reasoning || message.reasoning
+  // A live run owns its calls until it finishes; afterwards the stored reply carries them.
+  const tools = streamed === null ? message.tools : streamed.tools
   const clock = formatClock(message.sendDate, locale)
+  const displayName = speakerName == null ? characterName : speakerName
+  const displayAvatar = speakerName == null ? avatarUrl : (speakerAvatarUrl ?? null)
 
   // Reasoning shows while it streams and folds away once the reply is complete.
   useEffect(() => {
@@ -76,6 +89,14 @@ export const MessageItem = ({
   }
 
   const isCharacter = !message.isUser && !message.isSystem
+  // A settled character reply that is (or wraps) a complete HTML document gets
+  // the sandbox; a streaming or pending row keeps the Markdown source. The
+  // object identity is kept stable so a sibling row's stream does not rebuild
+  // a large srcdoc.
+  const frontend = useMemo(
+    () => (streamed === null && !pending && isCharacter ? detectFrontendDocument(text) : null),
+    [streamed, pending, isCharacter, text]
+  )
   const collapsedHidden = message.isHidden && !revealed
 
   return (
@@ -116,8 +137,8 @@ export const MessageItem = ({
           ) : null}
           {isCharacter ? (
             <header className={styles.identity}>
-              <Avatar name={characterName} src={avatarUrl} size={32} hue={null} shape="rounded" />
-              <span className={styles.name}>{characterName}</span>
+              <Avatar name={displayName} src={displayAvatar} size={32} hue={null} shape="rounded" />
+              <span className={styles.name} data-testid="message-speaker">{displayName}</span>
               {clock === '' ? null : (
                 <time className={styles.time} dateTime={message.sendDate}>
                   {clock}
@@ -165,6 +186,7 @@ export const MessageItem = ({
                     variant="primary"
                     size="s"
                     disabled={saving || draft.trim() === ''}
+                    data-testid="save-message-edit"
                     onClick={() => void save()}
                   >
                     {t('save')}
@@ -177,7 +199,9 @@ export const MessageItem = ({
                 <span />
                 <span />
               </div>
-            ) : text === '' ? null : (
+            ) : text === '' ? null : frontend !== null ? (
+              <FrontendFrame frontend={frontend} />
+            ) : (
               <Markdown
                 content={text}
                 loading={streaming}
@@ -187,6 +211,7 @@ export const MessageItem = ({
               />
             )}
           </div>
+          <ToolActivity steps={tools} live={streamed !== null} />
           {pending ? null : (
             <MessageActions
               message={message}

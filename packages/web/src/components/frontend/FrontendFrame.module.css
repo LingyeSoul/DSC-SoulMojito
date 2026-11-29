@@ -1,0 +1,72 @@
+.frame {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--mo-line);
+  border-radius: var(--mo-r-lg);
+  background-color: var(--mo-surface);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mo-space-2);
+  padding: var(--mo-space-1) var(--mo-space-2);
+  border-bottom: 1px solid var(--mo-line);
+  background-color: var(--mo-sunken);
+}
+
+.title {
+  font-family: var(--mo-font-display);
+  font-size: var(--mo-text-xs);
+  line-height: var(--mo-leading);
+  letter-spacing: 0.02em;
+  color: var(--mo-ink-3);
+}
+
+.toggle {
+  padding: 2px 8px;
+  border: 1px solid var(--mo-line);
+  border-radius: var(--mo-r-pill);
+  background-color: transparent;
+  font-size: var(--mo-text-xs);
+  color: var(--mo-ink-2);
+  cursor: pointer;
+}
+
+.toggle:hover {
+  color: var(--mo-ink);
+  border-color: var(--mo-line-strong);
+}
+
+.toggle[aria-pressed='true'] {
+  color: var(--mo-accent-ink);
+  border-color: var(--mo-accent-edge);
+  background-color: var(--mo-accent-soft);
+}
+
+.toggle:focus-visible {
+  outline: 2px solid var(--mo-focus-ring);
+  outline-offset: 1px;
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  border: 0;
+  background-color: transparent;
+}
+
+.source {
+  margin: 0;
+  padding: var(--mo-space-3);
+  max-height: 320px;
+  overflow: auto;
+  font-family: var(--mo-font-code);
+  font-size: var(--mo-text-xs);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--mo-ink-2);
+}

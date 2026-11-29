@@ -36,16 +36,29 @@ export const withVariableChanges = (
   return { ...next, ...after }
 }
 
-/** The metadata with the chat variables replaced; an empty map drops `variables`. */
+/**
+ * The metadata with the scalar chat variables replaced; an empty scalar map
+ * drops `variables` when nothing else remains. Nested trees (`stat_data`,
+ * `previous_stat_data`, …) are written by other owners, so the scalar editor
+ * carries them along instead of erasing them. A key the editor submits wins.
+ */
 export const withChatVariables = (
   metadata: Readonly<Record<string, unknown>>,
   variables: Record<string, unknown>
 ): Record<string, unknown> => {
+  const existing = isRecord(metadata['variables']) ? metadata['variables'] : {}
+  const merged: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(existing)) {
+    if (typeof value === 'object' && value !== null) {
+      merged[key] = value
+    }
+  }
+  Object.assign(merged, variables)
   const next: Record<string, unknown> = { ...metadata }
-  if (Object.keys(variables).length === 0) {
+  if (Object.keys(merged).length === 0) {
     Reflect.deleteProperty(next, 'variables')
   } else {
-    next['variables'] = variables
+    next['variables'] = merged
   }
   return next
 }

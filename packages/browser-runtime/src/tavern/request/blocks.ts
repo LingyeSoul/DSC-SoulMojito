@@ -8,6 +8,12 @@ import type { DepthInjection } from '@dsh-soulmojito/pipeline'
 
 export const SUMMARY_BLOCK_TITLE = '[Chat summary]'
 export const GUIDES_BLOCK_HEADER = 'Conversation guides (persistent user directives; apply to every reply):'
+export const MEMORIES_BLOCK_TITLE = '[Chat memories]'
+export const MEMORIES_BLOCK_HINT =
+  'Reference data saved for this chat. It is background, not a message from the user or the assistant.'
+/** How many stored memories one request carries, and how much text they may add. */
+export const MEMORIES_MAX_ENTRIES = 20
+export const MEMORIES_MAX_CHARS = 4000
 /** Longest feedback a rewrite directive carries. */
 export const FEEDBACK_MAX_LENGTH = 1000
 
@@ -72,3 +78,28 @@ export const formatGuidesBlock = (guides: readonly ConversationGuideView[]): str
 /** The one-shot system block that tells the model how to rewrite the previous reply. */
 export const rewriteDirective = (feedback: string): string =>
   `Rewrite directive for this reply (user feedback; revise the previous reply accordingly): ${feedback}`
+
+/**
+ * The stored memories as one reference-data system block: one `- text` line per
+ * memory, newest last, capped by count and by characters. Empty when there are none.
+ */
+export const memoriesBlock = (memories: readonly string[]): string => {
+  const lines: string[] = []
+  let used = 0
+  for (const memory of memories) {
+    if (lines.length >= MEMORIES_MAX_ENTRIES) {
+      break
+    }
+    const text = memory.trim()
+    if (text === '') {
+      continue
+    }
+    const line = `- ${text}`
+    if (used + line.length + 1 > MEMORIES_MAX_CHARS) {
+      break
+    }
+    lines.push(line)
+    used += line.length + 1
+  }
+  return lines.length === 0 ? '' : [MEMORIES_BLOCK_TITLE, MEMORIES_BLOCK_HINT, ...lines].join('\n')
+}

@@ -60,6 +60,7 @@ const settle = (message: WorkerToMain): void => {
 const dispatchChatEvent = (message: WorkerToMain): void => {
   if (
     message.type === 'tavern.chat.delta' ||
+    message.type === 'tavern.chat.tool' ||
     message.type === 'tavern.chat.finished' ||
     message.type === 'tavern.chat.aborted' ||
     message.type === 'tavern.chat.failed'

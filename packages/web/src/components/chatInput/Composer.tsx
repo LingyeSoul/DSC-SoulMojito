@@ -1,9 +1,15 @@
 import clsx from 'clsx'
 import { button as MotionButton } from 'motion/react-m'
-import { useRef, type KeyboardEvent } from 'react'
-import type { ScriptGenerationMode } from '@dsc/contracts'
+import { useEffect, useRef, type KeyboardEvent } from 'react'
+import type {
+  QuickReplySetView,
+  ScriptGenerationMode,
+  ScriptGenerationRequest,
+} from '@dsc/contracts'
+import { useAsyncValue } from '../../app/useAsyncValue.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { useTranslate } from '../../i18n/index.js'
+import { onQuickRepliesChanged, readQuickReplySets } from '../../services/library.js'
 import { toAgentProvider, useActiveProvider } from '../../services/provider.js'
 import { useSettings } from '../../services/settings.js'
 import {
@@ -11,18 +17,23 @@ import {
   impersonate,
   regenerateReply,
   runScript,
+  selectActiveChat,
   selectActiveRun,
   sendMessage,
   setDraftText,
+  setSpeaker,
   stopReply,
   triggerReply,
   useChatStore,
   useDraft,
+  useSpeaker,
 } from '../../services/chat/store.js'
 import { IconStopFill16 } from '../base/icons.js'
-import { IconSend16, IconWand16 } from '../base/icons-extra.js'
+import { IconSend16, IconSparkles16, IconWand16 } from '../base/icons-extra.js'
 import { IconButton } from '../base/IconButton.js'
+import { Menu } from '../base/Menu.js'
 import { AutoGrowTextArea } from './AutoGrowTextArea.js'
+import { MemberPicker } from './MemberPicker.js'
 import { usePressFeedback } from '../base/press.js'
 import { ContextRing } from './ContextRing.js'
 import { ModelPicker } from './ModelPicker.js'
@@ -32,18 +43,45 @@ const MIN_ROWS = 1
 const MAX_ROWS_DESKTOP = 10
 const MAX_ROWS_MOBILE = 6
 
+/** Starts the reply a script asked for; the mode mapping is complete by construction. */
+const startGeneration = (generation: ScriptGenerationRequest, member: string | undefined): void => {
+  if (generation.mode === 'trigger') {
+    void triggerReply(generation.member ?? member)
+    return
+  }
+  const start: Record<Exclude<ScriptGenerationMode, 'trigger'>, () => Promise<boolean>> = {
+    regenerate: regenerateReply,
+    continue: continueReply,
+  }
+  void start[generation.mode]()
+}
+
 /** The message box of the open chat: draft, model chip, write-as-me, send or stop. */
 export const Composer = () => {
   const t = useTranslate()
   const isMobile = useIsMobile()
   const sessionId = useChatStore((state) => state.activeId)
+  const chat = useChatStore(selectActiveChat)
   const run = useChatStore(selectActiveRun)
   const active = useActiveProvider()
   const sendWithEnter = useSettings((state) => state.sendWithEnter)
+  const quickRepliesEnabled = useChatStore((state) => state.settings?.quickRepliesEnabled ?? false)
+  const quickReplies = useAsyncValue(readQuickReplySets, quickRepliesEnabled ? 'quickReplies' : null)
   const draft = useDraft(sessionId)
+  const speaker = useSpeaker(sessionId)
+  const group = chat?.group ?? null
+  const enabledMembers =
+    group === null ? [] : group.members.filter((member) => !group.disabledMembers.includes(member))
+  // A member removed or disabled since the selection was made falls back to Auto.
+  const selectedMember =
+    speaker !== '' && enabledMembers.includes(speaker) ? speaker : ''
+  const triggerMember = selectedMember === '' ? undefined : selectedMember
   const boxRef = useRef<HTMLDivElement>(null)
   const press = usePressFeedback()
   const providerReady = active !== null && toAgentProvider(active) !== null
+  const quickReplySets = (quickReplies.value ?? []).filter((set) => set.enabled)
+
+  useEffect(() => onQuickRepliesChanged(quickReplies.reload), [quickReplies.reload])
 
   const submit = async (): Promise<void> => {
     const text = draft.trim()
@@ -57,19 +95,21 @@ export const Composer = () => {
         return
       }
       setDraftText(sessionId, '')
-      // A lookup rather than a chain: a mode added to the contract without a reply here fails to compile.
-      const start: Record<ScriptGenerationMode, () => Promise<boolean>> = {
-        trigger: triggerReply,
-        regenerate: regenerateReply,
-        continue: continueReply,
-      }
       if (run.generation !== null) {
-        void start[run.generation.mode]()
+        startGeneration(run.generation, triggerMember)
       }
       return
     }
-    if (await sendMessage(text)) {
+    if (await sendMessage(text, triggerMember)) {
       setDraftText(sessionId, '')
+    }
+  }
+
+  /** Runs a stored set; the set's own commands decide whether a reply follows. */
+  const runQuickReply = async (set: QuickReplySetView): Promise<void> => {
+    const result = await runScript(`/run ${set.name}`)
+    if (result.generation !== null) {
+      startGeneration(result.generation, triggerMember)
     }
   }
 
@@ -106,9 +146,43 @@ export const Composer = () => {
           autoFocus={!isMobile}
         />
         <div className={styles.functionRow}>
+          {group === null ? null : (
+            <MemberPicker
+              members={enabledMembers}
+              value={selectedMember}
+              onChange={(member) => setSpeaker(sessionId, member)}
+            />
+          )}
           <ModelPicker active={active} providerReady={providerReady} />
           <ContextRing />
           <div className={styles.spacer} />
+          {quickReplySets.length === 0 ? null : (
+            <Menu
+              options={quickReplySets.map((set) => ({
+                key: set.id,
+                label: set.name.trim() === '' ? t('quickRepliesUntitled') : set.name,
+                detail: set.commands.join(' · '),
+                icon: <IconSparkles16 />,
+                testId: `quick-reply-run-${set.id}`,
+                disabled: run !== undefined,
+                onSelect: () => {
+                  void runQuickReply(set)
+                },
+              }))}
+            >
+              {({ open, toggle }) => (
+                <IconButton
+                  data-testid="quick-replies-toggle"
+                  icon={<IconSparkles16 />}
+                  tooltip={t('quickRepliesLauncher')}
+                  tooltipPlacement="top"
+                  aria-expanded={open}
+                  disabled={run !== undefined}
+                  onClick={toggle}
+                />
+              )}
+            </Menu>
+          )}
           <IconButton
             icon={<IconWand16 />}
             tooltip={t('impersonate')}

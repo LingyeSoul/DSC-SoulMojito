@@ -56,8 +56,24 @@ export const DefaultsSection = () => {
         disabled={false}
         testId="setting-stream"
       />
+      <Toggle
+        checked={settings.defaultAgentMode}
+        onChange={(defaultAgentMode) => void patchSettings({ defaultAgentMode })}
+        label={t('defaultsAgentMode')}
+        description={t('defaultsAgentModeHint')}
+        disabled={false}
+        testId="setting-default-agent-mode"
+      />
       <hr className={styles.divider} />
       <h3 className={styles.inlineLabel}>{t('defaultsWorldInfo')}</h3>
+      <Toggle
+        checked={settings.worldFollowsCharacter}
+        onChange={(worldFollowsCharacter) => void patchSettings({ worldFollowsCharacter })}
+        label={t('defaultsWorldFollow')}
+        description={t('defaultsWorldFollowHint')}
+        disabled={false}
+        testId="setting-world-follow"
+      />
       <NumberField
         value={world.scanDepth}
         onChange={(value) => void patchSettings({ worldInfo: { ...world, scanDepth: value ?? world.scanDepth } })}

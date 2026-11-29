@@ -11,16 +11,19 @@ import type { AgentProvider } from './index.js'
 import type { PROTOCOL_VERSION } from './index.js'
 import type {
   CharacterSummary,
+  GroupSummaryView,
   PersonaView,
   PresetView,
   TavernAssetMethodMap,
   WorldView,
 } from './tavern-assets.js'
 import type { ScriptResultView, TavernChatMethodMap } from './tavern-chat.js'
+import type { TavernDataBankMethodMap } from './tavern-data-bank.js'
 import type { StorageInfo, TavernSettings, TavernSettingsMethodMap } from './tavern-settings.js'
 
 export * from './tavern-assets.js'
 export * from './tavern-chat.js'
+export * from './tavern-data-bank.js'
 export * from './tavern-settings.js'
 
 export interface CharacterScriptView {
@@ -43,6 +46,7 @@ export interface TavernBootstrap {
   readonly worlds: readonly WorldView[]
   readonly presets: readonly PresetView[]
   readonly personas: readonly PersonaView[]
+  readonly groups: readonly GroupSummaryView[]
   readonly storage: StorageInfo
 }
 
@@ -89,7 +93,8 @@ export interface TavernScriptMethodMap {
 export type TavernMethodMap = TavernAssetMethodMap &
   TavernChatMethodMap &
   TavernSettingsMethodMap &
-  TavernScriptMethodMap
+  TavernScriptMethodMap &
+  TavernDataBankMethodMap
 
 export type TavernMethod = keyof TavernMethodMap
 export type TavernParams<M extends TavernMethod> = TavernMethodMap[M]['params']
@@ -144,7 +149,15 @@ export const TAVERN_METHOD_NAMES = [
   'regex.export',
   'quickReplies.list',
   'quickReplies.save',
+  'group.list',
+  'group.read',
+  'group.create',
+  'group.update',
+  'group.delete',
+  'group.import',
+  'group.export',
   'chat.create',
+  'chat.createGroup',
   'chat.list',
   'chat.read',
   'chat.rename',
@@ -158,6 +171,8 @@ export const TAVERN_METHOD_NAMES = [
   'chat.notes',
   'chat.worlds',
   'chat.preset',
+  'chat.agentMode',
+  'chat.dataBank',
   'chat.compact',
   'chat.swipe',
   'chat.send',
@@ -171,6 +186,10 @@ export const TAVERN_METHOD_NAMES = [
   'message.setHidden',
   'message.move',
   'message.add',
+  'dataBank.list',
+  'dataBank.import',
+  'dataBank.delete',
+  'dataBank.search',
   'settings.read',
   'settings.update',
   'storage.info',

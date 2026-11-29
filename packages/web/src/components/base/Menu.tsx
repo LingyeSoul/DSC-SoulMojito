@@ -8,7 +8,13 @@ export type MenuOption = {
   key: string
   label: string
   icon: ReactNode
+  /** A muted second line, such as the commands a quick reply set runs. */
+  detail?: string
   danger?: boolean
+  /** A disabled option stays in the list, does not react and does not close the menu. */
+  disabled?: boolean
+  /** Stable hook for tests; the menu is portalled, so the label alone is a weak selector. */
+  testId?: string
   onSelect: () => void
 }
 
@@ -46,14 +52,26 @@ export const Menu = ({
                 <div
                   key={option.key}
                   role="menuitem"
-                  className={clsx(styles.option, option.danger && styles.danger)}
+                  aria-disabled={option.disabled === true ? 'true' : undefined}
+                  data-testid={option.testId}
+                  className={clsx(
+                    styles.option,
+                    option.danger && styles.danger,
+                    option.disabled === true && styles.disabled
+                  )}
                   onClick={() => {
+                    if (option.disabled === true) {
+                      return
+                    }
                     setOpen(false)
                     option.onSelect()
                   }}
                 >
                   <span className={styles.icon}>{option.icon}</span>
-                  {option.label}
+                  <span className={styles.text}>
+                    <span>{option.label}</span>
+                    {option.detail ? <span className={styles.detail}>{option.detail}</span> : null}
+                  </span>
                 </div>
               ))}
             </div>,

@@ -27,6 +27,7 @@ import {
   IconPencil16,
   IconPlus16,
   IconRefresh16,
+  IconTerminal16,
   IconTrash16,
   IconX16,
 } from '../base/icons-extra.js'
@@ -35,6 +36,7 @@ import { RenameDialog } from '../base/RenameDialog.js'
 import { TextArea } from '../base/TextArea.js'
 import { TextField } from '../base/TextField.js'
 import { showToast } from '../base/toastState.js'
+import { CardScriptsDialog } from './CardScriptsDialog.js'
 import { useEditorCopy } from './useEditorCopy.js'
 import styles from './Library.module.css'
 
@@ -450,6 +452,7 @@ export const CharactersSection = () => {
   const avatarUrls = useChatStore((state) => state.avatarUrls)
   const [open, setOpen] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<typeof characters[number] | null>(null)
+  const [scriptsOf, setScriptsOf] = useState<typeof characters[number] | null>(null)
 
   if (open !== null) {
     return <CharacterEditor name={open} onBack={() => setOpen(null)} />
@@ -500,6 +503,14 @@ export const CharactersSection = () => {
                 <IconButton
                   size="xs"
                   tone="tertiary"
+                  icon={<IconTerminal16 />}
+                  tooltip={t('characterScripts')}
+                  data-testid="character-scripts"
+                  onClick={() => setScriptsOf(character)}
+                />
+                <IconButton
+                  size="xs"
+                  tone="tertiary"
                   icon={<IconCopy16 />}
                   tooltip={t('libraryDuplicate')}
                   data-testid="character-duplicate"
@@ -542,6 +553,13 @@ export const CharactersSection = () => {
         }}
         onCancel={() => setDeleting(null)}
       />
+      {scriptsOf === null ? null : (
+        <CardScriptsDialog
+          name={scriptsOf.name}
+          displayName={scriptsOf.nickname}
+          onClose={() => setScriptsOf(null)}
+        />
+      )}
     </div>
   )
 }

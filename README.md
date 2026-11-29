@@ -2,7 +2,7 @@
 
 浏览器内运行的角色扮演工作台：以 `chat-demo` 为唯一前端壳，以 `pi` 的 Agent 循环为内核，复用 `DSH-SoulMojito` 的角色卡、世界书、预设、聊天与工具逻辑。独立 `/workspace.html` 已删除；根路径 `/` 的 chat-demo 已接上 Tavern worker / typed RPC / OPFS。
 
-> 状态（2026-11-29）：根路径 `/` 是完整的本地优先酒馆。角色卡（JSON / PNG / CHARX）、世界书、预设、正则、用户人设、快捷回复都能导入、编辑、导出；可保存多份模型服务档案并拉取模型列表，输入框可直接切换模型与思考强度（Solid Glass / shadcn/ui 玻璃弹层，强度滑杆带流动渐变动画）；聊天支持流式、中止、swipe、重新生成、续写、代写、编辑 / 隐藏 / 移动消息、分支与检查点、STscript（如 `/trigger`）、作者注释、提示词查看器；整库 ZIP 备份可合并或替换恢复。界面有简体中文 / English、浅色 / 深色 / 跟随系统，桌面与移动两套布局。尚未接线到界面：上下文压缩、切换开场白、EJS 模板与 JSR 脚本的编辑。能力边界与已知安全限制见[能力矩阵](docs/05-capability-matrix.md)。
+> 状态（2026-11-29）：根路径 `/` 是完整的本地优先酒馆。角色卡（JSON / PNG / CHARX）、世界书、预设（含完整 prompt 字段编辑与 EJS 预览）、正则、用户人设、快捷回复都能导入、编辑、导出；群组可导入导出；数据银行可导入、检索与按聊天附加；可保存多份模型服务档案并拉取模型列表，输入框可直接切换模型与思考强度；聊天支持流式、中止、swipe、重新生成、续写、代写、编辑 / 隐藏 / 移动消息、分支与检查点、STscript（含 `/trigger <member>`、`/gen`、`/message`、`/emote`、`/inject`）、作者注释、提示词查看器、上下文压缩与开场白切换；Agent 托管模式可每聊天切换或设为新聊天默认，模型能调用角色 / 世界书 / 历史 / 变量 / 记忆 / 数据银行工具，工具步骤随回复显示；群聊支持 MANUAL / NATURAL / LIST 发言策略与成员署名；MVU 变量结算与回执、卡脚本 helper 桥、EJS 预览已接线；美化前端在无 same-origin 的沙箱 iframe 中运行；数据银行是词法检索（无向量）；侧面板可拖拽调宽；整库 ZIP 备份可合并或替换恢复。界面有简体中文 / English、浅色 / 深色 / 跟随系统，桌面与移动两套布局。仍未迁移：小说 / 写卡工作台 / 剧本游玩 / 游戏 / Mods、JSR TavernHelper 写面/GM 面、MVU 守卫与规则、面板垫片；IM 与向量检索暂缓。
 
 ## 目标
 
@@ -71,7 +71,7 @@ docs/
 
 ## 下一步
 
-按[能力矩阵](docs/05-capability-matrix.md)第 2、5 节收口：未接线的界面（上下文压缩、切换开场白、EJS / JSR 编辑），需要决策的安全项（vendor 内的正则 ReDoS、EJS 模板沙箱、worker → 主线程消息校验、CSP），以及真机 Safari / WebKit 的 OPFS。NDJSON 不再保留第二套传输。
+按[能力矩阵](docs/05-capability-matrix.md)第 2、5 节收口：内容生产面（小说 / 写卡工作台 / 剧本 / 游戏 / Mods）、JSR TavernHelper 写面/GM 面、MVU `$schema`/`$rules` 守卫与 undo/retry、面板垫片挂载；需要决策的安全项（vendor 内的正则 ReDoS、EJS 模板沙箱、worker → 主线程消息校验、宿主 CSP），以及真机 Safari / WebKit 的 OPFS。IM 与向量检索按当前范围暂缓。NDJSON 不再保留第二套传输。
 
 ## 许可证
 

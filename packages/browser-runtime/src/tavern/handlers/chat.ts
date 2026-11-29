@@ -4,12 +4,26 @@
  */
 
 import { serializeChatLog } from '@dsh-soulmojito/format'
-import { applyGreetingSwipe, chatStem } from '@dsh-soulmojito/format'
-import type { ChatSummaryView, TavernParams } from '@dsc/contracts'
+import type { ChatLogIR, ChatMessage } from '@dsh-soulmojito/format'
+import { applyGreetingSwipe, chatStem, freeChatId } from '@dsh-soulmojito/format'
+import type { ChatMemoryView, ChatSummaryView, ChatVariableValue, TavernParams } from '@dsc/contracts'
 import type { Decoder } from '../../protocol/decode.js'
-import { array, bytes, decode, integer, nonEmptyString, object, string } from '../../protocol/decode.js'
+import {
+  array,
+  boolean,
+  bytes,
+  decode,
+  integer,
+  nonEmptyString,
+  number,
+  object,
+  record,
+  string,
+  union,
+} from '../../protocol/decode.js'
 import { readRevision } from '../../store/chat.js'
-import { mutateChatLog, selectSwipe } from '../chat-actions.js'
+import { createChatFrom, mutateChatLog, selectSwipe } from '../chat-actions.js'
+import { withChatVariables } from '../chat-variables.js'
 import {
   branchLatestChat,
   checkpointChat,
@@ -20,6 +34,8 @@ import {
   withGreetingPool,
 } from '../chat-files.js'
 import { compactChat } from '../compaction.js'
+import { DATA_BANK_CHAT_ATTACH_MAX } from '../data-bank-core.js'
+import { listDataBank } from '../data-bank-store.js'
 import { DEFAULT_PRESET_NAME } from '../default-preset.js'
 import { abortGeneration } from '../generation-runs.js'
 import { mutateChatMetadata } from '../metadata.js'
@@ -28,10 +44,13 @@ import {
   chatStoragePath,
   createChat,
   createChatId,
+  getGroup,
   isMissing,
   listChatIds,
+  putGroup,
   readChat,
   readCharacter,
+  readGroup,
   readPreset,
   saveChat,
 } from '../store.js'
@@ -44,6 +63,12 @@ import { characterChatSchema, chatListSchema, messageSchema, providerSchema } fr
 const chatCreateSchema: Decoder<TavernParams<'chat.create'>> = object({
   character: nonEmptyString,
   greetingIndex: integer(0, null),
+  preset: string,
+  worlds: array(string),
+})
+
+const groupChatCreateSchema: Decoder<TavernParams<'chat.createGroup'>> = object({
+  group: nonEmptyString,
   preset: string,
   worlds: array(string),
 })
@@ -90,6 +115,41 @@ const presetSchema: Decoder<TavernParams<'chat.preset'>> = object({
   preset: string,
 })
 
+const agentModeSchema: Decoder<TavernParams<'chat.agentMode'>> = object({
+  character: nonEmptyString,
+  chatId: nonEmptyString,
+  enabled: boolean,
+})
+
+const variableValueSchema: Decoder<ChatVariableValue> = union(
+  [string, number, boolean],
+  'a string, number, or boolean'
+)
+
+const variablesSchema: Decoder<TavernParams<'chat.variables'>> = object({
+  character: nonEmptyString,
+  chatId: nonEmptyString,
+  variables: record(variableValueSchema),
+})
+
+const memorySchema: Decoder<ChatMemoryView> = object({
+  id: nonEmptyString,
+  text: nonEmptyString,
+  createdAt: nonEmptyString,
+})
+
+const memoriesSchema: Decoder<TavernParams<'chat.memories'>> = object({
+  character: nonEmptyString,
+  chatId: nonEmptyString,
+  memories: array(memorySchema),
+})
+
+const dataBankIdsSchema: Decoder<TavernParams<'chat.dataBank'>> = object({
+  character: nonEmptyString,
+  chatId: nonEmptyString,
+  ids: array(nonEmptyString),
+})
+
 const compactSchema: Decoder<TavernParams<'chat.compact'>> = object({
   character: nonEmptyString,
   chatId: nonEmptyString,
@@ -125,6 +185,50 @@ const withChatWorlds = (metadata: Readonly<Record<string, unknown>>, worlds: rea
   return next
 }
 
+/** Blank names are refused: a variable no macro can address is a typo, not data. */
+const validateChatVariables = (
+  variables: Readonly<Record<string, unknown>>
+): Record<string, unknown> => {
+  const next: Record<string, unknown> = {}
+  for (const [name, value] of Object.entries(variables)) {
+    if (name.trim() === '') {
+      throw new Error('chat.variables: a variable name must not be blank')
+    }
+    next[name] = value
+  }
+  return next
+}
+
+/** Duplicate ids and unreadable timestamps are refused; the stored shape is what `memory_write` writes. */
+const validateChatMemories = (memories: readonly ChatMemoryView[]): readonly ChatMemoryView[] => {
+  const seen = new Set<string>()
+  return memories.map((memory) => {
+    if (seen.has(memory.id)) {
+      throw new Error(`chat.memories: duplicate memory id ${memory.id}`)
+    }
+    seen.add(memory.id)
+    if (Number.isNaN(Date.parse(memory.createdAt))) {
+      throw new Error(`chat.memories: memory ${memory.id} has an unreadable createdAt`)
+    }
+    return { id: memory.id, text: memory.text, createdAt: memory.createdAt }
+  })
+}
+
+/** Every attached id must name a stored file; duplicates collapse and the kept list is capped. */
+const validateDataBankIds = async (
+  ctx: TavernContext,
+  ids: readonly string[]
+): Promise<readonly string[]> => {
+  const stored = new Set((await listDataBank(ctx)).map((file) => file.id))
+  const unique = [...new Set(ids)]
+  for (const id of unique) {
+    if (!stored.has(id)) {
+      throw new Error(`Data bank file not found: ${id}`)
+    }
+  }
+  return unique.slice(0, DATA_BANK_CHAT_ATTACH_MAX)
+}
+
 /** Checks that a preset exists before a chat is pointed at it; a missing one is named, not left to fail at generation. */
 const requirePreset = async (ctx: TavernContext, name: string): Promise<void> => {
   try {
@@ -150,6 +254,7 @@ export const chatHandlers: TavernHandlerTable = {
       preset: preset === '' ? DEFAULT_PRESET_NAME : preset,
       worlds,
       greetingIndex,
+      agentMode: state.defaultAgentMode,
     })
     // The store seeds the opening message with the chosen greeting alone; the
     // chat keeps every greeting of the card so the transcript can switch.
@@ -157,6 +262,68 @@ export const chatHandlers: TavernHandlerTable = {
     const log = withGreetingPool(created, card, greetingIndex)
     await saveChat(ctx, character, chatId, log, revision)
     return storedChatView(deps.logger, ctx, character, chatId, log)
+  },
+  'chat.createGroup': async (ctx, params, deps) => {
+    const { group, preset, worlds } = decode(params, groupChatCreateSchema, 'chat.createGroup.params')
+    const definition = await readGroup(ctx, group)
+    const now = new Date().toISOString()
+    const opening: ChatMessage[] = []
+    for (const member of definition.members) {
+      if (definition.disabledMembers.includes(member)) {
+        continue
+      }
+      const { card } = await readCharacter(ctx, member)
+      const greeting = card.data.groupOnlyGreetings?.[0]
+      if (typeof greeting !== 'string' || greeting.trim() === '') {
+        continue
+      }
+      opening.push({
+        name: member,
+        is_user: false,
+        is_system: false,
+        send_date: now,
+        mes: greeting,
+        swipe_id: 0,
+        swipes: [greeting],
+      })
+    }
+    const state = await readTavernState(ctx)
+    // Two group chats opened in the same millisecond would share the timestamp
+    // id; the second one takes the next free numbered name instead.
+    const taken = await listChatIds(ctx, definition.name)
+    const preferred = createChatId(definition.name, new Date())
+    const chatId = taken.includes(preferred)
+      ? freeChatId(taken, chatStem(definition.name), 'group')
+      : preferred
+    const log: ChatLogIR = {
+      header: {
+        user_name: state.userName,
+        character_name: definition.name,
+        chat_metadata: {
+          preset: preset === '' ? DEFAULT_PRESET_NAME : preset,
+          ...(worlds.length === 0 ? {} : { worlds: [...worlds] }),
+          timedWorldInfo: {},
+          ...(state.defaultAgentMode ? { agent_mode: true } : {}),
+          group: {
+            members: [...definition.members],
+            disabledMembers: [...definition.disabledMembers],
+          },
+        },
+      },
+      messages: opening,
+    }
+    await createChatFrom(ctx, definition.name, chatId, log)
+    // The definition points at the chat it last opened, as ST stores it; a
+    // group deleted between the two writes simply keeps no pointer.
+    const current = await getGroup(ctx, definition.name)
+    if (current !== null) {
+      await putGroup(ctx, {
+        ...current,
+        chatId,
+        chats: [...current.chats.filter((entry) => entry !== chatId), chatId],
+      })
+    }
+    return storedChatView(deps.logger, ctx, definition.name, chatId, log)
   },
   'chat.list': async (ctx, params) => {
     const { character } = decode(params, chatListSchema, 'chat.list.params')
@@ -228,6 +395,45 @@ export const chatHandlers: TavernHandlerTable = {
       await requirePreset(ctx, preset)
     }
     const log = await mutateChatMetadata(ctx, character, chatId, (metadata) => ({ ...metadata, preset }))
+    return storedChatView(deps.logger, ctx, character, chatId, log)
+  },
+  'chat.agentMode': async (ctx, params, deps) => {
+    const { character, chatId, enabled } = decode(params, agentModeSchema, 'chat.agentMode.params')
+    const log = await mutateChatMetadata(ctx, character, chatId, (metadata) => ({
+      ...metadata,
+      agent_mode: enabled,
+    }))
+    return storedChatView(deps.logger, ctx, character, chatId, log)
+  },
+  'chat.variables': async (ctx, params, deps) => {
+    const { character, chatId, variables } = decode(params, variablesSchema, 'chat.variables.params')
+    const log = await mutateChatMetadata(ctx, character, chatId, (metadata) =>
+      withChatVariables(metadata, validateChatVariables(variables))
+    )
+    return storedChatView(deps.logger, ctx, character, chatId, log)
+  },
+  'chat.dataBank': async (ctx, params, deps) => {
+    const { character, chatId, ids } = decode(params, dataBankIdsSchema, 'chat.dataBank.params')
+    const attached = await validateDataBankIds(ctx, ids)
+    const log = await mutateChatMetadata(ctx, character, chatId, (metadata) => {
+      const next: Record<string, unknown> = { ...metadata }
+      if (attached.length === 0) {
+        // An empty attachment is the absence of the key, not an empty list.
+        Reflect.deleteProperty(next, 'dataBankIds')
+      } else {
+        next['dataBankIds'] = [...attached]
+      }
+      return next
+    })
+    return storedChatView(deps.logger, ctx, character, chatId, log)
+  },
+  'chat.memories': async (ctx, params, deps) => {
+    const { character, chatId, memories } = decode(params, memoriesSchema, 'chat.memories.params')
+    const validated = validateChatMemories(memories)
+    const log = await mutateChatMetadata(ctx, character, chatId, (metadata) => ({
+      ...metadata,
+      memories: [...validated],
+    }))
     return storedChatView(deps.logger, ctx, character, chatId, log)
   },
   'chat.compact': async (ctx, params, deps) => {

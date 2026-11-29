@@ -1,0 +1,121 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 96px;
+  max-height: 32%;
+  padding: 0 var(--mo-space-2) var(--mo-space-2);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-space-2);
+  flex-shrink: 0;
+  height: 32px;
+  padding: 0 var(--mo-space-1) 0 var(--mo-space-2);
+  font-size: var(--mo-text-xs);
+  line-height: var(--mo-leading);
+  color: var(--mo-ink-3);
+}
+
+.count {
+  font-family: var(--mo-font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.list {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: var(--mo-r-md);
+
+  &:hover {
+    background-color: var(--mo-glass-hover);
+  }
+}
+
+.rowActive,
+.rowActive:hover {
+  background-color: var(--mo-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--mo-accent-edge);
+
+  &::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 10px;
+    bottom: 10px;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background-color: var(--mo-accent);
+    box-shadow: 0 0 8px var(--mo-accent-glow);
+  }
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--mo-space-3);
+  min-width: 0;
+  height: 48px;
+  padding: 0 var(--mo-space-2) 0 var(--mo-space-3);
+  border: none;
+  border-radius: var(--mo-r-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--mo-focus-ring);
+    outline-offset: -2px;
+  }
+}
+
+.groupAvatar {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 25%;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.name {
+  overflow: hidden;
+  font-size: var(--mo-text-md);
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--mo-ink);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.meta {
+  font-size: var(--mo-text-xs);
+  line-height: 16px;
+  color: var(--mo-ink-3);
+}

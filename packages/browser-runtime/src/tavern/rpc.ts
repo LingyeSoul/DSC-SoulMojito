@@ -8,7 +8,9 @@ import type { TavernMethod, TavernRpcRequest } from '@dsc/contracts'
 import { backupHandlers } from './handlers/backup.js'
 import { chatHandlers } from './handlers/chat.js'
 import type { TavernHandler, TavernRpcDeps } from './handlers/context.js'
+import { dataBankHandlers } from './handlers/data-bank.js'
 import { generationHandlers } from './handlers/generation.js'
+import { groupHandlers } from './handlers/groups.js'
 import { libraryHandlers } from './handlers/library.js'
 import { messageHandlers } from './handlers/message.js'
 import { promptViewHandlers } from './handlers/prompt-view.js'
@@ -17,12 +19,14 @@ import { ensureTavernDirs } from './store.js'
 
 const composed = {
   ...libraryHandlers,
+  ...groupHandlers,
   ...chatHandlers,
   ...messageHandlers,
   ...generationHandlers,
   ...scriptHandlers,
   ...backupHandlers,
   ...promptViewHandlers,
+  ...dataBankHandlers,
 }
 
 type MissingHandler = Exclude<TavernMethod, keyof typeof composed>

@@ -3,6 +3,15 @@ export const shellZh = {
   collapseSidebar: '收起侧栏',
   expandSidebar: '打开侧栏',
   characters: '角色',
+  groups: '群聊',
+  newGroup: '新建群聊',
+  groupMemberCount: '{count} 位成员',
+  groupEnabledCount: '{count} 位启用',
+  groupStartMembers: '成员',
+  groupStartTitle: '开始群聊',
+  groupStartBody: '每位启用的成员会用自己的口吻开场，之后由群聊策略决定谁来接话。',
+  groupStartAction: '开始群聊',
+  groupStartNoMembers: '这个群聊没有启用的成员，请先去资料库启用一位。',
   favorites: '收藏',
   allCharacters: '全部角色',
   filterCharacters: '筛选角色',
@@ -43,4 +52,27 @@ export const shellZh = {
   branchBadge: '分支',
   checkpointBadge: '存档',
   unnamedCharacter: '未命名角色',
+  disclaimerTitle: '使用前请阅读',
+  disclaimerIntro:
+    'SoulMojito 会把角色卡、世界书、聊天记录与设置保存在当前浏览器中。开始使用前，请确认你理解以下事项：',
+  disclaimerAi:
+    'AI 生成内容可能不准确、不完整或令人不适，不代表本应用立场；请自行核验并承担使用风险。',
+  disclaimerData:
+    '数据默认保存在本地浏览器；清理站点数据、更换设备或浏览器都可能导致丢失，请定期导出备份。',
+  disclaimerProvider:
+    '使用第三方模型服务时，提示词与会话内容会发送给对应服务商；请遵守其条款和当地法律法规，并自行保管 API 密钥。',
+  disclaimerAssets:
+    '导入的角色卡、世界书、预设、正则等资产可能来自第三方；请确保你有权使用，并自行评估其内容与安全风险。',
+  disclaimerWarranty:
+    '本应用按“现状”提供，不对可用性、准确性或特定用途适用性作任何担保；因使用本应用产生的损失由使用者自行承担。',
+  disclaimerAccept: '我已阅读并理解，开始使用',
+  switchOpening: '切换开场白',
+  switchOpeningTitle: '选择开场白',
+  switchOpeningCurrent: '当前',
+  compactContext: '压缩上下文',
+  compactContextTitle: '压缩上下文？',
+  compactContextBody:
+    '发给模型时，较早的消息会被摘要替代，请求中只保留最近 20 条消息；当前聊天记录本身不会删除。',
+  compactContextConfirm: '压缩',
+  compactContextDone: '上下文已压缩',
 } as const

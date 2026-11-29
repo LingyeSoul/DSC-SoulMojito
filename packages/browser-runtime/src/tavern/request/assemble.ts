@@ -31,11 +31,12 @@ import type { DepthInjection, LlmMessage } from '@dsh-soulmojito/pipeline'
 import { assemblePrompt } from '@dsh-soulmojito/pipeline'
 import { createWarningSink, promptOnlyScripts, regexDeps, runRegexLayer } from '../regex-apply.js'
 import { messageIsHidden } from '../views.js'
-import { formatGuidesBlock, resolveAuthorsNote, rewriteDirective, summaryBlock } from './blocks.js'
+import { formatGuidesBlock, memoriesBlock, resolveAuthorsNote, rewriteDirective, summaryBlock } from './blocks.js'
 import type { AuthorsNoteInput } from './blocks.js'
 import { loreTriggerOf } from './lore-settings.js'
 import type { GenerationMode } from './lore-settings.js'
 import { cardDepthPrompt, createRequestMacros } from '../macros.js'
+import type { ScriptInjection } from '../script-injections.js'
 
 export interface SamplingConfig {
   readonly temperature: number | null
@@ -55,6 +56,8 @@ export interface BuildRequestContext {
   readonly regexScripts: readonly RegexScriptIR[]
   /** Depth injections the persona adds; its marker text comes through `personaDescription`. */
   readonly personaInjections: readonly DepthInjection[]
+  /** One-shot `/inject` blocks: `in_chat` entries enter the history at their depth, `before_prompt` entries open it as system blocks. */
+  readonly scriptInjections: readonly ScriptInjection[]
   /** The persona description behind `{{persona}}`, even when it is injected instead of placed on the marker. */
   readonly personaText: string
   readonly authorsNote: AuthorsNoteInput
@@ -89,6 +92,10 @@ export interface BuildRequestInput {
   readonly localVariables: VariableMap
   readonly globalVariables: VariableMap
   readonly summary?: string
+  /** Durable chat memories, sent as one reference-data system block; never as history messages. */
+  readonly memories?: readonly string[]
+  /** Data bank excerpts for this turn, sent as one reference-data system block; never as history messages. */
+  readonly dataBankBlock?: string
   /** Omitted by callers that assemble from raw parts; those get the ST defaults. */
   readonly context?: BuildRequestContext
 }
@@ -344,12 +351,20 @@ export const buildChatRequest = (input: BuildRequestInput): BuildRequestResult =
       ? []
       : [{ depth: 0, role: 'system', text: loreTexts.bottomOfAuthorsNote }]
   const noteInjections: DepthInjection[] = authorsNote.atDepth === null ? [] : [authorsNote.atDepth]
+  const scriptInjections = context?.scriptInjections ?? []
+  const scriptDepth = scriptInjections
+    .filter((injection) => injection.position === 'in_chat')
+    .map(({ depth, role, text }) => ({ depth, role, text }))
+  const scriptBlocks = scriptInjections
+    .filter((injection) => injection.position === 'before_prompt')
+    .map((injection) => injection.text)
   const depthInjections = [
     ...loreTexts.atDepth,
     ...atDepth,
     ...atBottom,
     ...noteInjections,
     ...(context?.personaInjections ?? []),
+    ...scriptDepth,
   ].filter((injection) => injection.text.trim() !== '')
 
   const assembled = assemblePrompt(
@@ -369,12 +384,16 @@ export const buildChatRequest = (input: BuildRequestInput): BuildRequestResult =
     { expand, countTokens }
   )
 
-  // Chat-scoped blocks that are not history, in order: the summary, an in-prompt
-  // author's note, the guides and a rewrite directive.
+  // Chat-scoped blocks that are not history, in order: `/inject before_prompt`
+  // blocks, the summary, an in-prompt author's note, the guides, the stored
+  // memories, the data bank excerpts and a rewrite directive.
   const blocks = [
+    ...scriptBlocks,
     summaryBlock(authorsNote.summary),
     authorsNote.inPrompt,
     formatGuidesBlock(context?.guides ?? []),
+    memoriesBlock(input.memories ?? []),
+    input.dataBankBlock ?? '',
     context !== undefined && context.feedback !== '' ? rewriteDirective(context.feedback) : '',
   ].filter((block) => block !== '')
   const messages = withSystemBlocks(assembled.messages, blocks)

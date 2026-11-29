@@ -278,11 +278,21 @@ export interface RegexScriptView {
 
 export type RegexScriptSource = 'global' | 'character' | 'preset'
 
+/** The asset a materialized script belongs to; null for a global script. */
+export interface RegexScriptOwner {
+  readonly kind: 'character' | 'preset'
+  readonly name: string
+}
+
 export interface RegexScriptEntry {
   readonly script: RegexScriptView
   readonly source: RegexScriptSource
   /** Owning character or preset name; null for global scripts. */
   readonly sourceName: string | null
+  /** Asset whose activation enables the script; null when it is always global. */
+  readonly owner: RegexScriptOwner | null
+  /** True when the script is enabled for the current active character and preset. */
+  readonly active: boolean
 }
 
 export interface QuickReplySetView {
@@ -293,6 +303,39 @@ export interface QuickReplySetView {
   readonly automationId: string
   /** One STscript line per command. */
   readonly commands: readonly string[]
+}
+
+/** Activation strategy of a group, following ST: 0 manual, 1 natural, 2 list order. */
+export type GroupActivationStrategy = 0 | 1 | 2
+
+/** Listing row of a group; the member list itself is only read through `group.read`. */
+export interface GroupSummaryView {
+  readonly name: string
+  readonly memberCount: number
+  readonly enabledCount: number
+}
+
+export interface GroupView {
+  readonly name: string
+  readonly members: readonly string[]
+  readonly disabledMembers: readonly string[]
+  readonly activationStrategy: GroupActivationStrategy
+  readonly allowSelfResponses: boolean
+  readonly autoModeDelay: number
+  /** The chat the group last opened; empty before one was created. */
+  readonly chatId: string
+  readonly chats: readonly string[]
+  /** Source fields this runtime does not interpret, preserved on save. */
+  readonly extra: Readonly<Record<string, unknown>>
+}
+
+/** Editable group fields; the chat history and unknown source fields are not edited here. */
+export interface GroupInput {
+  readonly name: string
+  readonly members: readonly string[]
+  readonly disabledMembers: readonly string[]
+  readonly activationStrategy: GroupActivationStrategy
+  readonly allowSelfResponses: boolean
 }
 
 export interface TavernAssetMethodMap {
@@ -399,4 +442,19 @@ export interface TavernAssetMethodMap {
     readonly params: { readonly sets: readonly QuickReplySetView[] }
     readonly result: readonly QuickReplySetView[]
   }
+
+  readonly 'group.list': { readonly params: null; readonly result: readonly GroupSummaryView[] }
+  readonly 'group.read': { readonly params: { readonly name: string }; readonly result: GroupView }
+  /** Refuses a name already used by a character or another group. */
+  readonly 'group.create': { readonly params: { readonly input: GroupInput }; readonly result: GroupView }
+  /** `name` is the current group name; `input.name` must match it. */
+  readonly 'group.update': {
+    readonly params: { readonly name: string; readonly input: GroupInput }
+    readonly result: GroupView
+  }
+  /** Deletes the group definition only; its chats stay and keep their member snapshot. */
+  readonly 'group.delete': { readonly params: { readonly name: string }; readonly result: null }
+  /** Accepts an ST group JSON file; numeric member ids cannot be resolved and are dropped. */
+  readonly 'group.import': { readonly params: { readonly bytes: Uint8Array }; readonly result: GroupView }
+  readonly 'group.export': { readonly params: { readonly name: string }; readonly result: FileBytes }
 }

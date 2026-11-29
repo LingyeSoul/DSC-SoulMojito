@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { HORIZONTAL_KEYS, rovingIndex } from './roving.js'
 import focus from './focusRing.module.css'
@@ -25,6 +25,22 @@ export type TabsProps<T extends string> = {
 export const Tabs = <T extends string>({ items, value, onChange, ariaLabel, testIdPrefix }: TabsProps<T>) => {
   const listRef = useRef<HTMLDivElement>(null)
   const hasSelection = items.some((item) => item.value === value)
+
+  // A narrow container scrolls its tabs instead of clipping them; keep the active tab visible.
+  useEffect(() => {
+    const list = listRef.current
+    const selected = list?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+    if (!list || !selected) {
+      return
+    }
+    const left = selected.offsetLeft
+    const right = left + selected.offsetWidth
+    if (left < list.scrollLeft) {
+      list.scrollLeft = left
+    } else if (right > list.scrollLeft + list.clientWidth) {
+      list.scrollLeft = right - list.clientWidth
+    }
+  }, [value])
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const target = rovingIndex(event.key, index, items.length, HORIZONTAL_KEYS)

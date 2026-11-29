@@ -2,8 +2,7 @@ import { useState } from 'react'
 import type { QuickReplySetView } from '@dsc/contracts'
 import { useAsyncValue } from '../../app/useAsyncValue.js'
 import { useTranslate } from '../../i18n/index.js'
-import { saveQuickReplies } from '../../services/library.js'
-import { tavernRpc } from '../../services/tavern/rpc.js'
+import { readQuickReplySets, saveQuickReplies } from '../../services/library.js'
 import { Button } from '../base/Button.js'
 import { EmptyState } from '../base/EmptyState.js'
 import { IconButton } from '../base/IconButton.js'
@@ -30,8 +29,6 @@ const linesOf = (commands: readonly string[]): string => commands.join('\n')
 /** The stored commands behind the editor text: trimmed lines, empty ones dropped. */
 const commandsOf = (text: string): readonly string[] =>
   text.split('\n').map((line) => line.trim()).filter((line) => line !== '')
-
-const listQuickReplies = (): Promise<readonly QuickReplySetView[]> => tavernRpc.call('quickReplies.list', null)
 
 interface SetEditorProps {
   readonly set: QuickReplySetView
@@ -105,7 +102,7 @@ const SetEditor = ({ set, onChange, onRemove }: SetEditorProps) => {
 /** Quick reply groups: named lists of STscript lines the composer runs with one click. */
 export const QuickRepliesSection = () => {
   const t = useTranslate()
-  const stored = useAsyncValue(listQuickReplies, 'quickReplies')
+  const stored = useAsyncValue(readQuickReplySets, 'quickReplies')
   // The editor works on its own copy; the stored table is only its starting point.
   const copy = useEditorCopy(stored.value)
   const [saving, setSaving] = useState(false)

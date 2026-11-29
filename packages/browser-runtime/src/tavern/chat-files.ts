@@ -14,7 +14,7 @@ import {
   toDuplicate,
 } from '@dsh-soulmojito/format'
 import { readRevision } from '../store/chat.js'
-import { chatStoragePath, deleteChat, listChatIds, readCharacter, readChat } from './store.js'
+import { chatStoragePath, deleteChat, getGroup, listChatIds, readCharacter, readChat } from './store.js'
 import type { TavernContext } from './store.js'
 import { branchChat, createChatFrom } from './chat-actions.js'
 import { mutateChatMetadata } from './metadata.js'
@@ -162,7 +162,11 @@ export const importChat = async (
   character: string,
   text: string
 ): Promise<NewChat> => {
-  await readCharacter(ctx, character)
+  // A group owns chats under its own name and has no card; only a plain
+  // character target has to exist as one.
+  if ((await getGroup(ctx, character)) === null) {
+    await readCharacter(ctx, character)
+  }
   const log = parseImported(text)
   const headerName = log.header.character_name
   if (headerName === undefined) {

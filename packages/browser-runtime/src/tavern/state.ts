@@ -38,6 +38,14 @@ export interface TavernState {
   readonly defaultContextTokens: number
   readonly defaultResponseTokens: number
   readonly streamReplies: boolean
+  /** New chats start in the managed Agent mode. */
+  readonly defaultAgentMode: boolean
+  /** Regex script id → owning character name; unowned scripts are global. */
+  readonly regexScriptOwners: Readonly<Record<string, string>>
+  /** Regex script id → owning preset name; unowned scripts are global. */
+  readonly regexScriptPresetOwners: Readonly<Record<string, string>>
+  /** 0 until the one-time scan that infers ownership for scripts imported before ownership existed. */
+  readonly regexOwnershipVersion: number
 }
 
 export class StateFormatError extends Error {
@@ -78,6 +86,10 @@ export const defaultTavernState = (): TavernState => ({
   defaultContextTokens: 8192,
   defaultResponseTokens: 1024,
   streamReplies: true,
+  defaultAgentMode: false,
+  regexScriptOwners: {},
+  regexScriptPresetOwners: {},
+  regexOwnershipVersion: 0,
 })
 
 const readString = (record: Record<string, unknown>, field: string, fallback: string): string => {
@@ -144,6 +156,28 @@ const readVariables = (
     variables[key] = entry
   }
   return variables
+}
+
+/** A map of strings; a non-string entry names its key. */
+const readStringMap = (
+  record: Record<string, unknown>,
+  field: string
+): Readonly<Record<string, string>> => {
+  const value = record[field]
+  if (value === undefined) {
+    return {}
+  }
+  if (!isRecord(value)) {
+    throw new StateFormatError(field, 'an object of strings')
+  }
+  const entries: Record<string, string> = {}
+  for (const [key, entry] of Object.entries(value)) {
+    if (typeof entry !== 'string') {
+      throw new StateFormatError(`${field}.${key}`, 'a string')
+    }
+    entries[key] = entry
+  }
+  return entries
 }
 
 const readWorldInfo = (record: Record<string, unknown>): WorldInfoSettings => {
@@ -225,6 +259,10 @@ export const decodeTavernState = (bytes: Uint8Array): TavernState => {
     defaultContextTokens: readNumber(parsed, 'defaultContextTokens', 8192),
     defaultResponseTokens: readNumber(parsed, 'defaultResponseTokens', 1024),
     streamReplies: readBoolean(parsed, 'streamReplies', true),
+    defaultAgentMode: readBoolean(parsed, 'defaultAgentMode', false),
+    regexScriptOwners: readStringMap(parsed, 'regexScriptOwners'),
+    regexScriptPresetOwners: readStringMap(parsed, 'regexScriptPresetOwners'),
+    regexOwnershipVersion: readNumber(parsed, 'regexOwnershipVersion', 0),
   }
 }
 
@@ -250,6 +288,7 @@ export const toTavernSettings = (state: TavernState): TavernSettings => ({
   defaultContextTokens: state.defaultContextTokens,
   defaultResponseTokens: state.defaultResponseTokens,
   streamReplies: state.streamReplies,
+  defaultAgentMode: state.defaultAgentMode,
 })
 
 export const writeTavernState = async (ctx: TavernContext, state: TavernState): Promise<void> => {
@@ -314,5 +353,9 @@ export const patchTavernState = async (
       defaultResponseTokens:
         patch.defaultResponseTokens ?? state.defaultResponseTokens,
       streamReplies: patch.streamReplies ?? state.streamReplies,
+      defaultAgentMode: patch.defaultAgentMode ?? state.defaultAgentMode,
+      regexScriptOwners: state.regexScriptOwners,
+      regexScriptPresetOwners: state.regexScriptPresetOwners,
+      regexOwnershipVersion: state.regexOwnershipVersion,
     }
   })

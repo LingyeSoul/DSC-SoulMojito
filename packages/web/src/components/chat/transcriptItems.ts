@@ -34,6 +34,7 @@ const synthetic = (
   model: null,
   provider: null,
   usage: null,
+  tools: [],
 })
 
 /** The chat as it is stored, with the run in flight laid over it the way it will be written. */

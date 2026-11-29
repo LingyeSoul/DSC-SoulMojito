@@ -9,12 +9,41 @@ import { RegexPlacement } from '@dsh-soulmojito/format'
 import type { ChatSummaryView, ChatView } from '@dsc/contracts'
 import { resolveChatWorlds } from '../chat-worlds.js'
 import { resolveChatPresetName } from '../chat-preset.js'
+import { lastSpeakerOf } from '../group-turn.js'
 import type { HostLogger } from '../host-context.js'
 import { createWarningSink, displayScripts, regexDeps, runRegexLayer } from '../regex-apply.js'
 import { collectRegexScripts } from '../regex.js'
+import { stripMvuDisplayControl } from '../mvu.js'
 import { readTavernState } from '../state.js'
+import { findCharacterFile } from '../store.js'
 import type { TavernContext } from '../store.js'
-import { toChatSummaryView, toChatView } from '../views.js'
+import { chatGroupSnapshotOf, toChatSummaryView, toChatView } from '../views.js'
+
+/**
+ * The card whose regex scripts apply to a chat. A group chat has no card of its
+ * own, so the last speaker's scripts apply; before any reply, only the global
+ * table does. A speaker whose card was deleted never makes the view fail.
+ */
+const regexOwnerOf = async (
+  ctx: TavernContext,
+  character: string,
+  log: ChatLogIR,
+  group: boolean
+): Promise<string | null> => {
+  if (!group) {
+    return character
+  }
+  const speaker = lastSpeakerOf(log)
+  if (speaker === null) {
+    return null
+  }
+  try {
+    return (await findCharacterFile(ctx, speaker)) === null ? null : speaker
+  } catch {
+    // A malformed member name or an unreadable card only costs the view its card scripts.
+    return null
+  }
+}
 
 /**
  * Projects the chat as stored, with the world files that apply to it. The
@@ -32,7 +61,7 @@ export const storedChatView = async (
   const collectionWarnings: string[] = []
   const scripts = await collectRegexScripts(
     ctx,
-    character,
+    await regexOwnerOf(ctx, character, log, chatGroupSnapshotOf(log.header.chat_metadata) !== null),
     resolveChatPresetName(log.header.chat_metadata, state.activePreset),
     (message) => {
       collectionWarnings.push(message)
@@ -43,11 +72,11 @@ export const storedChatView = async (
   const deps = regexDeps(null, skipped)
   const displayTexts = new Map<ChatMessage, string>()
   for (const [index, message] of log.messages.entries()) {
-    const text =
+    const applied =
       display.length === 0
         ? message.mes
         : runRegexLayer(message.mes, display, RegexPlacement.AI_OUTPUT, deps, log.messages.length - 1 - index)
-    displayTexts.set(message, text)
+    displayTexts.set(message, stripMvuDisplayControl(applied))
   }
   const view = toChatView(character, chatId, log, {
     displayTextOf: (message) => displayTexts.get(message) ?? message.mes,

@@ -1,0 +1,66 @@
+/* Lexical search hits, shared by the library section and the side panel tab. */
+.hits {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hit {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--mo-space-3) var(--mo-space-4);
+  border: none;
+  border-radius: var(--mo-r-lg);
+  background-color: var(--mo-glass-card-bg);
+  box-shadow: var(--mo-glass-card-shadow);
+}
+
+.hitHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--mo-space-2);
+}
+
+.hitSource {
+  overflow: hidden;
+  font-size: var(--mo-text-sm);
+  font-weight: 600;
+  line-height: var(--mo-leading);
+  color: var(--mo-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Chunk and score are numbers; tabular figures keep the column steady. */
+.hitMeta {
+  flex-shrink: 0;
+  font-size: var(--mo-text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--mo-leading);
+  color: var(--mo-ink-3);
+  white-space: nowrap;
+}
+
+.hitText {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--mo-text-sm);
+  line-height: var(--mo-leading);
+  overflow-wrap: anywhere;
+  color: var(--mo-ink-2);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.empty {
+  margin: 0;
+  font-size: var(--mo-text-sm);
+  line-height: var(--mo-leading);
+  color: var(--mo-ink-3);
+}

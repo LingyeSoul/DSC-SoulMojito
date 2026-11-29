@@ -1,6 +1,10 @@
 import type {
   CharacterCardInput,
+  CharacterScriptsView,
   CharacterView,
+  GroupInput,
+  GroupSummaryView,
+  GroupView,
   PersonaInput,
   PersonaView,
   PresetBody,
@@ -113,6 +117,20 @@ export const exportCharacter = async (name: string): Promise<void> =>
     const isPng = file.fileName.toLowerCase().endsWith('.png')
     downloadBytes(file.fileName, file.bytes, isPng ? 'image/png' : 'application/json')
   })
+
+/** The scripts a card carries, disabled ones included; they are only ever run in a sandbox. */
+export const readCharacterScripts = (name: string): Promise<CharacterScriptsView> =>
+  attempt('actionLoadCharacterScripts', () => tavernRpc.call('character.scripts', { name }))
+
+/** The runtime-built srcdoc document for one script; `token` scopes that run. */
+export const readCharacterScriptDocument = (
+  name: string,
+  scriptId: string,
+  token: string
+): Promise<{ readonly html: string }> =>
+  attempt('actionLoadCharacterScripts', () =>
+    tavernRpc.call('character.scriptDocument', { name, scriptId, token })
+  )
 
 /* -------------------------------- worlds -------------------------------- */
 
@@ -250,6 +268,49 @@ export const importPersona = async (file: File): Promise<PersonaView> =>
     return persona
   })
 
+/* -------------------------------- groups -------------------------------- */
+
+/** The sidebar rows; a group's member list is only read through `readGroup`. */
+export const listGroups = (): Promise<readonly GroupSummaryView[]> =>
+  attempt('actionLoadGroups', () => tavernRpc.call('group.list', null))
+
+export const readGroup = (name: string): Promise<GroupView> =>
+  attempt('actionLoadGroup', () => tavernRpc.call('group.read', { name }))
+
+export const createGroup = async (input: GroupInput): Promise<GroupView> =>
+  attempt('actionCreateGroup', async () => {
+    const group = await tavernRpc.call('group.create', { input })
+    await refreshWorkspace()
+    return group
+  })
+
+export const saveGroup = async (name: string, input: GroupInput): Promise<GroupView> =>
+  attempt('actionUpdateGroup', async () => {
+    const group = await tavernRpc.call('group.update', { name, input })
+    await refreshWorkspace()
+    return group
+  })
+
+export const removeGroup = async (name: string): Promise<void> =>
+  attempt('actionDeleteGroup', async () => {
+    await tavernRpc.call('group.delete', { name })
+    await refreshWorkspace()
+  })
+
+/** Imports an ST group JSON file; its members must already be imported characters. */
+export const importGroup = async (file: File): Promise<GroupView> =>
+  attempt('actionImportGroup', async () => {
+    const group = await tavernRpc.call('group.import', { bytes: await readFileBytes(file) })
+    await refreshWorkspace()
+    return group
+  })
+
+export const exportGroup = async (name: string): Promise<void> =>
+  attempt('actionExportGroup', async () => {
+    const file = await tavernRpc.call('group.export', { name })
+    downloadBytes(file.fileName, file.bytes, 'application/json')
+  })
+
 /* -------------------------------- regex --------------------------------- */
 
 export const saveRegexScripts = async (scripts: readonly RegexScriptView[]): Promise<void> =>
@@ -270,9 +331,23 @@ export const exportRegex = async (): Promise<void> =>
 
 /* ----------------------------- quick replies ---------------------------- */
 
+/** Event name: a quick reply save has landed and every open reader should load again. */
+const QUICK_REPLIES_CHANGED = 'soulmojito:quick-replies-changed'
+
+/** Reads the stored quick reply sets; the composer and the library editor both start from it. */
+export const readQuickReplySets = (): Promise<readonly QuickReplySetView[]> =>
+  attempt('actionLoadQuickReplies', () => tavernRpc.call('quickReplies.list', null))
+
+/** Calls `listener` after a quick reply save; returns the unsubscribe function. */
+export const onQuickRepliesChanged = (listener: () => void): (() => void) => {
+  window.addEventListener(QUICK_REPLIES_CHANGED, listener)
+  return () => window.removeEventListener(QUICK_REPLIES_CHANGED, listener)
+}
+
 export const saveQuickReplies = async (sets: readonly QuickReplySetView[]): Promise<void> =>
   attempt('actionSaveQuickReplies', async () => {
     await tavernRpc.call('quickReplies.save', { sets })
+    window.dispatchEvent(new Event(QUICK_REPLIES_CHANGED))
   })
 
 /* -------------------------------- backup -------------------------------- */

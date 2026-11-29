@@ -20,3 +20,38 @@ export const setDraftText = (sessionId: string | null, text: string): void => {
 
 export const useDraft = (sessionId: string | null): string =>
   useDrafts((state) => state.drafts.get(sessionId) ?? '')
+
+/** The group member the composer asked to answer, by chat; null means the runtime chooses. */
+export const useSpeakers = create<{ speakers: Map<string | null, string> }>(() => ({
+  speakers: new Map(),
+}))
+
+export const getSpeaker = (sessionId: string | null): string =>
+  useSpeakers.getState().speakers.get(sessionId) ?? ''
+
+export const setSpeaker = (sessionId: string | null, member: string): void => {
+  useSpeakers.setState((state) => {
+    const speakers = new Map(state.speakers)
+    if (member === '') {
+      speakers.delete(sessionId)
+    } else {
+      speakers.set(sessionId, member)
+    }
+    return { speakers }
+  })
+}
+
+export const useSpeaker = (sessionId: string | null): string =>
+  useSpeakers((state) => state.speakers.get(sessionId) ?? '')
+
+/** A closed chat starts again on Auto; the draft text itself is kept. */
+export const clearSpeaker = (sessionId: string | null): void => {
+  useSpeakers.setState((state) => {
+    if (!state.speakers.has(sessionId)) {
+      return state
+    }
+    const speakers = new Map(state.speakers)
+    speakers.delete(sessionId)
+    return { speakers }
+  })
+}

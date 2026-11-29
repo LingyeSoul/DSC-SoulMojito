@@ -43,6 +43,6 @@ export const createBrowserPluginContext = (
     read: (character, chatId) => readChat(ctx, character, chatId),
     append: (options) => appendMessage(ctx, options),
   },
-  tools: (character, chatId) => createTavernTools(ctx, character, chatId),
+  tools: (character, chatId) => createTavernTools(ctx, character, chatId, character),
   logger,
 })

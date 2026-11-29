@@ -1,0 +1,72 @@
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-2);
+  max-height: min(60vh, 420px);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+/* The same glass card as the start screen's openings, so the choice reads as the same one. */
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-space-3);
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--mo-space-3) var(--mo-space-4);
+  border: none;
+  border-radius: var(--mo-r-lg);
+  background-color: var(--mo-glass-card-bg);
+  box-shadow: var(--mo-glass-card-shadow);
+  color: var(--mo-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background-color: var(--mo-glass-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mo-focus-ring);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: progress;
+  }
+}
+
+.text {
+  display: -webkit-box;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: var(--mo-text-md);
+  line-height: 1.6;
+}
+
+.index {
+  flex-shrink: 0;
+  width: 24px;
+  font-family: var(--mo-font-display);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--mo-text-md);
+  text-align: center;
+  color: var(--mo-ink-3);
+}
+
+.current {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--mo-text-xs);
+  color: var(--mo-accent-ink);
+}

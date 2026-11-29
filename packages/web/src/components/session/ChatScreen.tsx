@@ -4,11 +4,14 @@ import { useTranslate } from '../../i18n/index.js'
 import { useSettings } from '../../services/settings.js'
 import {
   checkpointChat,
+  compactChat,
   deleteChat,
   duplicateChat,
   exportChat,
   selectActiveChat,
   selectActiveCharacter,
+  selectActiveGroup,
+  selectActiveRun,
   useChatStore,
 } from '../../services/chat/store.js'
 import { formatChatTime } from '../../utils/datetime.js'
@@ -17,6 +20,7 @@ import { ErrorBoundary } from '../base/ErrorBoundary.js'
 import { IconButton } from '../base/IconButton.js'
 import { Menu } from '../base/Menu.js'
 import { ConfirmDialog } from '../base/ConfirmDialog.js'
+import { showToast } from '../base/toastState.js'
 import { IconEllipsisOutline16 } from '../base/icons.js'
 import {
   IconArchive16,
@@ -25,10 +29,13 @@ import {
   IconMenu20,
   IconPanelRight16,
   IconPencil16,
+  IconScissors16,
+  IconSplit16,
   IconTrash16,
 } from '../base/icons-extra.js'
 import { Composer } from '../chatInput/Composer.js'
 import { RenameChatDialog } from '../chat/RenameChatDialog.js'
+import { SwitchGreetingDialog } from '../chat/SwitchGreetingDialog.js'
 import { Transcript } from '../chat/Transcript.js'
 import { useCharacterDetail } from '../characters/useCharacterDetail.js'
 import { SidePanel } from '../panel/SidePanel.js'
@@ -44,6 +51,7 @@ export const ChatScreen = () => {
   const locale = useSettings((state) => state.locale)
   const chat = useChatStore(selectActiveChat)
   const character = useChatStore(selectActiveCharacter)
+  const groupSummary = useChatStore(selectActiveGroup)
   const avatarUrl = useChatStore((state) =>
     state.activeCharacter === null ? null : (state.avatarUrls[state.activeCharacter] ?? null)
   )
@@ -57,18 +65,33 @@ export const ChatScreen = () => {
   const [renaming, setRenaming] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [switchingOpening, setSwitchingOpening] = useState(false)
+  const [confirmingCompact, setConfirmingCompact] = useState(false)
+  const [compacting, setCompacting] = useState(false)
+  const run = useChatStore(selectActiveRun)
   const panelOpen = useSidePanel((state) => state.open)
-  const detail = useCharacterDetail(chat === undefined ? null : chat.character)
+  const detail = useCharacterDetail(chat === undefined || chat.group !== null ? null : chat.character)
 
-  if (chat === undefined || character === undefined) {
+  if (chat === undefined) {
+    return null
+  }
+  const isGroup = chat.group !== null
+  const ownerName = isGroup
+    ? (chat.group.name === '' ? (groupSummary?.name ?? '') : chat.group.name)
+    : (character?.nickname ?? '')
+  if (!isGroup && character === undefined) {
     return null
   }
   const target = { character: chat.character, chatId: chat.chatId }
   const title =
     summary === null ? '' : summary.title !== '' ? summary.title : formatChatTime(summary.updatedAt, locale)
+  // Greetings are the swipes of the first message; a chat that has only one cannot switch.
+  const opening = chat.messages[0]
+  const openings = opening === undefined ? [] : opening.swipes
+  const compactBlocked = run !== undefined || compacting
 
   return (
-    <section className={styles.screen} aria-label={character.nickname}>
+    <section className={styles.screen} aria-label={ownerName}>
       <header className={styles.header}>
         <div className={styles.headerInner}>
           {isMobile ? (
@@ -82,10 +105,16 @@ export const ChatScreen = () => {
             />
           ) : null}
           <div className={styles.identity}>
-            <Avatar name={character.nickname} src={avatarUrl} size={32} hue={null} shape="rounded" />
+            <Avatar
+              name={ownerName}
+              src={isGroup ? null : avatarUrl}
+              size={32}
+              hue={null}
+              shape="rounded"
+            />
             <div className={styles.titles}>
               <h1 className={styles.character} data-testid="active-character">
-                {character.nickname}
+                {ownerName}
               </h1>
               <button
                 type="button"
@@ -106,9 +135,26 @@ export const ChatScreen = () => {
               { key: 'checkpoint', label: t('checkpoint'), icon: <IconArchive16 />, onSelect: () => void checkpointChat(target) },
               { key: 'export', label: t('exportChat'), icon: <IconExport16 />, onSelect: () => void exportChat(target) },
               {
+                key: 'switch-opening',
+                label: t('switchOpening'),
+                icon: <IconSplit16 />,
+                disabled: openings.length < 2,
+                testId: 'chat-menu-switch-opening',
+                onSelect: () => setSwitchingOpening(true),
+              },
+              {
+                key: 'compact',
+                label: t('compactContext'),
+                icon: <IconScissors16 />,
+                disabled: compactBlocked,
+                testId: 'chat-menu-compact',
+                onSelect: () => setConfirmingCompact(true),
+              },
+              {
                 key: 'panel',
                 label: panelOpen ? t('panelClose') : t('panelOpen'),
                 icon: <IconPanelRight16 />,
+                testId: 'chat-menu-panel',
                 onSelect: toggleSidePanel,
               },
               { key: 'delete', label: t('delete'), icon: <IconTrash16 />, danger: true, onSelect: () => setConfirming(true) },
@@ -137,7 +183,7 @@ export const ChatScreen = () => {
             <Composer />
           </div>
         </div>
-        {panelOpen ? <SidePanel chat={chat} detail={detail} /> : null}
+        {panelOpen ? <SidePanel chat={chat} detail={isGroup ? null : detail} /> : null}
       </div>
       {renaming ? (
         <RenameChatDialog
@@ -146,6 +192,36 @@ export const ChatScreen = () => {
           onClose={() => setRenaming(false)}
         />
       ) : null}
+      {switchingOpening && opening !== undefined ? (
+        <SwitchGreetingDialog
+          greetings={openings}
+          currentIndex={opening.swipeId}
+          onClose={() => setSwitchingOpening(false)}
+        />
+      ) : null}
+      <ConfirmDialog
+        open={confirmingCompact}
+        title={t('compactContextTitle')}
+        description={<span data-testid="compact-context-description">{t('compactContextBody')}</span>}
+        confirmLabel={t('compactContextConfirm')}
+        cancelLabel={t('cancel')}
+        tone="primary"
+        busy={compactBlocked}
+        onConfirm={() => {
+          if (compactBlocked) {
+            return
+          }
+          setCompacting(true)
+          void compactChat().then((compacted) => {
+            setCompacting(false)
+            if (compacted) {
+              showToast({ key: 'compactContextDone' })
+              setConfirmingCompact(false)
+            }
+          })
+        }}
+        onCancel={() => setConfirmingCompact(false)}
+      />
       <ConfirmDialog
         open={confirming}
         title={t('deleteChatTitle')}

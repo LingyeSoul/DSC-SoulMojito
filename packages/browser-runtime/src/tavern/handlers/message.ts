@@ -7,7 +7,8 @@ import type { Decoder } from '../../protocol/decode.js'
 import { boolean, decode, nonEmptyString, nullable, integer, object, string } from '../../protocol/decode.js'
 import { deleteMessage, editMessage, setMessageHidden, moveMessage } from '../chat-actions.js'
 import { readTavernState } from '../state.js'
-import { appendMessage, readCharacter } from '../store.js'
+import { appendMessage, readCharacter, readChat } from '../store.js'
+import { chatGroupSnapshotOf } from '../views.js'
 import type { TavernHandlerTable } from './context.js'
 import { storedChatView } from './project.js'
 import { messageSchema, moveSchema, setHiddenSchema } from './schemas.js'
@@ -59,7 +60,11 @@ export const messageHandlers: TavernHandlerTable = {
       throw new Error('message.add: a message cannot be both a user message and a system message')
     }
     const state = await readTavernState(ctx)
-    const { card } = await readCharacter(ctx, character)
+    const current = await readChat(ctx, character, chatId)
+    const characterName =
+      chatGroupSnapshotOf(current.header.chat_metadata) === null
+        ? (await readCharacter(ctx, character)).card.data.name
+        : current.header.character_name
     const log = await appendMessage(ctx, {
       character,
       chatId,
@@ -67,7 +72,7 @@ export const messageHandlers: TavernHandlerTable = {
       isUser,
       isSystem,
       userName: state.userName,
-      characterName: card.data.name,
+      characterName,
     })
     return storedChatView(deps.logger, ctx, character, chatId, log)
   },

@@ -100,7 +100,7 @@ describe('roleplay tools', () => {
       characterName: 'Tool Hero',
     })
 
-    const tools = createTavernTools(ctx, 'Tool Hero', 'tools-chat.jsonl')
+    const tools = createTavernTools(ctx, 'Tool Hero', 'tools-chat.jsonl', 'Tool Hero')
     expect(JSON.parse(await execute(tools, 'tavern_character_get', {}))).toMatchObject({
       name: 'Tool Hero',
     })

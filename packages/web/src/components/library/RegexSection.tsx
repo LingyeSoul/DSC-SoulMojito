@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import {
   REGEX_PLACEMENT,
   type RegexScriptEntry,
+  type RegexScriptOwner,
   type RegexScriptView,
 } from '@dsc/contracts'
 import { useAsyncValue } from '../../app/useAsyncValue.js'
@@ -26,12 +27,6 @@ const PLACEMENT_LABELS: Record<number, TranslationKey> = {
   [REGEX_PLACEMENT.SLASH_COMMAND]: 'libraryRegexPlacementSlash',
   [REGEX_PLACEMENT.WORLD_INFO]: 'libraryRegexPlacementWorld',
   [REGEX_PLACEMENT.REASONING]: 'libraryRegexPlacementReasoning',
-}
-
-const SOURCE_LABELS: Record<RegexScriptEntry['source'], TranslationKey> = {
-  global: 'libraryRegexSourceGlobal',
-  preset: 'libraryRegexSourcePreset',
-  character: 'libraryRegexSourceCharacter',
 }
 
 const listScripts = (): Promise<readonly RegexScriptEntry[]> =>
@@ -72,12 +67,14 @@ const patternIsBroken = (findRegex: string): boolean => {
 
 interface EditorProps {
   readonly script: RegexScriptView
+  readonly owner: RegexScriptOwner | null
+  readonly active: boolean
   readonly onChange: (next: RegexScriptView) => void
   readonly onRemove: () => void
 }
 
 /** One global script: what it matches, what it writes, and where it is allowed to act. */
-const ScriptEditor = ({ script, onChange, onRemove }: EditorProps) => {
+const ScriptEditor = ({ script, owner, active, onChange, onRemove }: EditorProps) => {
   const t = useTranslate()
   const broken = patternIsBroken(script.findRegex)
   return (
@@ -98,6 +95,15 @@ const ScriptEditor = ({ script, onChange, onRemove }: EditorProps) => {
           maxLength={120}
         />
         <div />
+        {owner === null ? null : (
+          <div className={`${styles.formWide} ${styles.labelWithTag}`}>
+            <Tag tone={active ? 'neutral' : 'rum'} onRemove={null}>
+              {t(owner.kind === 'character' ? 'libraryRegexSourceCharacter' : 'libraryRegexSourcePreset')}
+              {` · ${owner.name}`}
+            </Tag>
+            {active ? null : <span className={styles.rowHint}>{t('libraryRegexOwnerInactive')}</span>}
+          </div>
+        )}
         <TextArea
           value={script.findRegex}
           onChange={(findRegex) => onChange({ ...script, findRegex })}
@@ -205,6 +211,11 @@ export const RegexSection = () => {
         : stored.value.filter((entry) => entry.source === 'global').map((entry) => entry.script),
     [stored.value]
   )
+  const entriesById = useMemo(
+    (): ReadonlyMap<string, RegexScriptEntry> =>
+      new Map((stored.value ?? []).map((entry) => [entry.script.id, entry])),
+    [stored.value]
+  )
   // The editor edits its own copy of them; what was read is only its starting point.
   const copy = useEditorCopy(stored.value === null ? null : loaded)
   const [saving, setSaving] = useState(false)
@@ -213,7 +224,6 @@ export const RegexSection = () => {
   if (copy.shown === null || stored.value === null) {
     return <LoadStatus error={stored.error} onRetry={stored.reload} />
   }
-  const foreign = stored.value.filter((entry) => entry.source !== 'global')
   const shown: readonly RegexScriptView[] = copy.shown
   // Edits that were undone leave nothing to save, so they do not hold an import back either.
   const dirty = copy.dirty && JSON.stringify(shown) !== JSON.stringify(loaded)
@@ -293,45 +303,23 @@ export const RegexSection = () => {
           }
         }}
       />
-      {shown.length === 0 && foreign.length === 0 ? (
-        <p className={styles.hint}>{t('libraryRegexEmptyBody')}</p>
-      ) : null}
+      {shown.length === 0 ? <p className={styles.hint}>{t('libraryRegexEmptyBody')}</p> : null}
       {shown.length === 0 ? null : (
         <ul className={styles.list}>
-          {shown.map((script) => (
-            <ScriptEditor
-              key={script.id}
-              script={script}
-              onChange={(next) => replace(script.id, next)}
-              onRemove={() => replace(script.id, null)}
-            />
-          ))}
+          {shown.map((script) => {
+            const entry = entriesById.get(script.id)
+            return (
+              <ScriptEditor
+                key={script.id}
+                script={script}
+                owner={entry?.owner ?? null}
+                active={entry?.active ?? true}
+                onChange={(next) => replace(script.id, next)}
+                onRemove={() => replace(script.id, null)}
+              />
+            )
+          })}
         </ul>
-      )}
-      {foreign.length === 0 ? null : (
-        <>
-          <h3 className={styles.rowLabel}>{t('libraryRegexFromAssets')}</h3>
-          <ul className={styles.list}>
-            {foreign.map((entry) => (
-              <li
-                key={`${entry.source}:${String(entry.sourceName)}:${entry.script.scriptName}`}
-                className={styles.row}
-                data-testid="regex-foreign"
-              >
-                <div className={styles.rowText}>
-                  <span className={styles.labelWithTag}>
-                    <span className={styles.rowLabel}>{entry.script.scriptName}</span>
-                    <Tag tone="neutral" onRemove={null}>
-                      {t(SOURCE_LABELS[entry.source])}
-                      {entry.sourceName === null ? '' : ` · ${entry.sourceName}`}
-                    </Tag>
-                  </span>
-                  <span className={styles.rowHint}>{entry.script.findRegex}</span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </>
       )}
     </div>
   )

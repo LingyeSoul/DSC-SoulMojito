@@ -1,0 +1,32 @@
+.dialog {
+  width: min(560px, calc(100vw - 32px));
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: min(58dvh, 460px);
+  overflow-y: auto;
+  padding-right: 4px;
+  color: var(--mo-ink-2);
+  font-size: var(--mo-text-md);
+  line-height: 1.6;
+}
+
+.body p {
+  margin: 0;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.warranty {
+  color: var(--mo-ink-3);
+  font-size: var(--mo-text-sm);
+}

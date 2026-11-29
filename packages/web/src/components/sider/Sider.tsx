@@ -17,6 +17,7 @@ import { openLibrary } from '../library/libraryState.js'
 import { openSettings } from '../settings/settingsDialogState.js'
 import { ChatList } from './ChatList.js'
 import { CharacterList } from './CharacterList.js'
+import { GroupList } from './GroupList.js'
 import { closeMobileSider, useMobileSider } from './mobileSiderState.js'
 import styles from './Sider.module.css'
 
@@ -91,6 +92,7 @@ export const Sider = ({ mobile }: { mobile: boolean }) => {
           }}
         />
       </div>
+      <GroupList />
       <CharacterList />
       <ChatList />
       <div className={styles.footer}>

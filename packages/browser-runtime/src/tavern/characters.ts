@@ -24,10 +24,8 @@ import type { HostLogger } from './host-context.js'
 import { freeNumberedName } from './naming.js'
 import { deleteOriginalSnapshot, moveOriginalSnapshot, readOriginalSnapshot, saveOriginalSnapshot } from './originals.js'
 import {
-  mergeRegexScriptsByName,
-  parseEmbeddedRegexScripts,
-  readGlobalRegexScripts,
-  writeGlobalRegexScripts,
+  importEmbeddedRegexScripts,
+  removeRegexScriptsOwnedBy,
 } from './regex.js'
 import { readTavernState, updateTavernState } from './state.js'
 import {
@@ -192,35 +190,39 @@ const materializeEmbeddedBook = async (
   const link = typeof rawLink === 'string' ? rawLink.trim() : ''
   const ownName = typeof book.name === 'string' ? book.name.trim() : ''
   const worldName = safeSegment(link !== '' ? link : ownName !== '' ? ownName : card.data.name, 'world name')
-  if (await worldExists(ctx, worldName)) {
-    logger.info('character.import.embeddedWorldKept', { character: card.data.name, world: worldName })
-  } else {
-    await writeWorld(ctx, { ...parseCharacterBook(book), name: worldName })
-  }
+  const exists = await worldExists(ctx, worldName)
+  await writeWorld(ctx, { ...parseCharacterBook(book), name: worldName })
+  logger.info(exists ? 'character.import.embeddedWorldReplaced' : 'character.import.embeddedWorldCreated', {
+    character: card.data.name,
+    world: worldName,
+  })
   return { card: link === '' ? withWorldLink(card, worldName) : card, worldName }
 }
 
-/** Merges the card's embedded regex scripts into the global table by script name. */
-const materializeEmbeddedRegex = async (ctx: TavernContext, card: CharacterCardIR, logger: HostLogger): Promise<void> => {
+/**
+ * Materializes the card's embedded regex scripts into the global table with a
+ * character owner, so they apply only in this card's chats. Invalid entries are
+ * reported and skipped; they never fail the card import.
+ */
+const materializeEmbeddedRegex = async (
+  ctx: TavernContext,
+  card: CharacterCardIR,
+  logger: HostLogger
+): Promise<number> => {
   const embedded = card.data.extensions['regex_scripts']
   if (embedded === undefined || embedded === null) {
-    return
+    return 0
   }
-  const parsed = parseEmbeddedRegexScripts(embedded)
-  for (const rejected of parsed.rejected) {
-    logger.warn('character.import.regexScriptSkipped', {
-      character: card.data.name,
-      index: rejected.index,
-      scriptName: rejected.scriptName,
-      message: rejected.message,
-    })
-  }
-  if (parsed.scripts.length === 0) {
-    return
-  }
-  await writeGlobalRegexScripts(
+  return importEmbeddedRegexScripts(
     ctx,
-    mergeRegexScriptsByName(await readGlobalRegexScripts(ctx), parsed.scripts)
+    { kind: 'character', name: card.data.name },
+    embedded,
+    (message) => {
+      logger.warn('character.import.regexScriptSkipped', {
+        character: card.data.name,
+        message,
+      })
+    }
   )
 }
 
@@ -319,6 +321,9 @@ const renameStateReferences = async (
       ...state,
       activeCharacter: isPrevious(state.activeCharacter) ? next : state.activeCharacter,
       characterFavorites: state.characterFavorites.map((entry) => (isPrevious(entry) ? next : entry)),
+      regexScriptOwners: Object.fromEntries(
+        Object.entries(state.regexScriptOwners).map(([id, owner]) => [id, isPrevious(owner) ? next : owner])
+      ),
     }
   })
 }
@@ -473,6 +478,7 @@ export const restoreCharacterOriginal = async (ctx: TavernContext, name: string)
 export const deleteCharacterCard = async (ctx: TavernContext, name: string): Promise<void> => {
   const file = await readCharacterFile(ctx, name)
   const target = safeSegment(name, 'character name')
+  await removeRegexScriptsOwnedBy(ctx, { kind: 'character', name: file.card.data.name })
   await removeCharacterFiles(ctx, target, CHARACTER_CONTAINERS)
   await deleteOriginalSnapshot(ctx, target)
   await removeDirectory(ctx.fs, chatDirectoryPath(ctx, target))

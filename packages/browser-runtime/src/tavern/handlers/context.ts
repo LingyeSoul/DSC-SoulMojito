@@ -32,25 +32,33 @@ export interface StorageInfo {
   readonly usage: number | null
   readonly quota: number | null
   readonly persisted: boolean
+  /** Whether this browser exposes `navigator.storage.persist`. */
+  readonly persistable: boolean
 }
 
 export const readStorageInfo = async (): Promise<StorageInfo> => {
-  if (typeof navigator === 'undefined' || navigator.storage === undefined) {
-    return { usage: null, quota: null, persisted: false }
-  }
-  const estimate = await navigator.storage.estimate()
-  const persisted = await navigator.storage.persisted()
+  const storage = typeof navigator === 'undefined' ? undefined : navigator.storage
+  const estimate =
+    storage !== undefined && typeof storage.estimate === 'function'
+      ? await storage.estimate()
+      : null
+  const persisted =
+    storage !== undefined && typeof storage.persisted === 'function'
+      ? await storage.persisted()
+      : false
   return {
-    usage: estimate.usage ?? null,
-    quota: estimate.quota ?? null,
+    usage: estimate?.usage ?? null,
+    quota: estimate?.quota ?? null,
     persisted,
+    persistable: storage !== undefined && typeof storage.persist === 'function',
   }
 }
 
 export const requestPersistentStorage = async (): Promise<{ readonly persisted: boolean }> => {
-  if (typeof navigator === 'undefined' || navigator.storage === undefined) {
-    throw new Error('This browser does not expose storage persistence')
+  const storage = typeof navigator === 'undefined' ? undefined : navigator.storage
+  if (storage === undefined || typeof storage.persist !== 'function') {
+    throw new Error('This browser does not support requesting persistent storage')
   }
-  const already = await navigator.storage.persisted()
-  return { persisted: already ? true : await navigator.storage.persist() }
+  const already = typeof storage.persisted === 'function' ? await storage.persisted() : false
+  return { persisted: already ? true : await storage.persist() }
 }

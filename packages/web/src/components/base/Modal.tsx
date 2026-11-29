@@ -27,6 +27,7 @@ export const Modal = ({
   children,
   footer,
   closable = false,
+  dismissible = true,
   className,
   headerClassName,
   titleClassName,
@@ -38,6 +39,8 @@ export const Modal = ({
   footer?: ReactNode
   /** 标题栏右侧显示关闭按钮 */
   closable?: boolean
+  /** Esc 和点遮罩是否关闭；启动免责声明等强制确认场景传 false */
+  dismissible?: boolean
   className?: string
   /** Extra classes for the header row. */
   headerClassName?: string
@@ -55,6 +58,8 @@ export const Modal = ({
   const [closing, setClosing] = useState(false)
   const closingRef = useRef(false)
   closingRef.current = closing
+  const dismissibleRef = useRef(dismissible)
+  dismissibleRef.current = dismissible
 
   // Every close path plays the exit once; the parent unmounts after it has finished.
   const requestClose = (): void => {
@@ -69,7 +74,7 @@ export const Modal = ({
     const token = {}
     openModals.push(token)
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && openModals.at(-1) === token) {
+      if (event.key === 'Escape' && openModals.at(-1) === token && dismissibleRef.current) {
         requestCloseRef.current()
       }
     }
@@ -96,7 +101,9 @@ export const Modal = ({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0, transition: motionTransition.dismiss }}
           transition={motionTransition.overlay}
-          onMouseDown={(event) => event.target === event.currentTarget && requestClose()}
+          onMouseDown={(event) =>
+            event.target === event.currentTarget && dismissibleRef.current && requestClose()
+          }
         >
           <MotionDiv
             className={clsx(styles.content, className)}

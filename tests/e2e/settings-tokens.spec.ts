@@ -1,7 +1,11 @@
 import { expect, test } from '@playwright/test'
 import { testId } from './support'
 
-test('token lengths accept k/M shorthand and commit after editing', async ({ page }) => {
+test('token lengths accept k/M shorthand and commit after editing', async ({ page, browserName }) => {
+  test.skip(
+    browserName === 'webkit',
+    'Playwright WebKit has no working OPFS (microsoft/playwright#18235); the settings ids need the loaded workspace'
+  )
   await page.goto('/')
   await testId(page, 'open-settings').click()
   await testId(page, 'settings-tab-defaults').click()

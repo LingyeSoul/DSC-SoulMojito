@@ -5,7 +5,12 @@
  * order, keeping the first script of each name.
  */
 
-import type { RegexScriptEntry, RegexScriptSource, RegexScriptView } from '@dsc/contracts'
+import type {
+  RegexScriptEntry,
+  RegexScriptOwner,
+  RegexScriptSource,
+  RegexScriptView,
+} from '@dsc/contracts'
 import { REGEX_PLACEMENT } from '@dsc/contracts'
 import type { RegexScriptIR } from '@dsh-soulmojito/format'
 import {
@@ -27,8 +32,17 @@ import {
   string,
   union,
 } from '../protocol/decode.js'
-import { readCharacter, readPresetRaw, readRegexScripts, writeRegexScripts } from './store.js'
+import {
+  listCharacterFiles,
+  listPresets,
+  readCharacter,
+  readPresetRaw,
+  readRegexScripts,
+  writeRegexScripts,
+} from './store.js'
 import type { TavernContext } from './store.js'
+import { readTavernState, updateTavernState } from './state.js'
+import type { TavernState } from './state.js'
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -75,12 +89,80 @@ export const writeGlobalRegexScripts = async (
   await writeRegexScripts(ctx, scripts.map(serializeRegexScript))
 }
 
-const toRegexScriptEntries = (
-  scripts: readonly RegexScriptIR[],
+/** The two ownership tables; a script id appears in at most one of them. */
+interface RegexOwnerMaps {
+  readonly cards: Readonly<Record<string, string>>
+  readonly presets: Readonly<Record<string, string>>
+}
+
+const ownerMapsOf = (state: TavernState): RegexOwnerMaps => ({
+  cards: state.regexScriptOwners,
+  presets: state.regexScriptPresetOwners,
+})
+
+/** The owning asset of a script id; a card entry wins if both tables name the id. */
+const ownerOf = (maps: RegexOwnerMaps, id: string): RegexScriptOwner | null => {
+  const card = maps.cards[id]
+  if (card !== undefined) {
+    return { kind: 'character', name: card }
+  }
+  const preset = maps.presets[id]
+  return preset === undefined ? null : { kind: 'preset', name: preset }
+}
+
+/** True when the script is unowned or its owner is the active character/preset. */
+const ownerMatches = (
+  owner: RegexScriptOwner | null,
+  character: string | null,
+  presetName: string | null
+): boolean => {
+  if (owner === null) {
+    return true
+  }
+  return owner.kind === 'character' ? owner.name === character : owner.name === presetName
+}
+
+const toRegexScriptEntry = (
+  script: RegexScriptIR,
   source: RegexScriptSource,
-  sourceName: string | null
-): readonly RegexScriptEntry[] =>
-  scripts.map((script) => ({ script: toRegexScriptView(script), source, sourceName }))
+  owner: RegexScriptOwner | null,
+  active: boolean
+): RegexScriptEntry => ({
+  script: toRegexScriptView(script),
+  source,
+  sourceName: owner === null ? null : owner.name,
+  owner,
+  active,
+})
+
+/** Drops ownership of scripts that no longer exist in the table. */
+const pruneOwners = (
+  maps: RegexOwnerMaps,
+  scripts: readonly RegexScriptIR[]
+): RegexOwnerMaps => {
+  const ids = new Set(scripts.map((script) => script.id))
+  const cards = Object.fromEntries(Object.entries(maps.cards).filter(([id]) => ids.has(id)))
+  const presets = Object.fromEntries(Object.entries(maps.presets).filter(([id]) => ids.has(id)))
+  return { cards, presets }
+}
+
+const sameOwnerMaps = (left: RegexOwnerMaps, right: RegexOwnerMaps): boolean =>
+  JSON.stringify(left.cards) === JSON.stringify(right.cards) &&
+  JSON.stringify(left.presets) === JSON.stringify(right.presets)
+
+/** Writes the ownership tables back when the prune changed anything. */
+const saveOwners = async (ctx: TavernContext, maps: RegexOwnerMaps): Promise<void> => {
+  await updateTavernState(ctx, (state) => {
+    if (sameOwnerMaps(ownerMapsOf(state), maps)) {
+      return state
+    }
+    return {
+      ...state,
+      regexScriptOwners: maps.cards,
+      regexScriptPresetOwners: maps.presets,
+    }
+  })
+}
 /**
  * Turns a wire script back into IR. The `extra` bag is spread first so a stale
  * copy of a known field inside it can never shadow the named value.
@@ -162,7 +244,7 @@ export const regexRejectionMessage = (
 ): string =>
   `Skipped an invalid regex script embedded in ${source} "${sourceName}": ${rejectedLabel(rejected)}: ${rejected.message}`
 
-const embeddedRegexScriptsOf = (extensions: unknown): unknown | undefined => {
+export const embeddedRegexScriptsOf = (extensions: unknown): unknown | undefined => {
   if (!isRecord(extensions)) {
     return undefined
   }
@@ -170,12 +252,95 @@ const embeddedRegexScriptsOf = (extensions: unknown): unknown | undefined => {
   return raw === undefined || raw === null ? undefined : raw
 }
 
-/** A collected script together with the asset it came from. */
-export interface CollectedRegexScript {
+/** A collected script together with the asset whose activation enables it. */
+interface CollectedRegexScript {
   readonly script: RegexScriptIR
   readonly source: RegexScriptSource
-  /** Owning character or preset name; null for global scripts. */
-  readonly sourceName: string | null
+  /** Owning asset; null for a global script. */
+  readonly owner: RegexScriptOwner | null
+}
+
+const OWNERSHIP_VERSION = 1
+
+/**
+ * One-time scan for workspaces written before ownership existed: a global
+ * script whose body still matches an embedded card/preset script is attached
+ * to that source. Edited copies and genuinely global scripts stay unowned.
+ */
+const ensureRegexOwnership = async (ctx: TavernContext): Promise<TavernState> => {
+  const state = await readTavernState(ctx)
+  if (state.regexOwnershipVersion >= OWNERSHIP_VERSION) {
+    return state
+  }
+  const scripts = [...(await readGlobalRegexScripts(ctx))]
+  const cards: Record<string, string> = { ...state.regexScriptOwners }
+  const presets: Record<string, string> = { ...state.regexScriptPresetOwners }
+  const claimed = new Set([...Object.keys(cards), ...Object.keys(presets)])
+  let changed = false
+  const assign = (id: string, kind: RegexScriptOwner['kind'], name: string): void => {
+    claimed.add(id)
+    if (kind === 'character') {
+      cards[id] = name
+      Reflect.deleteProperty(presets, id)
+      return
+    }
+    presets[id] = name
+    Reflect.deleteProperty(cards, id)
+  }
+  const apply = (incoming: readonly RegexScriptIR[], kind: RegexScriptOwner['kind'], name: string): void => {
+    for (const script of incoming) {
+      const match = scripts.find(
+        (candidate) =>
+          !claimed.has(candidate.id) &&
+          candidate.scriptName === script.scriptName &&
+          sameRegexContent(candidate, script)
+      )
+      if (match !== undefined) {
+        assign(match.id, kind, name)
+        continue
+      }
+      const alreadyOwned = scripts.some((candidate) =>
+        candidate.scriptName === script.scriptName &&
+        (kind === 'character' ? cards[candidate.id] === name : presets[candidate.id] === name)
+      )
+      if (alreadyOwned) {
+        continue
+      }
+      // Old imports merged same-name scripts away or never materialized presets:
+      // give this source its own entity instead of taking someone else's switch.
+      const id = uniqueRegexScriptId(script.id, scripts)
+      scripts.push({ ...script, id })
+      assign(id, kind, name)
+      changed = true
+    }
+  }
+  for (const file of await listCharacterFiles(ctx)) {
+    const embedded = embeddedRegexScriptsOf(file.card.data.extensions)
+    if (embedded !== undefined) {
+      apply(parseEmbeddedRegexScripts(embedded).scripts, 'character', file.card.data.name)
+    }
+  }
+  for (const summary of await listPresets(ctx)) {
+    const raw = await readPresetRaw(ctx, summary.name)
+    const embedded = embeddedRegexScriptsOf(raw['extensions'])
+    if (embedded !== undefined) {
+      apply(parseEmbeddedRegexScripts(embedded).scripts, 'preset', summary.name)
+    }
+  }
+  if (changed) {
+    await writeGlobalRegexScripts(ctx, scripts)
+  }
+  const owners = pruneOwners({ cards, presets }, scripts)
+  return updateTavernState(ctx, (current) =>
+    current.regexOwnershipVersion >= OWNERSHIP_VERSION
+      ? current
+      : {
+          ...current,
+          regexScriptOwners: owners.cards,
+          regexScriptPresetOwners: owners.presets,
+          regexOwnershipVersion: OWNERSHIP_VERSION,
+        }
+  )
 }
 
 const collectRegexScriptsFrom = async (
@@ -184,46 +349,98 @@ const collectRegexScriptsFrom = async (
   presetName: string | null,
   onWarning: (message: string) => void
 ): Promise<readonly CollectedRegexScript[]> => {
+  const state = await ensureRegexOwnership(ctx)
+  const owners = ownerMapsOf(state)
   const seen = new Set<string>()
   const collected: CollectedRegexScript[] = []
-  const add = (scripts: readonly RegexScriptIR[], source: RegexScriptSource, owner: string | null): void => {
+  const add = (
+    scripts: readonly RegexScriptIR[],
+    source: RegexScriptSource,
+    owner: RegexScriptOwner | null
+  ): void => {
     for (const script of scripts) {
       if (seen.has(script.scriptName)) {
         continue
       }
       seen.add(script.scriptName)
-      collected.push({ script, source, sourceName: owner })
+      collected.push({ script, source, owner })
     }
   }
-  const addEmbedded = (embedded: unknown, source: RegexScriptSource, owner: string): void => {
+  const addEmbedded = (embedded: unknown, source: RegexScriptSource, owner: RegexScriptOwner): void => {
     if (embedded === undefined) {
       return
     }
     const parsed = parseEmbeddedRegexScripts(embedded)
     for (const rejected of parsed.rejected) {
-      onWarning(regexRejectionMessage(rejected, source, owner))
+      onWarning(regexRejectionMessage(rejected, source, owner.name))
     }
     add(parsed.scripts, source, owner)
   }
-  add(await readGlobalRegexScripts(ctx), 'global', null)
+  const card = character === null ? null : (await readCharacter(ctx, character)).card
+  const cardScripts: RegexScriptIR[] = []
+  if (card !== null) {
+    const embedded = embeddedRegexScriptsOf(card.data.extensions)
+    if (embedded !== undefined) {
+      const parsed = parseEmbeddedRegexScripts(embedded)
+      for (const rejected of parsed.rejected) {
+        onWarning(regexRejectionMessage(rejected, 'character', character ?? ''))
+      }
+      cardScripts.push(...parsed.scripts)
+    }
+  }
+  const cardOrder = new Map<string, number>()
+  cardScripts.forEach((script, index) => {
+    if (!cardOrder.has(script.scriptName)) {
+      cardOrder.set(script.scriptName, index)
+    }
+  })
+  const globals = (await readGlobalRegexScripts(ctx))
+    .map((script, index) => ({ script, index, owner: ownerOf(owners, script.id) }))
+    .filter((entry) => ownerMatches(entry.owner, character, presetName))
+    .sort((left, right) => {
+      const leftCard = left.owner?.kind === 'character'
+      const rightCard = right.owner?.kind === 'character'
+      if (leftCard !== rightCard) {
+        return leftCard ? 1 : -1
+      }
+      if (leftCard) {
+        const leftOrder = cardOrder.get(left.script.scriptName)
+        const rightOrder = cardOrder.get(right.script.scriptName)
+        if (leftOrder !== undefined && rightOrder !== undefined && leftOrder !== rightOrder) {
+          return leftOrder - rightOrder
+        }
+        if (leftOrder !== undefined && rightOrder === undefined) {
+          return -1
+        }
+        if (leftOrder === undefined && rightOrder !== undefined) {
+          return 1
+        }
+      }
+      return left.index - right.index
+    })
+  for (const entry of globals) {
+    add([entry.script], 'global', entry.owner)
+  }
   if (character !== null) {
-    const { card } = await readCharacter(ctx, character)
-    addEmbedded(embeddedRegexScriptsOf(card.data.extensions), 'character', character)
+    add(cardScripts, 'character', { kind: 'character', name: character })
   }
   if (presetName !== null && presetName !== '') {
     // The raw object is read because a non chat-completion preset can embed scripts too.
     const preset = await readPresetRaw(ctx, presetName)
-    addEmbedded(embeddedRegexScriptsOf(preset['extensions']), 'preset', presetName)
+    addEmbedded(embeddedRegexScriptsOf(preset['extensions']), 'preset', {
+      kind: 'preset',
+      name: presetName,
+    })
   }
   return collected
 }
 
 /**
- * Every script that applies to a chat, in application order: the global table,
- * then the scripts embedded in the character card, then those embedded in the
- * preset. `character` and `presetName` select the embedded sources; null skips
- * that source. A script name seen earlier wins, as in DSH. Invalid embedded
- * entries are skipped and reported through `onWarning`.
+ * Every script that applies to a chat, in application order: global scripts
+ * (unowned plus those owned by the current card/preset), then the card's
+ * embedded scripts, then the preset's. `character` and `presetName` select the
+ * sources; null skips that source. A script name seen earlier wins. Invalid
+ * embedded entries are skipped and reported through `onWarning`.
  */
 export const collectRegexScripts = async (
   ctx: TavernContext,
@@ -240,41 +457,171 @@ export const collectRegexScriptEntries = async (
   presetName: string | null,
   onWarning: (message: string) => void
 ): Promise<readonly RegexScriptEntry[]> =>
-  (await collectRegexScriptsFrom(ctx, character, presetName, onWarning)).map((entry) => ({
-    script: toRegexScriptView(entry.script),
-    source: entry.source,
-    sourceName: entry.sourceName,
-  }))
+  (await collectRegexScriptsFrom(ctx, character, presetName, onWarning)).map((entry) =>
+    toRegexScriptEntry(entry.script, entry.source, entry.owner, true)
+  )
 
-/** Overlay by script name: a script replaces the same-name entry in place, a new name is appended. */
-export const mergeRegexScriptsByName = (
-  base: readonly RegexScriptIR[],
-  overlay: readonly RegexScriptIR[]
-): readonly RegexScriptIR[] => {
-  const merged = [...base]
-  for (const script of overlay) {
-    const index = merged.findIndex((candidate) => candidate.scriptName === script.scriptName)
-    if (index === -1) {
-      merged.push(script)
-    } else {
-      merged[index] = script
-    }
+/**
+ * The whole stored table with ownership annotations, for the library panel.
+ * `active` says whether the script would run for the given card and preset.
+ */
+export const listGlobalRegexScriptEntries = async (
+  ctx: TavernContext,
+  character: string | null,
+  presetName: string | null
+): Promise<readonly RegexScriptEntry[]> => {
+  const state = await ensureRegexOwnership(ctx)
+  const owners = ownerMapsOf(state)
+  return (await readGlobalRegexScripts(ctx)).map((script) => {
+    const owner = ownerOf(owners, script.id)
+    return toRegexScriptEntry(script, 'global', owner, ownerMatches(owner, character, presetName))
+  })
+}
+
+/** Whether two scripts would do the same thing; used to recognize an old unowned copy. */
+function sameRegexContent(left: RegexScriptIR, right: RegexScriptIR): boolean {
+  return (
+    left.findRegex === right.findRegex &&
+    left.replaceString === right.replaceString &&
+    JSON.stringify(left.trimStrings) === JSON.stringify(right.trimStrings)
+  )
+}
+
+function uniqueRegexScriptId(base: string, scripts: readonly RegexScriptIR[]): string {
+  const used = new Set(scripts.map((script) => script.id))
+  const seed = base.trim() !== '' ? base : 'regex'
+  if (!used.has(seed)) {
+    return seed
   }
-  return merged
+  let counter = 2
+  while (used.has(`${seed}#${String(counter)}`)) {
+    counter += 1
+  }
+  return `${seed}#${String(counter)}`
+}
+
+interface AppliedSourceRegexScripts {
+  readonly scripts: readonly RegexScriptIR[]
+  readonly cards: Readonly<Record<string, string>>
+  readonly presets: Readonly<Record<string, string>>
+}
+
+/**
+ * Merges one asset's embedded scripts into the global table. Same-name scripts
+ * owned by the same asset are updated in place; same-name scripts of another
+ * source get their own entry, so two cards never fight over one switch.
+ */
+const applySourceRegexScripts = (
+  current: readonly RegexScriptIR[],
+  owners: RegexOwnerMaps,
+  source: RegexScriptOwner,
+  incoming: readonly RegexScriptIR[]
+): AppliedSourceRegexScripts => {
+  const scripts = [...current]
+  const cards: Record<string, string> = { ...owners.cards }
+  const presets: Record<string, string> = { ...owners.presets }
+  const ownerName = (id: string): string | undefined => cards[id] ?? presets[id]
+  const ownedBySource = (entry: RegexScriptIR): boolean =>
+    source.kind === 'character' ? cards[entry.id] === source.name : presets[entry.id] === source.name
+  const assign = (id: string): void => {
+    if (source.kind === 'character') {
+      cards[id] = source.name
+      Reflect.deleteProperty(presets, id)
+      return
+    }
+    presets[id] = source.name
+    Reflect.deleteProperty(cards, id)
+  }
+  for (const script of incoming) {
+    let index = scripts.findIndex((entry) => entry.scriptName === script.scriptName && ownedBySource(entry))
+    if (index < 0) {
+      // Re-import of the same source usually keeps the id; claim an unowned copy by id and name.
+      index = scripts.findIndex(
+        (entry) =>
+          entry.id === script.id &&
+          entry.scriptName === script.scriptName &&
+          ownerName(entry.id) === undefined
+      )
+    }
+    if (index >= 0) {
+      const id = scripts[index]!.id
+      scripts[index] = { ...script, id }
+      assign(id)
+      continue
+    }
+    const id = uniqueRegexScriptId(script.id, scripts)
+    scripts.push({ ...script, id })
+    assign(id)
+  }
+  return { scripts, cards, presets }
+}
+
+/**
+ * Imports the `extensions.regex_scripts` of a card or preset: invalid entries
+ * are reported and skipped, the valid ones are materialized with an owner so
+ * they apply only while that asset is active. Returns the valid script count.
+ */
+export const importEmbeddedRegexScripts = async (
+  ctx: TavernContext,
+  source: RegexScriptOwner,
+  embedded: unknown,
+  onWarning: (message: string) => void
+): Promise<number> => {
+  if (embedded === undefined || embedded === null) {
+    return 0
+  }
+  const parsed = parseEmbeddedRegexScripts(embedded)
+  for (const rejected of parsed.rejected) {
+    onWarning(regexRejectionMessage(rejected, source.kind, source.name))
+  }
+  if (parsed.scripts.length === 0) {
+    return 0
+  }
+  const state = await readTavernState(ctx)
+  const applied = applySourceRegexScripts(
+    await readGlobalRegexScripts(ctx),
+    ownerMapsOf(state),
+    source,
+    parsed.scripts
+  )
+  await writeGlobalRegexScripts(ctx, applied.scripts)
+  await saveOwners(
+    ctx,
+    pruneOwners({ cards: applied.cards, presets: applied.presets }, applied.scripts)
+  )
+  return parsed.scripts.length
+}
+
+/** Removes the materialized scripts of a deleted character; the caller owns the file lifecycle. */
+export const removeRegexScriptsOwnedBy = async (
+  ctx: TavernContext,
+  source: RegexScriptOwner
+): Promise<number> => {
+  const state = await readTavernState(ctx)
+  const owners = ownerMapsOf(state)
+  const table = source.kind === 'character' ? owners.cards : owners.presets
+  const removed = new Set(
+    Object.entries(table)
+      .filter(([, name]) => name === source.name)
+      .map(([id]) => id)
+  )
+  const scripts = await readGlobalRegexScripts(ctx)
+  const remaining = scripts.filter((script) => !removed.has(script.id))
+  if (remaining.length === scripts.length) {
+    return 0
+  }
+  await writeGlobalRegexScripts(ctx, remaining)
+  await saveOwners(ctx, pruneOwners(owners, remaining))
+  return scripts.length - remaining.length
 }
 
 const assertUniqueRegexScripts = (scripts: readonly RegexScriptIR[]): void => {
   const ids = new Set<string>()
-  const names = new Set<string>()
   for (const script of scripts) {
     if (ids.has(script.id)) {
       throw new Error(`Two regex scripts share the id "${script.id}"`)
     }
-    if (names.has(script.scriptName)) {
-      throw new Error(`Two regex scripts share the name "${script.scriptName}"`)
-    }
     ids.add(script.id)
-    names.add(script.scriptName)
   }
 }
 
@@ -285,8 +632,19 @@ export const replaceGlobalRegexScripts = async (
 ): Promise<readonly RegexScriptEntry[]> => {
   const scripts = views.map(toRegexScriptIr)
   assertUniqueRegexScripts(scripts)
+  const state = await readTavernState(ctx)
+  const owners = pruneOwners(ownerMapsOf(state), scripts)
   await writeGlobalRegexScripts(ctx, scripts)
-  return toRegexScriptEntries(scripts, 'global', null)
+  await saveOwners(ctx, owners)
+  return scripts.map((script) => {
+    const owner = ownerOf(owners, script.id)
+    return toRegexScriptEntry(
+      script,
+      'global',
+      owner,
+      ownerMatches(owner, state.activeCharacter, state.activePreset)
+    )
+  })
 }
 
 /** Parses an ST regex export of any accepted shape; one invalid script rejects the whole import. */
@@ -313,9 +671,34 @@ export const importGlobalRegexScripts = async (
   input: unknown
 ): Promise<readonly RegexScriptEntry[]> => {
   const imported = parseImportedRegexScripts(input)
-  const merged = mergeRegexScriptsByName(await readGlobalRegexScripts(ctx), imported)
+  const current = await readGlobalRegexScripts(ctx)
+  const importedNames = new Set(imported.map((script) => script.scriptName))
+  const cleared = new Set([
+    ...imported.map((script) => script.id),
+    ...current.filter((script) => importedNames.has(script.scriptName)).map((script) => script.id),
+  ])
+  const merged = [
+    ...current.filter((script) => !importedNames.has(script.scriptName)),
+    ...imported,
+  ]
+  const state = await readTavernState(ctx)
+  const owners = ownerMapsOf(state)
+  const released: RegexOwnerMaps = {
+    cards: Object.fromEntries(Object.entries(owners.cards).filter(([id]) => !cleared.has(id))),
+    presets: Object.fromEntries(Object.entries(owners.presets).filter(([id]) => !cleared.has(id))),
+  }
+  const pruned = pruneOwners(released, merged)
   await writeGlobalRegexScripts(ctx, merged)
-  return toRegexScriptEntries(merged, 'global', null)
+  await saveOwners(ctx, pruned)
+  return merged.map((script) => {
+    const owner = ownerOf(pruned, script.id)
+    return toRegexScriptEntry(
+      script,
+      'global',
+      owner,
+      ownerMatches(owner, state.activeCharacter, state.activePreset)
+    )
+  })
 }
 
 export const exportGlobalRegexScripts = async (

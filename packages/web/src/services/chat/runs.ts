@@ -1,4 +1,4 @@
-import type { AgentProvider, PresetDetailView, ChatView } from '@dsc/contracts'
+import type { AgentProvider, PresetDetailView, ChatToolStepView, ChatView, TavernChatTool } from '@dsc/contracts'
 import { showToast } from '../../components/base/toastState.js'
 import { openSettings } from '../../components/settings/settingsDialogState.js'
 import { getAgentProvider } from '../provider.js'
@@ -22,6 +22,7 @@ interface LiveRun {
   readonly startedAt: number
   text: string
   reasoning: string
+  tools: readonly ChatToolStepView[]
   frame: number
 }
 
@@ -57,6 +58,7 @@ const runView = (run: LiveRun): ChatRun => ({
   stopping: false,
   text: run.text,
   reasoning: run.reasoning,
+  tools: run.tools,
   outgoingText: run.start.outgoingText,
   targetIndex: run.start.targetIndex,
   startedAt: run.startedAt,
@@ -91,6 +93,37 @@ const scheduleFlush = (run: LiveRun): void => {
   run.frame = requestAnimationFrame(() => writeRunText(run))
 }
 
+/** The tool list after one event: a start appends, an end replaces its call in place. */
+const withToolEvent = (
+  steps: readonly ChatToolStepView[],
+  event: TavernChatTool
+): readonly ChatToolStepView[] => {
+  const step: ChatToolStepView = {
+    callId: event.callId,
+    toolName: event.toolName,
+    args: event.args,
+    result: event.result,
+    isError: event.isError,
+    durationMs: event.durationMs,
+  }
+  const index = steps.findIndex((entry) => entry.callId === event.callId)
+  if (index === -1) {
+    return [...steps, step]
+  }
+  return event.phase === 'start' ? steps : steps.map((entry, at) => (at === index ? step : entry))
+}
+
+/** Tool progress is not streamed text, so it reaches the store at once instead of on the text frame. */
+const writeRunTools = (run: LiveRun): void => {
+  set((state) => {
+    const current = state.runs[run.sessionId]
+    if (current === undefined || current.runId !== run.runId) {
+      return state
+    }
+    return { runs: { ...state.runs, [run.sessionId]: { ...current, tools: run.tools } } }
+  })
+}
+
 const endRun = (runId: string): LiveRun | null => {
   const run = liveRuns.get(runId)
   if (run === undefined) {
@@ -123,6 +156,11 @@ tavernRpc.subscribeChatEvents((event) => {
         run.text += event.delta
       }
       scheduleFlush(run)
+      return
+    }
+    case 'tavern.chat.tool': {
+      run.tools = withToolEvent(run.tools, event)
+      writeRunTools(run)
       return
     }
     case 'tavern.chat.finished': {
@@ -324,6 +362,7 @@ const claimRun = (sessionId: string, chat: ChatView, start: RunStart): LiveRun |
     startedAt: Date.now(),
     text: start.text,
     reasoning: '',
+    tools: [],
     frame: 0,
   }
   liveRuns.set(run.runId, run)
@@ -337,10 +376,16 @@ const lastAssistantIndex = (chat: ChatView): number | null => {
 }
 
 /** Sends the user's message on the open chat and streams the reply. */
-export const sendMessage = async (text: string): Promise<boolean> =>
+export const sendMessage = async (text: string, member?: string): Promise<boolean> =>
   beginRun(
     { mode: 'send', text: '', outgoingText: text, targetIndex: null },
-    (request, target) => tavernRpc.call('chat.send', { ...request, ...target, text })
+    (request, target) =>
+      tavernRpc.call('chat.send', {
+        ...request,
+        ...target,
+        text,
+        ...(member === undefined ? {} : { triggerMember: member }),
+      })
   )
 
 /** Writes a new version of the last reply. */
@@ -357,13 +402,18 @@ export const regenerateReply = async (): Promise<boolean> => {
 }
 
 /** Answers the chat as it stands with a new reply; STscript `/trigger` asks for this. */
-export const triggerReply = async (): Promise<boolean> => {
+export const triggerReply = async (member?: string): Promise<boolean> => {
   if (activeChat() === null) {
     return false
   }
   return beginRun(
     { mode: 'trigger', text: '', outgoingText: null, targetIndex: null },
-    (request, target) => tavernRpc.call('chat.trigger', { ...request, ...target })
+    (request, target) =>
+      tavernRpc.call('chat.trigger', {
+        ...request,
+        ...target,
+        ...(member === undefined ? {} : { triggerMember: member }),
+      })
   )
 }
 

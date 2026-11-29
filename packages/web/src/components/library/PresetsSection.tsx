@@ -1,7 +1,15 @@
 import { useRef, useState } from 'react'
-import type { PresetDetailView, PresetSampler, PresetView } from '@dsc/contracts'
+import type {
+  PresetDetailView,
+  PresetOrderEntryView,
+  PresetPromptRole,
+  PresetPromptView,
+  PresetSampler,
+  PresetView,
+} from '@dsc/contracts'
 import { useAsyncValue } from '../../app/useAsyncValue.js'
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
+import { previewTemplate } from '../../services/chat/actions.js'
 import { patchSettings, useChatStore } from '../../services/chat/store.js'
 import {
   duplicatePreset,
@@ -14,23 +22,30 @@ import {
 } from '../../services/library.js'
 import { Button } from '../base/Button.js'
 import { ConfirmDialog } from '../base/ConfirmDialog.js'
+import { Field } from '../base/Field.js'
 import { IconButton } from '../base/IconButton.js'
 import {
   IconChevronLeft16,
+  IconChevronDown16,
   IconCopy16,
   IconExport16,
+  IconEye16,
   IconImport16,
   IconPencil16,
+  IconPlus16,
   IconSliders16,
   IconStar16,
   IconStarFill16,
   IconTrash16,
+  IconChevronUp16,
 } from '../base/icons-extra.js'
 import { LoadStatus } from '../base/LoadStatus.js'
 import { NumberField } from '../base/NumberField.js'
 import { RenameDialog } from '../base/RenameDialog.js'
+import { Select } from '../base/Select.js'
 import { Tag } from '../base/Tag.js'
 import { TextArea } from '../base/TextArea.js'
+import { TextField } from '../base/TextField.js'
 import { Toggle } from '../base/Toggle.js'
 import { TokenLengthField } from '../base/TokenLengthField.js'
 import { showToast } from '../base/toastState.js'
@@ -56,6 +71,64 @@ interface SamplerField {
 
 const isEditable = (kind: PresetView['kind']): boolean => kind === 'chat-completion'
 
+/** ST's character id for the shared chat-completion order set; used when none exists yet. */
+const DEFAULT_ORDER_CHARACTER_ID = 100001
+
+/** SillyTavern's `injection_position` for a prompt injected into the chat at a depth. */
+const INJECTION_AT_DEPTH = 1
+
+/** Replaces the nth entry with an identifier; duplicate identifiers stay independent while edited. */
+const updateOrderOccurrence = (
+  order: readonly PresetOrderEntryView[],
+  identifier: string,
+  occurrence: number,
+  update: (entry: PresetOrderEntryView) => PresetOrderEntryView
+): readonly PresetOrderEntryView[] => {
+  let seen = 0
+  return order.map((entry) => {
+    if (entry.identifier !== identifier) {
+      return entry
+    }
+    const current = seen
+    seen += 1
+    return current === occurrence ? update(entry) : entry
+  })
+}
+
+/** A prompt with its position in the file array, which stays put while the row is edited. */
+interface PresetPromptRow {
+  readonly prompt: PresetPromptView
+  readonly promptIndex: number
+}
+
+/** The last EJS preview the editor asked for; `running` is true until the runtime answers. */
+interface PromptPreview {
+  readonly promptId: string
+  readonly running: boolean
+  readonly rendered: boolean
+  readonly text: string
+  readonly error: string | null
+}
+
+/** Prompts in the order the first prompt_order set sends them; the rest keep their file order. */
+const orderedPrompts = (preset: PresetDetailView): readonly PresetPromptRow[] => {
+  const positions = new Map<string, number>()
+  for (const [index, entry] of (preset.promptOrder[0]?.order ?? []).entries()) {
+    if (!positions.has(entry.identifier)) {
+      positions.set(entry.identifier, index)
+    }
+  }
+  return preset.prompts
+    .map((prompt, promptIndex) => ({ prompt, promptIndex }))
+    .sort((left, right) => {
+      const leftPosition = positions.get(left.prompt.identifier) ?? Number.MAX_SAFE_INTEGER
+      const rightPosition = positions.get(right.prompt.identifier) ?? Number.MAX_SAFE_INTEGER
+      return leftPosition === rightPosition
+        ? left.promptIndex - right.promptIndex
+        : leftPosition - rightPosition
+    })
+}
+
 interface EditorProps {
   readonly name: string
   readonly onBack: () => void
@@ -71,6 +144,8 @@ const PresetEditor = ({ name, onBack }: EditorProps) => {
   const [renaming, setRenaming] = useState(false)
   const [stopText, setStopText] = useState<string | null>(null)
   const [invalidTokens, setInvalidTokens] = useState<Readonly<Record<string, boolean>>>({})
+  const [preview, setPreview] = useState<PromptPreview | null>(null)
+  const previewTicket = useRef(0)
 
   if (copy.shown === null) {
     return <LoadStatus error={stored.error} onRetry={stored.reload} />
@@ -93,22 +168,54 @@ const PresetEditor = ({ name, onBack }: EditorProps) => {
   const patchSampler = (patch: Partial<PresetSampler>): void =>
     copy.edit({ ...shown, sampler: { ...shown.sampler, ...patch } })
 
-  const togglePrompt = (identifier: string, enabled: boolean): void =>
+  const occurrenceOf = (promptIndex: number): number => {
+    const identifier = shown.prompts[promptIndex].identifier
+    return shown.prompts
+      .slice(0, promptIndex)
+      .filter((prompt) => prompt.identifier === identifier).length
+  }
+
+  const togglePrompt = (promptIndex: number, enabled: boolean): void => {
+    const prompt = shown.prompts[promptIndex]
+    const occurrence = occurrenceOf(promptIndex)
     copy.edit({
       ...shown,
       promptOrder: shown.promptOrder.map((set) => ({
         ...set,
-        order: set.order.map((entry) => (entry.identifier === identifier ? { ...entry, enabled } : entry)),
+        order: updateOrderOccurrence(set.order, prompt.identifier, occurrence, (entry) => ({
+          ...entry,
+          enabled,
+        })),
       })),
     })
+  }
 
-  const editPrompt = (identifier: string, content: string): void =>
-    copy.edit({
-      ...shown,
-      prompts: shown.prompts.map((prompt) => (prompt.identifier === identifier ? { ...prompt, content } : prompt)),
-    })
+  const enabledOf = (promptIndex: number): boolean => {
+    const prompt = shown.prompts[promptIndex]
+    const occurrence = occurrenceOf(promptIndex)
+    return shown.promptOrder.some(
+      (set) =>
+        set.order.filter((entry) => entry.identifier === prompt.identifier)[occurrence]?.enabled ===
+        true
+    )
+  }
+
+  const identifierIssue = (prompt: PresetPromptView): string | null => {
+    if (prompt.identifier.trim() === '') {
+      return t('libraryPresetPromptIdentifierRequired')
+    }
+    return shown.prompts.some(
+      (other) => other !== prompt && other.identifier === prompt.identifier
+    )
+      ? t('libraryPresetPromptIdentifierDuplicate')
+      : null
+  }
+  const promptsValid = shown.prompts.every((prompt) => identifierIssue(prompt) === null)
 
   const save = async (): Promise<void> => {
+    if (!promptsValid) {
+      return
+    }
     setSaving(true)
     try {
       const sampler = stopText === null ? shown.sampler : { ...shown.sampler, stop: stopOf(stopText) }
@@ -125,8 +232,141 @@ const PresetEditor = ({ name, onBack }: EditorProps) => {
     }
   }
 
-  const enabledOf = (identifier: string): boolean =>
-    shown.promptOrder.some((set) => set.order.some((entry) => entry.identifier === identifier && entry.enabled))
+  const patchPrompt = (promptIndex: number, patch: Partial<PresetPromptView>): void =>
+    copy.edit({
+      ...shown,
+      prompts: shown.prompts.map((prompt, index) =>
+        index === promptIndex ? { ...prompt, ...patch } : prompt
+      ),
+    })
+
+  const editPrompt = (promptIndex: number, content: string): void =>
+    patchPrompt(promptIndex, { content })
+
+  /** Renders one prompt's EJS with the open chat; the latest click owns the result. */
+  const previewPrompt = async (promptId: string, code: string): Promise<void> => {
+    previewTicket.current += 1
+    const ticket = previewTicket.current
+    setPreview({ promptId, running: true, rendered: false, text: '', error: null })
+    const result = await previewTemplate(code)
+    if (previewTicket.current !== ticket) {
+      return
+    }
+    setPreview({ promptId, running: false, ...result })
+  }
+
+  /** Renames one prompt and the matching order slot, keeping its place in the order. */
+  const renamePrompt = (promptIndex: number, next: string): void => {
+    const prompt = shown.prompts[promptIndex]
+    const occurrence = occurrenceOf(promptIndex)
+    copy.edit({
+      ...shown,
+      prompts: shown.prompts.map((candidate, index) =>
+        index === promptIndex ? { ...candidate, identifier: next } : candidate
+      ),
+      promptOrder: shown.promptOrder.map((set) => ({
+        ...set,
+        order: updateOrderOccurrence(set.order, prompt.identifier, occurrence, (entry) => ({
+          ...entry,
+          identifier: next,
+        })),
+      })),
+    })
+  }
+
+  const addPrompt = (): void => {
+    let identifier = `custom-${crypto.randomUUID()}`
+    while (shown.prompts.some((prompt) => prompt.identifier === identifier)) {
+      identifier = `custom-${crypto.randomUUID()}`
+    }
+    const prompt: PresetPromptView = {
+      name: '',
+      identifier,
+      role: 'system',
+      content: '',
+      systemPrompt: false,
+      marker: false,
+      injectionPosition: null,
+      injectionDepth: null,
+      forbidOverrides: false,
+      extra: {},
+    }
+    const entry = { identifier, enabled: true, extra: {} }
+    copy.edit({
+      ...shown,
+      prompts: [...shown.prompts, prompt],
+      promptOrder:
+        shown.promptOrder.length === 0
+          ? [{ characterId: DEFAULT_ORDER_CHARACTER_ID, order: [entry], extra: {} }]
+          : shown.promptOrder.map((set) => ({ ...set, order: [...set.order, entry] })),
+    })
+  }
+
+  const removePrompt = (promptIndex: number): void => {
+    const prompt = shown.prompts[promptIndex]
+    const occurrence = occurrenceOf(promptIndex)
+    copy.edit({
+      ...shown,
+      prompts: shown.prompts.filter((_, index) => index !== promptIndex),
+      promptOrder: shown.promptOrder.map((set) => {
+        let seen = 0
+        return {
+          ...set,
+          order: set.order.filter((entry) => {
+            if (entry.identifier !== prompt.identifier) {
+              return true
+            }
+            const current = seen
+            seen += 1
+            return current !== occurrence
+          }),
+        }
+      }),
+    })
+  }
+
+  /** Swaps a prompt with its neighbour in the first order set that carries it. */
+  const movePrompt = (promptIndex: number, delta: -1 | 1): void => {
+    const prompt = shown.prompts[promptIndex]
+    const occurrence = occurrenceOf(promptIndex)
+    const setIndex = shown.promptOrder.findIndex(
+      (set) => set.order.filter((entry) => entry.identifier === prompt.identifier).length > occurrence
+    )
+    if (setIndex === -1) {
+      return
+    }
+    const set = shown.promptOrder[setIndex]
+    const matchingIndices: number[] = []
+    set.order.forEach((entry, index) => {
+      if (entry.identifier === prompt.identifier) {
+        matchingIndices.push(index)
+      }
+    })
+    const index = matchingIndices[occurrence]
+    if (index === undefined) {
+      return
+    }
+    const target = index + delta
+    if (target < 0 || target >= set.order.length) {
+      return
+    }
+    const order = [...set.order]
+    const entry = order[index]
+    order.splice(index, 1)
+    order.splice(target, 0, entry)
+    copy.edit({
+      ...shown,
+      promptOrder: shown.promptOrder.map((candidate, current) =>
+        current === setIndex ? { ...candidate, order } : candidate
+      ),
+    })
+  }
+
+  const roleOptions: readonly { value: PresetPromptRole; label: string; testId: string }[] = [
+    { value: 'system', label: t('libraryPresetPromptRoleSystem'), testId: 'preset-prompt-role-option-system' },
+    { value: 'user', label: t('libraryPresetPromptRoleUser'), testId: 'preset-prompt-role-option-user' },
+    { value: 'assistant', label: t('libraryPresetPromptRoleAssistant'), testId: 'preset-prompt-role-option-assistant' },
+  ]
 
   const samplerFields: readonly SamplerField[] = [
     { key: 'temperature', label: 'libraryPresetTemperature', min: 0, max: 2, step: 0.05, tokens: false },
@@ -147,7 +387,7 @@ const PresetEditor = ({ name, onBack }: EditorProps) => {
         <h2 className={styles.sectionTitle}>{name}</h2>
         <IconButton size="xs" tone="tertiary" icon={<IconPencil16 />} tooltip={t('libraryRename')} data-testid="preset-rename" onClick={() => setRenaming(true)} />
         <span className={styles.toolbarSpacer} />
-        <Button variant="primary" size="s" data-testid="preset-save" disabled={saving || !dirty || !tokensValid} onClick={() => void save()}>
+        <Button variant="primary" size="s" data-testid="preset-save" disabled={saving || !dirty || !tokensValid || !promptsValid} onClick={() => void save()}>
           {t('librarySave')}
         </Button>
       </div>
@@ -229,43 +469,213 @@ const PresetEditor = ({ name, onBack }: EditorProps) => {
         </div>
       </div>
 
-      <h3 className={styles.rowLabel}>{t('libraryPresetPrompts')}</h3>
+      <div className={styles.toolbar}>
+        <h3 className={styles.rowLabel}>{t('libraryPresetPrompts')}</h3>
+        <span className={styles.toolbarSpacer} />
+        <Button variant="outlined" size="s" data-testid="preset-prompt-add" onClick={addPrompt}>
+          <IconPlus16 />
+          {t('libraryPresetPromptAdd')}
+        </Button>
+      </div>
       <ul className={styles.list}>
-        {shown.prompts.map((prompt) => (
-          <li key={prompt.identifier} className={styles.row} data-testid="preset-prompt">
-            <div className={styles.form}>
-              <div className={`${styles.formWide} ${styles.checkboxRow}`}>
-                <Toggle
-                  checked={enabledOf(prompt.identifier)}
-                  onChange={(enabled) => togglePrompt(prompt.identifier, enabled)}
-                  label={prompt.name === '' ? prompt.identifier : prompt.name}
-                  description={prompt.marker ? t('libraryPresetPromptMarker') : null}
-                  disabled={false}
-                  testId={`preset-prompt-enabled-${prompt.identifier}`}
-                />
-              </div>
-              {prompt.marker ? null : (
-                <div className={styles.formWide}>
-                  <TextArea
-                    value={prompt.content}
-                    onChange={(content) => editPrompt(prompt.identifier, content)}
-                    label={t('libraryPresetPromptContent')}
+        {orderedPrompts(shown).map(({ prompt, promptIndex }) => {
+          const orderSet = shown.promptOrder.find((set) =>
+            set.order.some((entry) => entry.identifier === prompt.identifier)
+          )
+          const orderIndex =
+            orderSet === undefined
+              ? -1
+              : orderSet.order.findIndex((entry) => entry.identifier === prompt.identifier)
+          const canMoveUp = orderIndex > 0
+          const canMoveDown =
+            orderSet !== undefined && orderIndex !== -1 && orderIndex < orderSet.order.length - 1
+          const atDepth =
+            prompt.marker || prompt.injectionPosition === INJECTION_AT_DEPTH
+          return (
+            <li key={promptIndex} className={styles.row} data-testid="preset-prompt">
+              <div className={styles.editorColumn}>
+                <div className={styles.toolbar}>
+                  <Toggle
+                    checked={enabledOf(promptIndex)}
+                    onChange={(enabled) => togglePrompt(promptIndex, enabled)}
+                    label={prompt.name === '' ? prompt.identifier : prompt.name}
+                    description={prompt.marker ? t('libraryPresetPromptMarker') : null}
+                    disabled={false}
+                    testId={`preset-prompt-enabled-${prompt.identifier}`}
+                  />
+                  <span className={styles.toolbarSpacer} />
+                  {/<%[\s\S]*?%>/.test(prompt.content) ? (
+                    <IconButton
+                      size="xs"
+                      tone="tertiary"
+                      icon={<IconEye16 />}
+                      tooltip={t('libraryPresetPromptPreview')}
+                      data-testid={`preset-prompt-preview-${prompt.identifier}`}
+                      onClick={() => void previewPrompt(prompt.identifier, prompt.content)}
+                    />
+                  ) : null}
+                  <IconButton
+                    size="xs"
+                    tone="tertiary"
+                    icon={<IconChevronUp16 />}
+                    tooltip={t('moveUp')}
+                    data-testid={`preset-prompt-up-${prompt.identifier}`}
+                    disabled={!canMoveUp}
+                    onClick={() => movePrompt(promptIndex, -1)}
+                  />
+                  <IconButton
+                    size="xs"
+                    tone="tertiary"
+                    icon={<IconChevronDown16 />}
+                    tooltip={t('moveDown')}
+                    data-testid={`preset-prompt-down-${prompt.identifier}`}
+                    disabled={!canMoveDown}
+                    onClick={() => movePrompt(promptIndex, 1)}
+                  />
+                  <IconButton
+                    size="xs"
+                    tone="tertiary"
+                    icon={<IconTrash16 />}
+                    tooltip={t('libraryPresetPromptDelete')}
+                    data-testid={`preset-prompt-delete-${prompt.identifier}`}
+                    onClick={() => removePrompt(promptIndex)}
+                  />
+                </div>
+                <div className={styles.form}>
+                  <TextField
+                    value={prompt.name}
+                    onChange={(next) => patchPrompt(promptIndex, { name: next })}
+                    label={t('libraryPresetPromptName')}
                     hint={null}
                     error={null}
                     placeholder=""
-                    rows={4}
-                    minRows={2}
-                    maxRows={16}
-                    monospace={false}
+                    type="text"
+                    name="preset-prompt-name"
+                    autoComplete="off"
                     disabled={false}
-                    testId={`preset-prompt-content-${prompt.identifier}`}
-                    spellCheck={true}
+                    testId={`preset-prompt-name-${prompt.identifier}`}
+                    maxLength={null}
                   />
+                  <TextField
+                    value={prompt.identifier}
+                    onChange={(next) => renamePrompt(promptIndex, next)}
+                    label={t('libraryPresetPromptIdentifier')}
+                    hint={null}
+                    error={identifierIssue(prompt)}
+                    placeholder=""
+                    type="text"
+                    name="preset-prompt-identifier"
+                    autoComplete="off"
+                    disabled={false}
+                    testId={`preset-prompt-identifier-${prompt.identifier}`}
+                    maxLength={null}
+                  />
+                  <Field
+                    label={t('libraryPresetPromptRole')}
+                    hint={null}
+                    error={null}
+                    htmlFor={null}
+                    testId={null}
+                  >
+                    <Select
+                      value={prompt.role}
+                      options={roleOptions.map((option) => ({
+                        value: option.value,
+                        label: option.label,
+                        testId: option.testId,
+                      }))}
+                      onChange={(next) => patchPrompt(promptIndex, { role: next })}
+                      placeholder={t('libraryPresetPromptRole')}
+                      ariaLabel={t('libraryPresetPromptRole')}
+                      testId={`preset-prompt-role-${prompt.identifier}`}
+                      disabled={prompt.marker}
+                    />
+                  </Field>
+                  <div className={styles.checkboxRow}>
+                    <Toggle
+                      checked={prompt.systemPrompt}
+                      onChange={(next) => patchPrompt(promptIndex, { systemPrompt: next })}
+                      label={t('libraryPresetPromptSystemPrompt')}
+                      description={null}
+                      disabled={false}
+                      testId={`preset-prompt-system-${prompt.identifier}`}
+                    />
+                  </div>
+                  <div className={styles.checkboxRow}>
+                    <Toggle
+                      checked={prompt.forbidOverrides}
+                      onChange={(next) => patchPrompt(promptIndex, { forbidOverrides: next })}
+                      label={t('libraryPresetPromptForbidOverrides')}
+                      description={null}
+                      disabled={false}
+                      testId={`preset-prompt-forbid-${prompt.identifier}`}
+                    />
+                  </div>
+                  <NumberField
+                    value={prompt.injectionPosition}
+                    onChange={(next) => patchPrompt(promptIndex, { injectionPosition: next })}
+                    label={t('libraryPresetPromptInjectionPosition')}
+                    hint={t('libraryPresetPromptInjectionPositionHint')}
+                    error={null}
+                    min={0}
+                    max={null}
+                    step={1}
+                    disabled={false}
+                    testId={`preset-prompt-position-${prompt.identifier}`}
+                  />
+                  <NumberField
+                    value={prompt.injectionDepth}
+                    onChange={(next) => patchPrompt(promptIndex, { injectionDepth: next })}
+                    label={t('libraryPresetPromptInjectionDepth')}
+                    hint={atDepth ? null : t('libraryPresetPromptInjectionHint')}
+                    error={null}
+                    min={0}
+                    max={null}
+                    step={1}
+                    disabled={!atDepth}
+                    testId={`preset-prompt-depth-${prompt.identifier}`}
+                  />
+                  {prompt.marker ? null : (
+                    <div className={styles.formWide}>
+                      <TextArea
+                        value={prompt.content}
+                        onChange={(content) => editPrompt(promptIndex, content)}
+                        label={t('libraryPresetPromptContent')}
+                        hint={null}
+                        error={null}
+                        placeholder=""
+                        rows={4}
+                        minRows={2}
+                        maxRows={16}
+                        monospace={false}
+                        disabled={false}
+                        testId={`preset-prompt-content-${prompt.identifier}`}
+                        spellCheck={true}
+                      />
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-          </li>
-        ))}
+                {preview !== null && preview.promptId === prompt.identifier ? (
+                  <div
+                    className={styles.preview}
+                    data-testid={`preset-prompt-preview-result-${prompt.identifier}`}
+                  >
+                    <span className={styles.rowLabel}>{t('libraryPresetPromptPreviewResult')}</span>
+                    {preview.running ? (
+                      <p className={styles.hint}>{t('libraryPresetPromptPreviewRunning')}</p>
+                    ) : preview.error !== null ? (
+                      <p className={styles.previewError}>{preview.error}</p>
+                    ) : preview.rendered ? (
+                      <pre className={styles.previewText}>{preview.text}</pre>
+                    ) : (
+                      <p className={styles.hint}>{t('libraryPresetPromptPreviewNoChat')}</p>
+                    )}
+                  </div>
+                ) : null}
+              </div>
+            </li>
+          )
+        })}
       </ul>
     </div>
   )

@@ -8,33 +8,38 @@
 | --- | --- | --- | --- |
 | 角色卡 V2/V3 JSON / PNG / CHARX 导入 | ✅ | ✅ 导入、新建、编辑、复制、重命名、收藏、头像、还原原始卡、导出 | `tavern/store.ts`、`components/library/CharactersSection.tsx`、`tavern-chat.spec.ts` |
 | 世界书解析、关键词激活、导出 | ✅ | ✅ 新建、导入、条目编辑、重命名、删除、导出；在聊天侧栏绑定 | vendor `tavern-lore`、`components/library/WorldsSection.tsx`、`panel/BindingsTab.tsx`、`tavern-chat.spec.ts` |
-| Chat Completion 预设导入、prompt_order / marker 装配、导出 | ✅ | ✅ 导入、编辑（含采样参数）、重命名、复制、删除、导出；按聊天固定预设 | vendor `tavern-pipeline`、`components/library/PresetsSection.tsx`、`panel/BindingsTab.tsx`、`tavern-library.test.ts` |
+| Chat Completion 预设导入、prompt_order / marker 装配、导出 | ✅ | ✅ 导入、编辑（content / enabled / role / system prompt / 注入位置与深度 / 排序 / 增删）、重命名、复制、删除、导出；按聊天固定预设 | vendor `tavern-pipeline`、`components/library/PresetsSection.tsx`、`preset-prompts.spec.ts` |
 | 正则脚本 | ✅ | ✅ 列表编辑、导入、导出 | `components/library/RegexSection.tsx`、`tavern-library.test.ts` |
 | 用户人设 | ✅ | ✅ 新建、编辑、删除、启用、导入 | `components/library/PersonasSection.tsx`、`tavern-library.test.ts` |
-| 快捷回复 | ✅ | ✅ 集合编辑 | `components/library/QuickRepliesSection.tsx`、`tavern-library.test.ts` |
+| 快捷回复 | ✅ | ✅ 集合编辑；输入框一键执行（`/run`） | `components/library/QuickRepliesSection.tsx`、`chatInput/Composer.tsx`、`quick-replies.spec.ts` |
+| 群组资产与群聊 | ✅ 群文件 CRUD / 导入导出、群问候、发言者策略 0/1/2、nudge、`{{group}}`、成员署名 | ✅ 资料库建群/改群/删群/导入导出、侧栏群列表、群开始页、成员选择器、群转录署名 | `tavern/handlers/groups.ts`、`group-turn.ts`、`components/library/GroupsSection.tsx`、`sider/GroupList.tsx`、`group-chat.spec.ts` |
 | JSONL 聊天创建、读写、CAS 保存、刷新恢复 | ✅ | ✅ 新建、重命名、复制、删除、导入、导出 | `tavern/store.ts`、`tavern-chat-actions.test.ts`、`tavern-chat.spec.ts` |
 | 分支与检查点 | ✅ | ✅ 从某条消息分支；整聊天检查点 | `tavern/chat-actions.ts`、`chat/MessageActions.tsx`、`tavern-chat-actions.test.ts` |
 | 消息编辑、隐藏、移动、删除 | ✅ | ✅ | `chat/MessageItem.tsx`、`chat/MessageActions.tsx`、`tavern-chat-actions.test.ts` |
 | 流式正文、中止、错误映射、usage | ✅ | ✅ 流式 / 中止；每条回复显示 token 数 | `tavern/generate.ts`、`services/chat/runs.ts`、`chat/MessageActions.tsx` |
 | swipe / regenerate / continue / impersonate / trigger | ✅ | ✅ 全部（代写在输入框） | `tavern/chat-actions.ts`、`handlers/generation.ts`、`chat/SwipeBar.tsx`、`chatInput/Composer.tsx` |
-| STscript | ✅ | ✅ 输入框中以 `/` 开头的命令 | `tavern/stscript.ts`、`chatInput/Composer.tsx`、`tavern-chat.spec.ts` |
-| 切换开场白 | ✅ | ❌ | `handlers/chat.ts`（`chat.greeting`） |
-| 上下文压缩 | ✅ | ❌ `services/chat/actions.ts` 的 `compactChat` 没有界面调用 | `tavern/compaction.ts`、`compaction.test.ts` |
-| 作者注释与行为指南 | ✅ | ✅ 侧栏「注释」页 | `tavern/notes.ts`、`panel/NotesTab.tsx`、`tavern-chat-actions.test.ts` |
+| STscript | ✅ | ✅ 输入框中以 `/` 开头的命令；`/trigger <member>`、`/gen`、`/message`、`/emote`、`/inject` 可用 | `tavern/stscript.ts`、`chatInput/Composer.tsx`、`tavern-stscript.test.ts`、`tavern-group.test.ts` |
+| 切换开场白 | ✅ | ✅ 聊天菜单弹窗列出全部开场白 | `handlers/chat.ts`、`chat/SwitchGreetingDialog.tsx`、`chat-session-controls.spec.ts` |
+| 上下文压缩 | ✅ | ✅ 聊天菜单确认后写摘要；请求只保留最近消息 | `tavern/compaction.ts`、`session/ChatScreen.tsx`、`chat-session-controls.spec.ts` |
+| 作者注释与行为指南 | ✅ | ✅ 侧栏「笔记」页 | `tavern/notes.ts`、`panel/NotesTab.tsx`、`tavern-chat-actions.test.ts` |
 | 提示词查看器（最终消息、参数、世界书命中轨迹） | ✅ | ✅ 侧栏「提示词」页 | `tavern/prompt-views.ts`、`panel/PromptsTab.tsx`、`tavern-chat-actions.test.ts` |
+| 聊天变量与记忆 | ✅ 工具读写、`chat.variables` / `chat.memories`、记忆进系统提示词 | ✅ 侧栏「上下文」页编辑变量与记忆 | `tavern/tools.ts`、`request/blocks.ts`、`panel/ContextTab.tsx`、`agent-observability.test.ts` |
+| MVU 变量结算（确定性补丁 + 回执） | ✅ `<UpdateVariable>` JSON Patch、宽松操作、CAS 写回、20 条回执环、失败回执；剥离展示块 | ✅ 侧栏「上下文」页显示回执/变更/失败 | `tavern/mvu.ts`、`handlers/generation.ts`、`panel/ContextTab.tsx`、`mvu.test.ts` |
+| Agent 托管模式（Managed） | ✅ 每聊天可切；每轮从已存聊天重建上下文；工具执行、工具步骤入 swipe | ✅ 侧栏「会话」开关；设置里可让新聊天默认开启 | `tavern/managed-agent.ts`、`handlers/generation.ts`、`panel/SessionTab.tsx`、`defaultsAgentMode`、`managed-agent.test.ts`、`agent-mode.spec.ts` |
+| Agent 工具（角色 / 世界书 / 历史 / 变量 / 记忆 / 数据银行） | ✅ 9 件，按聊天身份绑定 | ✅ 工具步骤在回复内可展开 | `tavern/tools.ts`、`data-bank-context.ts`、`chat/ToolActivity.tsx`、`agent-observability.test.ts` |
+| 数据银行（文本入库、分块、词法检索、聊天附件、提示词注入） | ✅ 无向量；同内容幂等；单文件 2 MiB | ✅ 资料库导入/删除/检索；侧栏按聊天附加与检索 | `tavern/data-bank-core.ts`、`data-bank-store.ts`、`handlers/data-bank.ts`、`library/DataBankSection.tsx`、`data-bank-rpc.test.ts`、`data-bank.spec.ts` |
 | OpenAI 兼容端点（自定义 Base URL / model / key） | ✅ | ✅ 设置中的「模型服务」；可拉取模型列表 | `services/provider.ts`、`tavern/provider-probe.ts`、`provider-key.spec.ts` |
 | 多 provider 档案 | ✅ | ✅ 名称 / Base URL / 模型 / 密钥 / 温度 / 最大回复长度，启用与删除；其他标签页的改动即时跟上 | `components/settings/ModelsSection.tsx`、`provider-key.spec.ts` |
 | 输入框模型选择与思考强度 | ✅ | ✅ Solid Glass / shadcn/ui 玻璃弹层搜索已保存的模型服务；滑杆切换 off / low / medium / high，带流动渐变与光点动画，按档案持久化并以 `reasoning_effort` 发送 | `chatInput/ModelPicker.tsx`、`components/ui/`、`app/ui.css`、`services/provider.ts`、`agent/providers.ts`、`model-picker.spec.ts` |
-| 聊天作用域变量与记忆工具 | ✅ | ❌ | `tavern/tools.ts`、unit tests |
-| 角色 / 世界书 / 历史 / 变量 / 记忆 Agent 工具 | ✅ | ❌ | `createTavernTools`，经 `agent.run.tavernSession` 注入 |
-| OPFS 原子写、journal 恢复、CAS、分支复制 | ✅ | ✅ 聊天持久化 | `fs/atomic.ts`、`core.test.ts`、`tavern-chat.spec.ts`、`startup-recovery.spec.ts` |
-| EJS Prompt Template（preset + JSR EjsTemplate） | ✅ | ❌ 没有编辑界面；预设里的模板照常执行（限制见第 5 节） | `template/runtime.ts`、`template/prompt.ts` |
-| JSR generate / stop / slash / template.render | ✅ | 部分：`script.slash` 已接，其余没有界面 | `handlers/script.ts` |
-| 卡脚本 JSR 沙箱 | ✅ | ❌ 脚本会运行，没有编辑界面 | `tavern/scripts.ts` |
+| 美化前端（完整 HTML / 片段 / html 围栏） | — | ✅ 沙箱 iframe（无 `allow-same-origin`）、CSP、自动高度、源码切换 | `components/frontend/`、`chat/MessageItem.tsx`、`frontend-frame.spec.ts` |
+| 卡脚本 JSR 查看、运行与宿主桥 | ✅ 只读脚本树 + 沙箱 srcdoc + token 校验的 helper 应答 | ✅ 资料库角色行「脚本」；单脚本运行/停止；常见读取面可用，未实现的写/GM 面明确拒绝 | `tavern/scripts.ts`、`frontend/tavernHelperBridge.ts`、`library/CardScriptsDialog.tsx`、`card-scripts.spec.ts`、`card-scripts-bridge.spec.ts` |
+| EJS Prompt Template（preset + JSR EjsTemplate） | ✅ 预设模板照常执行；作者面是预设 prompt content / 世界书特殊条目 | ✅ 编辑 content；预设编辑器可对含 `<% %>` 的 prompt 做真实预览/错误展示 | `template/runtime.ts`、`template/prompt.ts`、`library/PresetsSection.tsx`、`preset-prompts.spec.ts` |
+| JSR generate / stop / slash / template.render | ✅ | 部分：`script.slash` 已接；其余没有界面 | `handlers/script.ts` |
 | 整库 ZIP 备份 / 恢复 | ✅ | ✅ 资料库「备份」页；合并或替换 | `tavern/backup.ts`、`components/library/BackupSection.tsx` |
-| 导入大小上限 | — | ✅ 读入前拒绝：单个文件 64 MiB、备份 1 GiB | `utils/files.ts`、`import-limits.spec.ts` |
+| 导入大小上限 | — | ✅ 读入前拒绝：单个文件 64 MiB、备份 1 GiB、数据银行单文件 2 MiB | `utils/files.ts`、`import-limits.spec.ts`、`tavern/data-bank-core.ts` |
 | 渲染错误边界 | — | ✅ 根与聊天记录区各一层；可重新加载，或不再自动打开当前聊天 | `components/base/ErrorBoundary.tsx`、`session/RenderFailed.tsx` |
-| 设置：外观、语言、发送键、我的名字、默认上下文与回复长度、流式、世界书扫描、存储用量与持久化 | ✅ | ✅ | `components/settings/*.tsx` |
+| 设置：外观、语言、发送键、我的名字、默认上下文与回复长度、流式、默认 Agent 模式、世界书扫描、存储用量与持久化 | ✅ | ✅ | `components/settings/*.tsx` |
+| 聊天侧面板 | — | ✅ 桌面可拖拽/方向键调宽并持久化；窄宽页签换行；移动端全屏 sheet | `panel/SidePanel.tsx`、`panel/panelState.ts`、`panel-resize.spec.ts` |
 | 简体中文 / English，浅色 / 深色 / 跟随系统，桌面 / 移动布局 | — | ✅ | `i18n/`、`app/theme.ts`、`app/viewport.ts` |
 | 面板宿主垫片（ModuleLoader / slots / primitives / `--dsw-*` 映射） | ✅ | ❌ | `packages/panel`，28 tests |
 | parity CLI 与合成夹具 | ✅ | — | `scripts/compare-prompts.mjs`、`tests/parity` |
@@ -43,14 +48,15 @@
 
 | 能力 | 状态 | 原因 |
 | --- | --- | --- |
-| 上下文压缩、切换开场白的界面 | 未接线 | runtime 已有，界面待接 |
-| EJS 模板与 JSR 脚本的编辑界面 | 未接线 | runtime 会执行它们，没有编辑入口；启用前先解决第 5 节的模板沙箱问题 |
-| 附件、语音、搜索开关 | 移除 | chat-demo 原功能与 Tavern 模型不匹配 |
-| 美化前端（卡内 HTML / CSS） | 未实现 | 设计要求全部在 sandbox iframe，见 `02-implementation-spec.md` §13 |
-| 组聊 / 群组资产 | 推迟 | 单角色主链路优先 |
-| 小说 / 写卡工作台 / 数据银行 | 推迟 v1.1 | 计划非 v1 主链 |
-| Mods / IM / 自更新 / 云同步 | 裁剪 | 计划非目标 |
-| 本地 ONNX embedding | 推迟 | 远程 embed 可选，不打包 |
+| 小说 / 写卡工作台 / 剧本游玩 / 数据银行面板之外的内容生产面 | 未迁移 | 上游体量大，浏览器主链路先保证角色扮演与资产管理 |
+| 游戏桥与 Mods | 未迁移 | 需要新的宿主编排与能力声明；不属于本轮 RP 主链路 |
+| JSR TavernHelper 写面 / GM 面 | 部分 | 读取、聊天变量、slash、template.render 已接；消息写、脚本树写、预设/世界书写、模型与生成面明确拒绝 |
+| 美化前端的外部资源开关 | 固定白名单 | `FrontendFrame` 的 CSP 只放行固定 CDN / https 资源，没有设置项 |
+| 向量 / 本地 ONNX embedding | 推迟 | 用户明确暂缓；数据银行与记忆只走词法 |
+| IM（QQ / 微信 / OneBot） | 推迟 | 用户明确暂缓；浏览器静态站不接长连接 |
+| 面板垫片挂载 | 未接线 | `packages/panel` 实现并有测试，没有挂到界面 |
+| MVU 守卫 / 规则 | 未迁移 | `$schema` 类型/枚举/clamp/step 与 `$rules` 条件规则仍待独立切片；当前只做确定性补丁与回执 |
+| CSP / worker → 主线程消息校验 | 未做 | 需要逐项核对 worker、字体、iframe 与 Mermaid 来源 |
 | DSH HTTP 路由复用 | 未采用 | 浏览器宿主使用 typed RPC |
 
 ## 3. 浏览器矩阵
@@ -61,24 +67,23 @@
 | Firefox | ✅ | 全部 Playwright 用例通过；CORS 预检需允许 `x-stainless-*` 头 |
 | WebKit (Playwright) | ❌ | `navigator.storage.getDirectory()` 抛 `UnknownError`（microsoft/playwright#18235）。界面显式报「工作区无法加载」并给出重试，不会把读不出的工作区当成空的；依赖 OPFS 的用例跳过，跳过不等于通过 |
 
-
-Solid Glass 玻璃层使用 `oklch()` / `color-mix()`；构建目标为 Chromium / Edge 111、Safari 16.2、Firefox 113。低于此版本的浏览器会丢失玻璃面板的颜色与阴影层。
-具体跑过的用例数见[执行状态](07-execution-status.md)。真机 Safari 仍需单独验证；当前证据不能外推。
+Solid Glass 玻璃层使用 `oklch()` / `color-mix()`；构建目标为 Chromium / Edge 111、Safari 16.2、Firefox 113。低于此版本的浏览器会丢失玻璃面板的颜色与阴影层。具体跑过的用例数见[执行状态](07-execution-status.md)。真机 Safari 仍需单独验证；当前证据不能外推。
 
 ## 4. 数据与隐私
 
 - 密钥只存 localStorage（`soulmojito:provider-key:*`），不写 OPFS、不写日志、不进导出与备份。
 - 密钥绑定端点的 origin（协议 + 主机 + 端口）：把 Base URL 改到另一个 origin 时，保存和拉取模型列表都会被拒绝，直到重新输入密钥（`services/provider.ts`、`provider-key.spec.ts`）。
 - 生成与拉取模型列表只用 worker 启动时捕获的 `fetch`（`browser-runtime/src/trustedFetch.ts`），预设模板替换 `globalThis.fetch` 也截不到密钥（`trusted-fetch.test.ts`）。
-- Markdown 里的原始 HTML 只按文本显示（`<br>` 除外），图片渲染为链接、不自动请求外部资源；Mermaid 用 `securityLevel: 'strict'`，KaTeX 用默认的 `trust: false`。
+- Markdown 里的原始 HTML 只按文本显示（`<br>` 除外），图片渲染为链接、不自动请求外部资源；Mermaid 用 `securityLevel: 'strict'`，KaTeX 用默认 `trust: false`。
+- 美化前端在 `sandbox="allow-scripts allow-modals allow-forms"` 的 iframe 中运行，**没有 `allow-same-origin`**；宿主只接受该 iframe 发来的高度消息。它不能读宿主 DOM、Cookie 或存储。
+- 卡脚本 helper 桥只接受 `event.source === iframe.contentWindow` 且 token 匹配的请求；未实现的 op 返回显式错误，不会伪造成功。
+- 数据银行与聊天、角色卡同存 OPFS；文件只按内容哈希落盘，同内容幂等。
 - 导入在读入前拒绝过大的文件：单个文件 64 MiB、备份 1 GiB（`utils/files.ts`）；worker 在解压前校验归档：备份 20k 条目 / 单文件 64 MiB / 总量 512 MiB，CHARX 用 vendor 的默认上限（`tavern/backup.ts`、vendor `tavern-format/src/charx.ts`）。
 - 一次写入没写完就断了（刷新、关闭页面、崩溃），下次启动会按日志续写或清理；只留下空日志的写入直接清理（`fs/atomic.ts`）。
-- OPFS 根为 `/dsc`；角色、世界书、预设、人设、聊天与 DSH 数据根同构。
+- OPFS 根为 `/dsc`；角色、世界书、预设、人设、群组、数据银行、聊天与 DSH 数据根同构。
 - 仓库不包含第三方角色卡、世界书、聊天或密钥；测试只用合成夹具。
 
 ## 5. 已知安全限制（未修复）
-
-这些都知道在哪、为什么没修，修之前需要先做一个决定：
 
 | 限制 | 位置 | 没修的原因 |
 | --- | --- | --- |
@@ -87,7 +92,8 @@ Solid Glass 玻璃层使用 `oklch()` / `color-mix()`；构建目标为 Chromium
 | 打开聊天就会执行卡里的展示层脚本 | `tavern/handlers/project.ts` | 脚本在 JSR sandbox iframe 内，但「打开即执行」是 SillyTavern 兼容行为 |
 | 预设的 EJS 模板经 `new Function` 在 worker 内执行，不在 JSR iframe 沙箱内 | `template/runtime.ts:49` | 模板代码可以发网络请求、读写 OPFS；要迁进沙箱得改 vendor 的宿主契约 |
 | 主线程不校验 worker 发来的消息 | `services/tavern/rpc.ts` | 被攻破的 worker 本就握着密钥和 OPFS，伪造消息只会让界面出错；错误边界能兜住白屏，但不构成隔离 |
-| 没有 CSP | `packages/web/src/index.html` | 设计要求见 `02-implementation-spec.md` §13；加之前要逐项核对 worker、字体与 Mermaid 的来源 |
+| 没有 CSP | `packages/web/src/index.html` | 设计要求见 `02-implementation-spec.md` §13；加之前要逐项核对 worker、字体、iframe 与 Mermaid 的来源 |
+| 美化前端 iframe 的 CSP 允许 CDN 与 `connect-src https: blob:` | `components/frontend/FrontendFrame.tsx` | 沙箱没有 same-origin，但它仍能把自己渲染的内容发往外部；与上游默认行为一致 |
 | 头像等图片只限文件大小，不限像素尺寸 | `character.avatar.set`、角色卡 PNG | 解码炸弹由浏览器的图片上限兜底 |
 | 保存进行中（点下保存后约 20 毫秒内）刷新或关闭页面，会丢掉这一次保存 | 各编辑器、`services/library.ts` | 没有离开确认；已完成的保存和被中断的写入本身都能恢复 |
 | 开始界面（没有打开聊天）出错时只有「重新加载」一个出口 | `session/RenderFailed.tsx` | 不丢数据的出口只对「当前聊天」有意义 |

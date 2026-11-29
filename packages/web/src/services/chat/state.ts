@@ -2,8 +2,10 @@ import { create } from 'zustand'
 import type {
   CharacterView,
   ChatSummaryView,
+  ChatToolStepView,
   ChatView,
   CharacterSummary,
+  GroupSummaryView,
   PersonaView,
   PresetView,
   StorageInfo,
@@ -22,6 +24,8 @@ export interface ChatRun {
   readonly stopping: boolean
   readonly text: string
   readonly reasoning: string
+  /** Tool calls of a managed run, in start order; empty on the plain ST path. */
+  readonly tools: readonly ChatToolStepView[]
   /** The user message this run sends; shown before the stored chat contains it. */
   readonly outgoingText: string | null
   /** Index of the message a regenerate or continue rewrites; the transcript streams in its place. */
@@ -37,6 +41,8 @@ export interface ChatState {
   readonly settings: TavernSettings | null
   readonly storage: StorageInfo | null
   readonly characters: readonly CharacterSummary[]
+  /** Group definitions as the sidebar lists them; a group shares the owner namespace with characters. */
+  readonly groups: readonly GroupSummaryView[]
   /** Character cards read in full, by name; the summaries never carry the card text. */
   readonly characterDetails: Readonly<Record<string, CharacterView>>
   readonly worlds: readonly WorldView[]
@@ -76,6 +82,7 @@ export const useChatStore = create<ChatState>(() => ({
   settings: null,
   storage: null,
   characters: [],
+  groups: [],
   characterDetails: {},
   worlds: [],
   presets: [],
@@ -99,6 +106,11 @@ export const selectActiveCharacter = (state: ChatState): CharacterSummary | unde
   state.activeCharacter === null
     ? undefined
     : state.characters.find((character) => character.name === state.activeCharacter)
+
+export const selectActiveGroup = (state: ChatState): GroupSummaryView | undefined =>
+  state.activeCharacter === null
+    ? undefined
+    : state.groups.find((group) => group.name === state.activeCharacter)
 
 export const selectActiveChats = (state: ChatState): readonly ChatSummaryView[] =>
   state.activeCharacter === null ? [] : (state.chatLists[state.activeCharacter] ?? [])

@@ -21,6 +21,7 @@ export const Transcript = () => {
   const avatarUrl = useChatStore((state) =>
     state.activeCharacter === null ? null : (state.avatarUrls[state.activeCharacter] ?? null)
   )
+  const avatarUrls = useChatStore((state) => state.avatarUrls)
   const busy = run !== undefined
   const scrollRef = useRef<HTMLDivElement>(null)
   const stickRef = useRef(true)
@@ -54,25 +55,39 @@ export const Transcript = () => {
     }
   }, [items, scrollToBottom])
 
-  if (chat === undefined || character === undefined) {
+  if (chat === undefined) {
     return null
   }
+  const group = chat.group
+  if (group === null && character === undefined) {
+    return null
+  }
+  const ownerName = group === null ? (character?.nickname ?? '') : group.name
   return (
     <ScrollToBottomContext.Provider value={scrollToBottom}>
       <div ref={scrollRef} className={styles.scroll} data-testid="transcript">
         <div className={styles.column}>
-          {items.map((item) => (
-            <MessageItem
-              key={item.key}
-              message={item.message}
-              streamed={item.streamed}
-              pending={item.pending}
-              isLast={item.isLast}
-              busy={busy}
-              avatarUrl={avatarUrl}
-              characterName={character.nickname}
-            />
-          ))}
+          {items.map((item) => {
+            // A group reply is spoken by one member; the stored name is that member, not the group.
+            const speakerName =
+              group !== null && !item.message.isUser && !item.message.isSystem
+                ? (item.message.name === '' ? group.name : item.message.name)
+                : null
+            return (
+              <MessageItem
+                key={item.key}
+                message={item.message}
+                streamed={item.streamed}
+                pending={item.pending}
+                isLast={item.isLast}
+                busy={busy}
+                avatarUrl={group === null ? avatarUrl : null}
+                characterName={ownerName}
+                speakerName={speakerName}
+                speakerAvatarUrl={speakerName === null ? null : (avatarUrls[speakerName] ?? null)}
+              />
+            )
+          })}
         </div>
       </div>
     </ScrollToBottomContext.Provider>

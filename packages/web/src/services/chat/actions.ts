@@ -1,6 +1,8 @@
 import type {
+  ChatMemoryView,
   ChatNotesView,
   ChatSummaryView,
+  ChatVariableValue,
   ChatView,
   PromptViewRecord,
   PromptViewSummary,
@@ -119,6 +121,20 @@ export const setChatPreset = (preset: string): Promise<boolean> =>
 
 export const setChatWorlds = (worlds: readonly string[]): Promise<boolean> =>
   mutateChat('actionSaveBindings', (target) => tavernRpc.call('chat.worlds', { ...target, worlds }))
+
+/** Switches the open chat between the plain ST completion and the managed Agent. */
+export const setAgentMode = (enabled: boolean): Promise<boolean> =>
+  mutateChat('actionSaveBindings', (target) => tavernRpc.call('chat.agentMode', { ...target, enabled }))
+
+/** Replaces every chat-scoped variable; the stored chat is what the context tab shows next. */
+export const setChatVariables = (
+  variables: Readonly<Record<string, ChatVariableValue>>
+): Promise<boolean> =>
+  mutateChat('actionSaveContext', (target) => tavernRpc.call('chat.variables', { ...target, variables }))
+
+/** Replaces every chat-scoped memory; the stored chat is what the context tab shows next. */
+export const setChatMemories = (memories: readonly ChatMemoryView[]): Promise<boolean> =>
+  mutateChat('actionSaveContext', (target) => tavernRpc.call('chat.memories', { ...target, memories }))
 
 /** Replaces everything but the latest messages with a summary stored on the chat. */
 export const compactChat = async (): Promise<boolean> => {
@@ -249,6 +265,37 @@ export const runScript = async (command: string): Promise<ScriptRun> => {
 }
 
 /* ------------------------------- prompt view ------------------------------- */
+
+/** What a preset prompt's EJS rendered to, or why it could not be rendered. */
+export interface TemplatePreviewResult {
+  /** False when no chat is open; the runtime needs a card and a chat, so nothing was sent. */
+  readonly rendered: boolean
+  readonly text: string
+  /** The runtime's own render error, shown inline by the editor. */
+  readonly error: string | null
+}
+
+/**
+ * Renders one preset prompt's EJS through the runtime's real template renderer
+ * against the open chat's card, variables and worlds. It stores nothing and
+ * never starts a generation; a failure comes back for the editor to display.
+ */
+export const previewTemplate = async (code: string): Promise<TemplatePreviewResult> => {
+  const target = getOpenTarget()
+  if (target === null) {
+    return { rendered: false, text: '', error: null }
+  }
+  try {
+    const result = await tavernRpc.call('template.render', { code, context: {}, ...target })
+    return { rendered: true, text: result.text, error: null }
+  } catch (error) {
+    return {
+      rendered: true,
+      text: '',
+      error: error instanceof Error ? error.message : String(error),
+    }
+  }
+}
 
 /** The requests recorded for the open chat; an empty list when none was generated yet. */
 export const listPromptViews = async (): Promise<readonly PromptViewSummary[]> => {

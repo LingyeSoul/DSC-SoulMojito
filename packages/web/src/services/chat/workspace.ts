@@ -12,6 +12,7 @@ import { tavernRpc } from '../tavern/rpc.js'
 import { logWarn } from '../log.js'
 import { omit } from '../../utils/records.js'
 import { readFileBytes } from '../../utils/files.js'
+import { clearSpeaker } from './drafts.js'
 import { errorMessage, reportError } from './report.js'
 import { sessionIdOf, useChatStore } from './state.js'
 
@@ -176,11 +177,12 @@ const syncAvatars = async (characters: readonly CharacterSummary[]): Promise<voi
 
 const applyBootstrap = async (bootstrap: TavernBootstrap): Promise<void> => {
   const names = bootstrap.characters.map((character) => character.name)
+  const ownerNames = [...names, ...bootstrap.groups.map((group) => group.name)]
   const previous = get().activeCharacter
   const remembered = readSelection(ACTIVE_CHARACTER_KEY)
   const active =
     [previous, remembered, bootstrap.settings.activeCharacter].find(
-      (name): name is string => name !== null && names.includes(name)
+      (name): name is string => name !== null && ownerNames.includes(name)
     ) ?? (names[0] ?? null)
   set({
     settings: bootstrap.settings,
@@ -189,6 +191,7 @@ const applyBootstrap = async (bootstrap: TavernBootstrap): Promise<void> => {
     presets: bootstrap.presets,
     personas: bootstrap.personas,
     characters: bootstrap.characters,
+    groups: bootstrap.groups,
     characterDetails: {},
     activeCharacter: active,
     chats: {},
@@ -256,8 +259,15 @@ export const initChat = (): Promise<void> => {
 export const refreshWorkspace = async (): Promise<void> => {
   const bootstrap = await tavernRpc.bootstrap()
   const names = bootstrap.characters.map((character) => character.name)
+  const ownerNames = [...names, ...bootstrap.groups.map((group) => group.name)]
   const current = get().activeCharacter
-  const keepOpen = current !== null && names.includes(current)
+  const keepOpen = current !== null && ownerNames.includes(current)
+  if (!keepOpen) {
+    const sessionId = get().activeId
+    if (sessionId !== null) {
+      clearSpeaker(sessionId)
+    }
+  }
   set({
     settings: bootstrap.settings,
     storage: bootstrap.storage,
@@ -265,6 +275,7 @@ export const refreshWorkspace = async (): Promise<void> => {
     presets: bootstrap.presets,
     personas: bootstrap.personas,
     characters: bootstrap.characters,
+    groups: bootstrap.groups,
     characterDetails: {},
     ...(keepOpen ? {} : { activeCharacter: names[0] ?? null, activeId: null, chats: {}, chatErrors: {}, chatLists: {} }),
   })
@@ -285,6 +296,27 @@ export const refreshChatList = async (character: string): Promise<void> => {
 export const selectCharacter = (name: string): void => {
   if (get().activeCharacter === name) {
     return
+  }
+  const sessionId = get().activeId
+  if (sessionId !== null) {
+    clearSpeaker(sessionId)
+  }
+  set({ activeCharacter: name, activeId: null, chats: {}, chatErrors: {}, chatLists: {} })
+  writeSelection(ACTIVE_CHARACTER_KEY, name)
+  void showCharacterChats(name)
+}
+
+/**
+ * Opens a group as the active owner. Groups share `chat.list`, the last-chat memory and the
+ * owner key with characters, so the sidebar chat list and the chat screens work unchanged.
+ */
+export const selectGroup = (name: string): void => {
+  if (get().activeCharacter === name) {
+    return
+  }
+  const sessionId = get().activeId
+  if (sessionId !== null) {
+    clearSpeaker(sessionId)
   }
   set({ activeCharacter: name, activeId: null, chats: {}, chatErrors: {}, chatLists: {} })
   writeSelection(ACTIVE_CHARACTER_KEY, name)
@@ -348,8 +380,12 @@ export const reloadChat = async (character: string, chatId: string): Promise<voi
 /** Returns to the character's start screen. */
 export const closeChat = (): void => {
   const character = get().activeCharacter
+  const sessionId = get().activeId
   if (character !== null) {
     rememberLastChat(character, null)
+  }
+  if (sessionId !== null) {
+    clearSpeaker(sessionId)
   }
   set({ activeId: null })
 }
@@ -377,6 +413,35 @@ export const startChat = async (greetingIndex: number): Promise<boolean> => {
     setChatList(character, chats)
     set({ activeId: sessionIdOf(character, chat.chatId) })
     rememberLastChat(character, chat.chatId)
+    applyChat(chat)
+    return true
+  } catch (error) {
+    reportError('actionCreateChat', error)
+    return false
+  }
+}
+
+/** Creates a group chat with one group-only opening per enabled member and opens it. */
+export const startGroupChat = async (group: string): Promise<boolean> => {
+  const settings = get().settings
+  if (settings === null) {
+    return false
+  }
+  try {
+    const chat = await tavernRpc.call('chat.createGroup', {
+      group,
+      preset: settings.activePreset,
+      worlds: [],
+    })
+    const chats = await tavernRpc.call('chat.list', { character: group })
+    if (get().activeCharacter !== group) {
+      // The reader left the group while the chat was being created; it is stored and listed
+      // under the group on the next visit.
+      return false
+    }
+    setChatList(group, chats)
+    set({ activeId: sessionIdOf(group, chat.chatId) })
+    rememberLastChat(group, chat.chatId)
     applyChat(chat)
     return true
   } catch (error) {

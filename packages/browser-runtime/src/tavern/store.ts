@@ -1,4 +1,4 @@
-import type { ChatLogIR, ChatMessage, CharacterCardIR, PresetIR, PresetKind, WorldBookIR } from '@dsh-soulmojito/format'
+import type { ChatLogIR, ChatMessage, CharacterCardIR, GroupIR, PresetIR, PresetKind, WorldBookIR } from '@dsh-soulmojito/format'
 import {
   chatIdOf,
   chatStem,
@@ -8,9 +8,11 @@ import {
   encodeCharacterCardJson,
   isPng,
   parseChatLog,
+  parseGroupFile,
   parsePreset,
   parseWorldInfoFile,
   serializeChatLog,
+  serializeGroupFile,
   serializePreset,
   serializeWorldInfoFile,
 } from '@dsh-soulmojito/format'
@@ -196,7 +198,7 @@ export const chatStoragePath = (
 
 export const ensureTavernDirs = async (ctx: TavernContext): Promise<void> => {
   await ensureDir(ctx.fs, ctx.root)
-  for (const name of ['characters', 'worlds', 'presets', 'chats', 'backups', 'personas', 'personas/avatars']) {
+  for (const name of ['characters', 'worlds', 'presets', 'chats', 'groups', 'backups', 'personas', 'personas/avatars']) {
     await ensureDir(ctx.fs, joinPath(ctx.root, name))
   }
   const schemaPath = joinPath(ctx.root, 'schema.json')
@@ -581,6 +583,92 @@ export const deletePreset = async (ctx: TavernContext, name: string): Promise<vo
   }
 }
 
+const groupPath = (ctx: TavernContext, name: string): string =>
+  joinPath(ctx.root, 'groups', `${safeSegment(name, 'group name')}.json`)
+
+export const groupExists = async (ctx: TavernContext, name: string): Promise<boolean> =>
+  (await readOptional(ctx.fs, groupPath(ctx, name))) !== null
+
+/** The stored group definition under `groups/<name>.json`; null when it does not exist. */
+export const getGroup = async (ctx: TavernContext, name: string): Promise<GroupIR | null> => {
+  const bytes = await readOptional(ctx.fs, groupPath(ctx, name))
+  if (bytes === null) {
+    return null
+  }
+  let raw: unknown
+  try {
+    raw = JSON.parse(decoder.decode(bytes))
+  } catch (cause) {
+    throw new Error(`Invalid group JSON: ${name}`, { cause })
+  }
+  if (!isRecord(raw)) {
+    throw new Error(`Group ${name} must be a JSON object`)
+  }
+  return parseGroupFile(raw, name)
+}
+
+export const readGroup = async (ctx: TavernContext, name: string): Promise<GroupIR> => {
+  const group = await getGroup(ctx, name)
+  if (group === null) {
+    throw new Error(`Group not found: ${name}`)
+  }
+  return group
+}
+
+/** Writes a group definition in the ST file shape; the caller owns validation. */
+export const putGroup = async (ctx: TavernContext, group: GroupIR): Promise<GroupIR> => {
+  await ensureTavernDirs(ctx)
+  const name = safeSegment(group.name, 'group name')
+  await writeJson(ctx.writer, groupPath(ctx, name), serializeGroupFile({ ...group, name }))
+  return { ...group, name }
+}
+
+/** Every stored group file name, sorted; the definitions themselves are not read. */
+export const listGroupNames = async (ctx: TavernContext): Promise<string[]> =>
+  (await listNames(ctx.fs, joinPath(ctx.root, 'groups')))
+    .filter((fileName) => fileName.endsWith('.json'))
+    .map((fileName) => fileName.slice(0, -'.json'.length))
+    .sort()
+
+/** Every stored group definition, sorted by name. */
+export const listGroups = async (ctx: TavernContext): Promise<GroupIR[]> => {
+  const groups: GroupIR[] = []
+  for (const name of await listGroupNames(ctx)) {
+    groups.push(await readGroup(ctx, name))
+  }
+  return groups
+}
+
+/** Deletes the group definition only; the chats under its name are left untouched. */
+export const deleteGroup = async (ctx: TavernContext, name: string): Promise<void> => {
+  if (!(await removeFileIfPresent(ctx.fs, groupPath(ctx, name)))) {
+    throw new Error(`Group not found: ${name}`)
+  }
+}
+
+export const exportGroup = async (
+  ctx: TavernContext,
+  name: string
+): Promise<{ fileName: string; bytes: Uint8Array }> => {
+  const group = await readGroup(ctx, name)
+  const safe = safeSegment(group.name, 'group name')
+  return { fileName: `${safe}.json`, bytes: jsonBytes(serializeGroupFile(group)) }
+}
+
+/** Parses an ST group JSON file; the file names the group. */
+export const importGroup = (bytes: Uint8Array): GroupIR => {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(decoder.decode(bytes))
+  } catch (cause) {
+    throw new Error('Group JSON is not valid JSON', { cause })
+  }
+  if (!isRecord(parsed)) {
+    throw new Error('Group JSON must be an object')
+  }
+  return parseGroupFile(parsed)
+}
+
 export interface CreateChatOptions {
   readonly character: string
   readonly chatId: string
@@ -589,6 +677,8 @@ export interface CreateChatOptions {
   /** World files pinned to this chat; empty follows the workspace selection. */
   readonly worlds: readonly string[]
   readonly greetingIndex: number
+  /** Open the chat in the managed Agent mode; omitted keeps the plain ST completion. */
+  readonly agentMode?: boolean
 }
 
 const greetingOf = (card: CharacterCardIR, index: number): string => {
@@ -629,6 +719,7 @@ export const createChat = async (ctx: TavernContext, options: CreateChatOptions)
       character_name: card.data.name,
       chat_metadata: {
         preset: options.preset,
+        ...(options.agentMode === true ? { agent_mode: true } : {}),
         ...(options.worlds.length === 0 ? {} : { worlds: [...options.worlds] }),
         timedWorldInfo: {},
       },

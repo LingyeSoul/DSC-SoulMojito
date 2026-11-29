@@ -1,0 +1,19 @@
+.wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mo-space-1);
+  min-width: 0;
+}
+
+.label {
+  font-size: var(--mo-text-xs);
+  line-height: var(--mo-leading);
+  color: var(--mo-ink-3);
+  white-space: nowrap;
+}
+
+@media not all and (min-width: 768px) {
+  .label {
+    display: none;
+  }
+}

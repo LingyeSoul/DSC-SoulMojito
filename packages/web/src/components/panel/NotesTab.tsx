@@ -103,6 +103,7 @@ export const NotesTab = ({ notes }: NotesTabProps) => {
         ariaLabel={t('notesPosition')}
         size="s"
         disabled={false}
+        fill={false}
       />
       {draft.noteSettings.position === 'at_depth' ? (
         <NumberField
@@ -125,6 +126,7 @@ export const NotesTab = ({ notes }: NotesTabProps) => {
         ariaLabel={t('notesRole')}
         size="s"
         disabled={false}
+        fill={false}
       />
       <NumberField
         value={draft.noteSettings.interval}

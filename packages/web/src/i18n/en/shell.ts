@@ -5,6 +5,15 @@ export const shellEn: Record<keyof typeof shellZh, string> = {
   collapseSidebar: 'Collapse sidebar',
   expandSidebar: 'Open sidebar',
   characters: 'Characters',
+  groups: 'Groups',
+  newGroup: 'New group',
+  groupMemberCount: '{count} members',
+  groupEnabledCount: '{count} enabled',
+  groupStartMembers: 'Members',
+  groupStartTitle: 'Start a group chat',
+  groupStartBody: 'Every enabled member opens the chat in their own voice, then the group decides who speaks next.',
+  groupStartAction: 'Start group chat',
+  groupStartNoMembers: 'This group has no enabled member. Enable one in the library first.',
   favorites: 'Favorites',
   allCharacters: 'All characters',
   filterCharacters: 'Filter characters',
@@ -46,4 +55,27 @@ export const shellEn: Record<keyof typeof shellZh, string> = {
   branchBadge: 'Branch',
   checkpointBadge: 'Checkpoint',
   unnamedCharacter: 'Unnamed character',
+  disclaimerTitle: 'Read before you start',
+  disclaimerIntro:
+    'SoulMojito keeps character cards, world info, chats and settings in this browser. Before using it, please make sure you understand the following:',
+  disclaimerAi:
+    'AI-generated content may be inaccurate, incomplete or offensive and does not represent this app. Verify it yourself and use it at your own risk.',
+  disclaimerData:
+    'Data lives in this browser by default. Clearing site data, changing devices or switching browsers can lose it; export backups regularly.',
+  disclaimerProvider:
+    'When you use a third-party model service, prompts and chat content are sent to that provider. Follow its terms and local laws, and keep your API keys safe.',
+  disclaimerAssets:
+    'Imported character cards, world info, presets, regex scripts and other assets may come from third parties. Make sure you may use them and assess their content and safety yourself.',
+  disclaimerWarranty:
+    'This app is provided “as is”, without any warranty of availability, accuracy or fitness for a particular purpose. You bear the risk of using it.',
+  disclaimerAccept: 'I have read and understood. Start using it',
+  switchOpening: 'Switch opening',
+  switchOpeningTitle: 'Choose an opening',
+  switchOpeningCurrent: 'Current',
+  compactContext: 'Compact context',
+  compactContextTitle: 'Compact the context?',
+  compactContextBody:
+    'In requests to the model, older messages are replaced by a summary and only the latest 20 messages stay in the request. The transcript in this chat is kept as it is.',
+  compactContextConfirm: 'Compact',
+  compactContextDone: 'Context compacted',
 }

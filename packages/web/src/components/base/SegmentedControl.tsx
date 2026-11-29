@@ -18,6 +18,8 @@ export type SegmentedControlProps<T extends string> = {
   readonly ariaLabel: string
   readonly size: 's' | 'm'
   readonly disabled: boolean
+  /** Fill the row with an equal-width wrapping grid; default inline sizing stays for narrow groups. */
+  readonly fill: boolean
 }
 
 /**
@@ -31,6 +33,7 @@ export const SegmentedControl = <T extends string>({
   ariaLabel,
   size,
   disabled,
+  fill,
 }: SegmentedControlProps<T>) => {
   const groupRef = useRef<HTMLDivElement>(null)
   const highlightId = useId()
@@ -55,7 +58,7 @@ export const SegmentedControl = <T extends string>({
       ref={groupRef}
       role="radiogroup"
       aria-label={ariaLabel}
-      className={clsx(styles.group, styles[size])}
+      className={clsx(styles.group, styles[size], fill && styles.fill)}
     >
       {options.map((option, index) => {
         const selected = option.value === value

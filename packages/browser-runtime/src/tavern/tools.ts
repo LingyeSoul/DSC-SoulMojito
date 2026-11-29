@@ -71,8 +71,9 @@ const loreMatches = (entry: Record<string, unknown>, query: string): boolean => 
 /** Roleplay tools scoped to one character + chat; model args cannot change identity. */
 export const createTavernTools = (
   ctx: TavernContext,
-  character: string,
-  chatId: string
+  owner: string,
+  chatId: string,
+  speaker: string
 ): AgentTool<object, ToolDetails>[] => {
   const characterGet: AgentTool<object, ToolDetails> = {
     name: 'tavern_character_get',
@@ -80,7 +81,7 @@ export const createTavernTools = (
     description: 'Returns the active character card fields. Takes no identity arguments.',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
     execute: async () => {
-      const { card } = await readCharacter(ctx, character)
+      const { card } = await readCharacter(ctx, speaker)
       return textResult(JSON.stringify(cardSummary(card.data)), {
         kind: 'character',
         count: 1,
@@ -105,7 +106,7 @@ export const createTavernTools = (
     execute: async (_toolCallId, params) => {
       const query = requireString(params, 'query', 'tavern_lore_search').toLocaleLowerCase()
       const limit = optionalLimit(params, 8)
-      const log = await readChat(ctx, character, chatId)
+      const log = await readChat(ctx, owner, chatId)
       const worldNames = resolveChatWorlds(await readTavernState(ctx), log.header.chat_metadata)
       const results: Record<string, unknown>[] = []
       for (const worldName of worldNames) {
@@ -122,7 +123,7 @@ export const createTavernTools = (
           }
         }
       }
-      const { card } = await readCharacter(ctx, character)
+      const { card } = await readCharacter(ctx, speaker)
       const book = card.data.characterBook
       if (book !== undefined) {
         for (const entry of book.entries) {
@@ -152,7 +153,7 @@ export const createTavernTools = (
     execute: async (_toolCallId, params) => {
       const query = requireString(params, 'query', 'tavern_history_search').toLocaleLowerCase()
       const limit = optionalLimit(params, 8)
-      const log = await readChat(ctx, character, chatId)
+      const log = await readChat(ctx, owner, chatId)
       const matches = log.messages
         .map((message, index) => ({ index, message }))
         .filter((entry) => chatContains(entry.message, query))
@@ -173,7 +174,7 @@ export const createTavernTools = (
     description: 'Lists all chat-scoped variables.',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
     execute: async () => {
-      const log = await readChat(ctx, character, chatId)
+      const log = await readChat(ctx, owner, chatId)
       const variables = variablesOf(log.header.chat_metadata)
       return textResult(JSON.stringify(variables), {
         kind: 'variable',
@@ -194,7 +195,7 @@ export const createTavernTools = (
     },
     execute: async (_toolCallId, params) => {
       const name = requireString(params, 'name', 'variable_get')
-      const log = await readChat(ctx, character, chatId)
+      const log = await readChat(ctx, owner, chatId)
       const variables = variablesOf(log.header.chat_metadata)
       const value = variables[name]
       return textResult(JSON.stringify({ name, value: value ?? null }), {
@@ -226,7 +227,7 @@ export const createTavernTools = (
       if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean') {
         throw new Error('variable_set: value must be a string, number, or boolean')
       }
-      const log = await mutateChatMetadata(ctx, character, chatId, (metadata) => ({
+      const log = await mutateChatMetadata(ctx, owner, chatId, (metadata) => ({
         ...metadata,
         variables: { ...variablesOf(metadata), [name]: value },
       }))
@@ -253,7 +254,7 @@ export const createTavernTools = (
     execute: async (_toolCallId, params) => {
       const query = requireString(params, 'query', 'memory_search').toLocaleLowerCase()
       const limit = optionalLimit(params, 8)
-      const log = await readChat(ctx, character, chatId)
+      const log = await readChat(ctx, owner, chatId)
       const matches = memoriesOf(log.header.chat_metadata)
         .flatMap((entry) => {
           if (!isRecord(entry) || typeof entry['text'] !== 'string') {
@@ -279,7 +280,7 @@ export const createTavernTools = (
     execute: async (_toolCallId, params) => {
       const text = requireString(params, 'text', 'memory_write')
       const entry = { id: crypto.randomUUID(), text, createdAt: new Date().toISOString() }
-      const log = await mutateChatMetadata(ctx, character, chatId, (metadata) => ({
+      const log = await mutateChatMetadata(ctx, owner, chatId, (metadata) => ({
         ...metadata,
         memories: [...memoriesOf(metadata), entry],
       }))

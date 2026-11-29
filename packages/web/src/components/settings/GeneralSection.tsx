@@ -56,6 +56,7 @@ export const GeneralSection = () => {
           ariaLabel={t('settingsTheme')}
           size="m"
           disabled={false}
+          fill={false}
         />
       </div>
       <AccentField />
@@ -68,6 +69,7 @@ export const GeneralSection = () => {
           ariaLabel={t('settingsLanguage')}
           size="m"
           disabled={false}
+          fill={false}
         />
       </div>
       <hr className={styles.divider} />

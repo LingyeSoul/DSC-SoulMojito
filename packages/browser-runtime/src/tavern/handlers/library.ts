@@ -55,8 +55,11 @@ import { trustedFetch } from '../../trustedFetch.js'
 import { quickRepliesSaveSchema, readQuickReplySets, writeQuickReplySets } from '../quick-replies.js'
 import {
   collectRegexScriptEntries,
+  embeddedRegexScriptsOf,
   exportGlobalRegexScripts,
+  importEmbeddedRegexScripts,
   importGlobalRegexScripts,
+  listGlobalRegexScriptEntries,
   regexScriptSchema,
   replaceGlobalRegexScripts,
 } from '../regex.js'
@@ -72,10 +75,12 @@ import {
   exportCharacter,
   exportPreset,
   exportWorld,
+  findCharacterFile,
   importPreset,
   importWorld,
   listCharacterFiles,
   listChatIds,
+  listGroups,
   listPresets,
   listWorlds,
   presetExists,
@@ -93,7 +98,7 @@ import {
 } from '../store.js'
 import type { TavernContext } from '../store.js'
 import { patchTavernState, readTavernState, toTavernSettings, updateTavernState } from '../state.js'
-import { toCharacterSummary, toCharacterView, toPresetView, toWorldView } from '../views.js'
+import { toCharacterSummary, toCharacterView, toGroupSummaryView, toPresetView, toWorldView } from '../views.js'
 import { collectCardScripts, buildCardScriptDocument } from '../scripts.js'
 import type { TavernHandlerTable } from './context.js'
 import { readStorageInfo, requestPersistentStorage } from './context.js'
@@ -153,6 +158,7 @@ const settingsPatchSchema: Decoder<TavernParams<'settings.update'>> = object({
     defaultContextTokens: integer(256, null),
     defaultResponseTokens: integer(1, null),
     streamReplies: boolean,
+    defaultAgentMode: boolean,
   }),
 })
 
@@ -204,10 +210,11 @@ export const libraryHandlers: TavernHandlerTable = {
     // The persona listing may migrate the inline persona of an older build, so the settings are read after it.
     const personas = await listPersonas(ctx)
     const state = await readTavernState(ctx)
-    const [characters, worlds, presets, storage] = await Promise.all([
+    const [characters, worlds, presets, groups, storage] = await Promise.all([
       characterSummariesOf(ctx, state.characterFavorites),
       worldViewsOf(ctx),
       presetViewsOf(ctx),
+      listGroups(ctx),
       readStorageInfo(),
     ])
     return {
@@ -216,6 +223,7 @@ export const libraryHandlers: TavernHandlerTable = {
       worlds,
       presets,
       personas,
+      groups: groups.map(toGroupSummaryView),
       storage,
     }
   },
@@ -379,9 +387,23 @@ export const libraryHandlers: TavernHandlerTable = {
     exportWorld(ctx, decode(params, nameSchema, 'world.export.params').name),
 
   'preset.list': async (ctx) => presetViewsOf(ctx),
-  'preset.import': async (ctx, params) => {
+  'preset.import': async (ctx, params, deps) => {
     const { name, json } = decode(params, presetImportSchema, 'preset.import.params')
     const summary = await importPreset(ctx, name, json)
+    const stored = await readPresetRaw(ctx, summary.name)
+    // ST preset-scoped regex ships in `extensions.regex_scripts`; materialize it
+    // with a preset owner so it follows `activePreset` instead of leaking globally.
+    await importEmbeddedRegexScripts(
+      ctx,
+      { kind: 'preset', name: summary.name },
+      embeddedRegexScriptsOf(stored['extensions']),
+      (message) => {
+        deps.logger.warn('preset.import.regexScriptSkipped', {
+          preset: summary.name,
+          message,
+        })
+      }
+    )
     return toPresetView(summary, summary.kind)
   },
   'preset.read': async (ctx, params) => {
@@ -414,17 +436,35 @@ export const libraryHandlers: TavernHandlerTable = {
       await updateTavernState(ctx, (state) => ({
         ...state,
         activePreset: state.activePreset === name || state.activePreset === source ? target : state.activePreset,
+        regexScriptPresetOwners: Object.fromEntries(
+          Object.entries(state.regexScriptPresetOwners).map(([id, owner]) => [
+            id,
+            owner === name || owner === source ? target : owner,
+          ])
+        ),
       }))
       await rewriteAllChatMetadata(ctx, (metadata) => renamePreset(metadata, name, target))
     }
     return toPresetView(toPresetSummary(target, raw), detectPresetKind(raw))
   },
-  'preset.duplicate': async (ctx, params) => {
+  'preset.duplicate': async (ctx, params, deps) => {
     const { name } = decode(params, nameSchema, 'preset.duplicate.params')
     const raw = await readPresetRaw(ctx, name)
     const taken = new Set((await listPresets(ctx)).map((summary) => summary.name))
     const copyName = freeNumberedName(`${name} copy`, (candidate) => taken.has(safeSegment(candidate, 'preset name')))
     const summary = await importPreset(ctx, copyName, raw)
+    const stored = await readPresetRaw(ctx, summary.name)
+    await importEmbeddedRegexScripts(
+      ctx,
+      { kind: 'preset', name: summary.name },
+      embeddedRegexScriptsOf(stored['extensions']),
+      (message) => {
+        deps.logger.warn('preset.duplicate.regexScriptSkipped', {
+          preset: summary.name,
+          message,
+        })
+      }
+    )
     return toPresetView(summary, summary.kind)
   },
   'preset.delete': async (ctx, params) => {
@@ -475,9 +515,13 @@ export const libraryHandlers: TavernHandlerTable = {
       object({ character: nullable(nonEmptyString) }),
       'regex.list.params'
     )
-    // The scripts of a character are completed by those of the active preset.
-    const presetName = character === null ? null : (await readTavernState(ctx)).activePreset
-    return collectRegexScriptEntries(ctx, character, presetName, (message) =>
+    const state = await readTavernState(ctx)
+    // The library asks with `character: null` and needs every stored script;
+    // generation and chat panels ask with a character and get only the set in effect.
+    if (character === null) {
+      return listGlobalRegexScriptEntries(ctx, state.activeCharacter, state.activePreset)
+    }
+    return collectRegexScriptEntries(ctx, character, state.activePreset, (message) =>
       deps.logger.warn('regex.embeddedInvalid', { message })
     )
   },
@@ -497,7 +541,30 @@ export const libraryHandlers: TavernHandlerTable = {
   'settings.read': async (ctx) => toTavernSettings(await readTavernState(ctx)),
   'settings.update': async (ctx, params) => {
     const { patch } = decode(params, settingsPatchSchema, 'settings.update.params')
-    return toTavernSettings(await patchTavernState(ctx, patch))
+    const state = await readTavernState(ctx)
+    // Leaving a card must not leave its linked world in the manual selection:
+    // the link follows the card, not the workspace. An explicit activeWorlds
+    // patch still wins because the caller is editing that list itself.
+    let next = patch
+    if (
+      patch.activeCharacter !== undefined &&
+      patch.activeCharacter !== state.activeCharacter &&
+      patch.activeWorlds === undefined &&
+      state.worldFollowsCharacter &&
+      state.activeCharacter !== '' &&
+      state.activeWorlds.length > 0
+    ) {
+      const previous = await findCharacterFile(ctx, state.activeCharacter)
+      const linked = previous?.card.data.extensions['world']
+      const linkedName = typeof linked === 'string' ? linked.trim() : ''
+      if (linkedName !== '' && state.activeWorlds.includes(linkedName)) {
+        next = {
+          ...patch,
+          activeWorlds: state.activeWorlds.filter((entry) => entry !== linkedName),
+        }
+      }
+    }
+    return toTavernSettings(await patchTavernState(ctx, next))
   },
   'storage.info': async () => readStorageInfo(),
   'storage.persist': async () => requestPersistentStorage(),
