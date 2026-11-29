@@ -9,6 +9,7 @@ export type TextAreaProps = {
   readonly value: string
   readonly onChange: (value: string) => void
   readonly label: ReactNode
+  readonly ariaLabel?: string
   readonly hint: ReactNode
   readonly error: ReactNode
   readonly placeholder: string
@@ -49,6 +50,7 @@ const Area = ({ props, id }: AreaProps) => {
       value={props.value}
       onChange={(event: ChangeEvent<HTMLTextAreaElement>) => props.onChange(event.currentTarget.value)}
       placeholder={props.placeholder}
+      aria-label={props.ariaLabel}
       disabled={props.disabled}
       spellCheck={props.spellCheck}
       {...aria}

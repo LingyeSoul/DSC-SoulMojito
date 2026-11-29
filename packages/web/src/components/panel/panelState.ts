@@ -1,5 +1,7 @@
 import { create } from 'zustand'
 
+export type PanelTab = 'character' | 'notes' | 'bindings' | 'dataBank' | 'prompts' | 'session' | 'context'
+
 /** Whether the side panel (character sheet, chat notes, prompt viewer) is shown on desktop. */
 export const useSidePanel = create<{ open: boolean }>(() => ({ open: false }))
 

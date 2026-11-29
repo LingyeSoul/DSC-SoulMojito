@@ -99,3 +99,9 @@
   flex-shrink: 0;
   padding: var(--mo-space-2) var(--mo-space-4) var(--mo-space-3);
 }
+
+.panelToggleActive {
+  background-color: var(--mo-accent-soft);
+  color: var(--mo-accent-ink);
+  box-shadow: inset 0 0 0 1px var(--mo-accent-edge);
+}

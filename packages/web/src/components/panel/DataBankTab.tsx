@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import clsx from 'clsx'
 import type { ChatView, DataBankHitView } from '@dsc/contracts'
 import { useAsyncValue } from '../../app/useAsyncValue.js'
 import { useTranslate } from '../../i18n/index.js'
@@ -12,6 +13,7 @@ import { Button } from '../base/Button.js'
 import { DataBankHits } from '../dataBank/DataBankHits.js'
 import { LoadStatus } from '../base/LoadStatus.js'
 import { SearchField } from '../base/SearchField.js'
+import { Spinner } from '../base/Spinner.js'
 import { showToast } from '../base/toastState.js'
 import styles from './Panel.module.css'
 
@@ -98,14 +100,22 @@ export const DataBankTab = ({ chat }: DataBankTabProps) => {
       data-testid="panel-data-bank"
       data-saving={saving ? 'true' : 'false'}
     >
-      <section className={styles.stack}>
-        <h2 className={styles.sectionTitle}>{t('dataBankAttachTitle')}</h2>
+      <section className={styles.card}>
+        <div className={styles.cardHeader}>
+          <h2 className={styles.sectionTitle}>{t('dataBankAttachTitle')}</h2>
+          <span
+            className={clsx(styles.countPill, selected.length > 0 && styles.accentPill)}
+            data-testid="data-bank-attach-count"
+          >
+            {t('dataBankAttachCount', { count: selected.length })}
+          </span>
+        </div>
         {/* What an attachment does on a generation, stated before anything is ticked. */}
         <p className={styles.empty} data-testid="data-bank-attach-hint">
           {t('dataBankAttachHint')}
         </p>
         {chat.dataBankIds.length === 0 ? (
-          <p className={styles.empty} data-testid="data-bank-attach-none">
+          <p className={styles.statusNotice} data-testid="data-bank-attach-none">
             {t('dataBankAttachNone')}
           </p>
         ) : null}
@@ -137,23 +147,33 @@ export const DataBankTab = ({ chat }: DataBankTabProps) => {
             ))}
           </ul>
         )}
-        <div className={styles.saveBar}>
-          <Button
-            variant="primary"
-            size="s"
-            data-testid="data-bank-attach-save"
-            disabled={saving || !dirty}
-            onClick={() => void save()}
-          >
-            {t('dataBankAttachSave')}
-          </Button>
-          <span className={styles.empty} data-testid="data-bank-attach-count">
-            {t('dataBankAttachCount', { count: selected.length })}
-          </span>
+        <div className={styles.cardFooter}>
+          <div className={styles.actionsInline}>
+            <Button
+              variant="primary"
+              size="s"
+              data-testid="data-bank-attach-save"
+              disabled={saving || !dirty}
+              onClick={() => void save()}
+            >
+              {t('dataBankAttachSave')}
+            </Button>
+            {dirty ? (
+              <Button
+                variant="outlined"
+                size="s"
+                disabled={saving}
+                onClick={() => setSelected([...chat.dataBankIds])}
+              >
+                {t('panelReset')}
+              </Button>
+            ) : null}
+          </div>
+          {dirty ? <span className={styles.dirtyBadge}>{t('libraryUnsaved')}</span> : null}
         </div>
       </section>
 
-      <section className={styles.stack}>
+      <section className={styles.card}>
         <h2 className={styles.sectionTitle}>{t('dataBankAttachSearchTitle')}</h2>
         <SearchField
           value={query}
@@ -162,7 +182,7 @@ export const DataBankTab = ({ chat }: DataBankTabProps) => {
           ariaLabel={t('dataBankAttachSearchTitle')}
           testId="data-bank-attach-search"
         />
-        {searching ? <p className={styles.empty}>{t('loading')}</p> : null}
+        {searching ? <Spinner size={16} label={t('loading')} /> : null}
         {searching ? null : (
           <DataBankHits
             hits={hits}

@@ -30,9 +30,11 @@ export const Field = ({ label, hint, error, htmlFor, children, testId }: FieldPr
   return (
     <FieldStateContext.Provider value={state}>
       <div className={styles.field} data-testid={testId === null ? undefined : testId}>
-        <label className={styles.label} htmlFor={htmlFor === null ? undefined : htmlFor}>
-          {label}
-        </label>
+        {hasContent(label) ? (
+          <label className={styles.label} htmlFor={htmlFor === null ? undefined : htmlFor}>
+            {label}
+          </label>
+        ) : null}
         {children}
         {invalid ? (
           <div id={messageId} className={clsx(styles.message, styles.error)}>

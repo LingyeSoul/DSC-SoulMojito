@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
+import { AnimatePresence } from 'motion/react'
 import { useIsMobile } from '../../app/viewport.js'
 import { useTranslate } from '../../i18n/index.js'
 import { useSettings } from '../../services/settings.js'
@@ -38,12 +39,15 @@ import { RenameChatDialog } from '../chat/RenameChatDialog.js'
 import { SwitchGreetingDialog } from '../chat/SwitchGreetingDialog.js'
 import { Transcript } from '../chat/Transcript.js'
 import { useCharacterDetail } from '../characters/useCharacterDetail.js'
-import { SidePanel } from '../panel/SidePanel.js'
 import { PanelSlot } from '../panel/PanelSlot.js'
 import { toggleSidePanel, useSidePanel } from '../panel/panelState.js'
 import { openMobileSider } from '../sider/mobileSiderState.js'
 import { RenderFailed } from './RenderFailed.js'
 import styles from './ChatScreen.module.css'
+
+const SidePanel = lazy(async () => ({
+  default: (await import('../panel/SidePanel.js')).SidePanel,
+}))
 
 /** The open chat: who is speaking in the header, the transcript, and the composer. */
 export const ChatScreen = () => {
@@ -130,6 +134,16 @@ export const ChatScreen = () => {
             </div>
           </div>
           <PanelSlot name="conversation.session.header.actions" testId="panel-chat-header" />
+          <IconButton
+            size="m"
+            tone="primary"
+            icon={<IconPanelRight16 />}
+            tooltip={panelOpen ? t('panelClose') : t('panelOpen')}
+            aria-pressed={panelOpen}
+            className={panelOpen ? styles.panelToggleActive : undefined}
+            data-testid="chat-panel-toggle"
+            onClick={toggleSidePanel}
+          />
           <Menu
             options={[
               { key: 'rename', label: t('renameChat'), icon: <IconPencil16 />, onSelect: () => setRenaming(true) },
@@ -185,7 +199,11 @@ export const ChatScreen = () => {
             <Composer />
           </div>
         </div>
-        {panelOpen ? <SidePanel chat={chat} detail={isGroup ? null : detail} /> : null}
+        <Suspense fallback={null}>
+          <AnimatePresence>
+            {panelOpen ? <SidePanel key="side-panel" chat={chat} detail={isGroup ? null : detail} /> : null}
+          </AnimatePresence>
+        </Suspense>
       </div>
       {renaming ? (
         <RenameChatDialog

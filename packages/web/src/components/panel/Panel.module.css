@@ -21,23 +21,37 @@
   top: 0;
   bottom: 0;
   left: -4px;
-  z-index: 5;
+  z-index: 6;
   width: 9px;
   cursor: col-resize;
   touch-action: none;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 4px;
+    width: 2px;
+    background-color: var(--mo-accent);
+    opacity: 0;
+    transition: opacity var(--mo-dur) ease;
+  }
 
   &::after {
     content: '';
     position: absolute;
     top: 50%;
-    left: 4px;
-    width: 2px;
-    height: 40px;
-    border-radius: 2px;
+    left: 3px;
+    width: 3px;
+    height: 36px;
+    border-radius: var(--mo-r-pill);
     background-color: var(--mo-line-strong);
     opacity: 0;
     transform: translateY(-50%);
-    transition: opacity var(--mo-dur) ease;
+    transition:
+      opacity var(--mo-dur) ease,
+      background-color var(--mo-dur) ease;
   }
 
   &:hover::after,
@@ -52,24 +66,85 @@
   }
 }
 
+.panel[data-resizing='true'] .resizer::before,
+.panel[data-resizing='true'] .resizer::after {
+  opacity: 1;
+}
+
+.resizeReadout {
+  position: absolute;
+  top: var(--mo-space-3);
+  left: calc(var(--mo-space-2) * -1);
+  z-index: 8;
+  transform: translateX(-100%);
+  padding: 2px 8px;
+  border-radius: var(--mo-r-pill);
+  background-color: var(--mo-glass-pop-bg);
+  box-shadow: var(--mo-glass-pop-shadow);
+  color: var(--mo-ink);
+  font-size: var(--mo-text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
 .head {
   display: flex;
+  flex-direction: column;
   flex-shrink: 0;
-  align-items: center;
-  gap: var(--mo-space-2);
-  height: auto;
-  min-height: 56px;
-  padding: 6px var(--mo-space-2) 6px var(--mo-space-4);
+  gap: 6px;
+  padding: var(--mo-space-2) var(--mo-space-3) var(--mo-space-2);
   box-shadow: inset 0 -1px 0 var(--glass-edge);
 }
 
-/* The tabs take the row's spare width so the close button stays on the right edge. */
-.head > [role='tablist'] {
-  flex: 1;
-  flex-wrap: wrap;
+.topBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mo-space-2);
+  min-height: 28px;
+}
+
+.topTitleGroup {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-space-2);
   min-width: 0;
-  overflow-x: visible;
-  row-gap: 0;
+}
+
+.topTitle {
+  overflow: hidden;
+  font-size: var(--mo-text-sm);
+  font-weight: 600;
+  line-height: var(--mo-leading);
+  color: var(--mo-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.topStatusChip {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: var(--mo-r-pill);
+  background-color: var(--mo-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--mo-accent-edge);
+  color: var(--mo-accent-ink);
+  font-size: var(--mo-text-xs);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.tabStrip {
+  min-width: 0;
+  border-radius: var(--mo-r-md);
+  background-color: var(--mo-glass-well-bg);
+  box-shadow: var(--mo-glass-well-shadow);
+  padding: 2px;
 }
 
 .body {
@@ -81,14 +156,45 @@
   overflow-y: auto;
 }
 
-/* Sections stack as titled groups separated by hairlines. */
+/* Sections stack cleanly inside the panel body. */
 .stack {
   display: flex;
   flex-direction: column;
-  gap: var(--mo-space-4);
+  gap: var(--mo-space-3);
 }
 
-/* A section heading in the narrow panel: sans-serif and quiet, unlike the display headings of the main area. */
+.stackTight {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-2);
+}
+
+/* Solid Glass card container for grouping related fields inside a tab. */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-3);
+  padding: var(--mo-space-3) var(--mo-space-4);
+  border-radius: var(--mo-r-lg);
+  background-color: var(--mo-glass-card-bg);
+  box-shadow: var(--mo-glass-card-shadow);
+}
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mo-space-2);
+  min-width: 0;
+}
+
+.cardHeaderGroup {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-space-2);
+  min-width: 0;
+}
+
 .sectionTitle {
   margin: 0;
   font-size: var(--mo-text-md);
@@ -98,6 +204,7 @@
 }
 
 .fieldLabel {
+  margin: 0;
   font-size: var(--mo-text-xs);
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -106,62 +213,334 @@
   color: var(--mo-ink-3);
 }
 
-/* Card text as the reader sees it: prose with its line breaks kept. */
+.countPill {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: var(--mo-r-pill);
+  background-color: var(--mo-glass-control-bg);
+  box-shadow: var(--mo-glass-control-shadow);
+  color: var(--mo-ink-2);
+  font-size: var(--mo-text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.accentPill {
+  background-color: var(--mo-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--mo-accent-edge);
+  color: var(--mo-accent-ink);
+}
+
 .prose {
   margin: 0;
-  font-size: var(--mo-text-md);
+  font-size: var(--mo-text-sm);
   line-height: var(--mo-leading-reading);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: var(--mo-ink);
 }
 
+.proseClamped {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+}
+
 .empty {
-  font-size: var(--mo-text-sm);
+  margin: 0;
+  font-size: var(--mo-text-xs);
   line-height: var(--mo-leading);
   color: var(--mo-ink-3);
+}
+
+.errorBanner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mo-space-2);
+  padding: var(--mo-space-2) var(--mo-space-3);
+  border-radius: var(--mo-r-md);
+  background-color: var(--mo-danger-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--mo-danger) 36%, transparent);
+  color: var(--mo-danger);
+  font-size: var(--mo-text-xs);
+  line-height: var(--mo-leading);
+
+  svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+}
+
+.warnBanner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-1);
+  padding: var(--mo-space-2) var(--mo-space-3);
+  border-radius: var(--mo-r-md);
+  background-color: var(--mo-rum-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--mo-rum) 34%, transparent);
+  color: var(--mo-ink);
+  font-size: var(--mo-text-xs);
+  line-height: var(--mo-leading);
+}
+
+.warnList {
+  margin: 0;
+  padding-left: var(--mo-space-4);
+}
+
+.statusNotice {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-space-2);
+  padding: var(--mo-space-2) var(--mo-space-3);
+  border-radius: var(--mo-r-md);
+  background-color: var(--mo-glass-well-bg);
+  box-shadow: var(--mo-glass-well-shadow);
+  color: var(--mo-ink-2);
+  font-size: var(--mo-text-xs);
+  line-height: var(--mo-leading);
 }
 
 .row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
+  gap: var(--mo-space-2);
+}
+
+.fieldGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.settingsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--mo-space-3);
 }
 
-/* One variable: name, value, and the remove button at the end of the line. */
+.settingsSpan {
+  grid-column: 1 / -1;
+}
+
+.guideRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--mo-space-2);
+}
+
+.rowIndex {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--mo-r-sm);
+  background-color: var(--mo-glass-well-bg);
+  color: var(--mo-ink-3);
+  font-size: var(--mo-text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.charCount {
+  font-size: var(--mo-text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--mo-ink-3);
+}
+
+.charCountWarn {
+  color: var(--mo-danger);
+  font-weight: 600;
+}
+
+/* Column header for the key/value table in ContextTab. */
+.tableHead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 28px;
+  gap: var(--mo-space-2);
+  padding: 0 2px;
+}
+
+/* One variable: name, value, and the remove button centered with the inputs. */
 .contextRow {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-  align-items: end;
+  align-items: center;
   gap: var(--mo-space-2);
 }
 
-/* One memory: its text, then the remove button. */
+/* One memory: index, its text, then the remove button. */
 .contextMemoryRow {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
   gap: var(--mo-space-2);
 }
 
+.cardFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mo-space-2);
+  padding-top: var(--mo-space-2);
+  box-shadow: inset 0 1px 0 var(--glass-edge);
+}
+
+.actionsInline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mo-space-2);
+}
+
+/* Sticky save bar for NotesTab, spanning cleanly across the panel width. */
 .saveBar {
   position: sticky;
-  bottom: 0;
+  bottom: calc(var(--mo-space-4) * -1);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mo-space-2);
+  margin: var(--mo-space-2) calc(var(--mo-space-4) * -1) calc(var(--mo-space-4) * -1);
+  padding: var(--mo-space-3) var(--mo-space-4);
+  background-color: color-mix(in oklab, var(--mo-glass-pop-bg) 92%, transparent);
+  box-shadow: inset 0 1px 0 var(--glass-edge);
+  backdrop-filter: var(--mo-glass-blur-control);
+  -webkit-backdrop-filter: var(--mo-glass-blur-control);
+}
+
+.dirtyBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--mo-text-xs);
+  font-weight: 500;
+  color: var(--mo-ink-2);
+
+  &::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: var(--mo-rum);
+  }
+}
+
+/* Selectable Glass list items (BindingsTab worlds & presets). */
+.choiceList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.choiceRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mo-space-2);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 38px;
+  padding: var(--mo-space-2) var(--mo-space-3);
+  border: none;
+  border-radius: var(--mo-r-md);
+  background-color: var(--mo-glass-control-bg);
+  box-shadow: var(--mo-glass-control-shadow);
+  color: var(--mo-ink);
+  font: inherit;
+  font-size: var(--mo-text-sm);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--mo-dur) ease,
+    box-shadow var(--mo-dur) ease;
+
+  &:hover {
+    background-color: var(--mo-glass-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mo-focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+.choiceRowActive {
+  background-color: var(--mo-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--mo-accent-edge);
+  font-weight: 600;
+
+  &:hover {
+    background-color: color-mix(in oklab, var(--mo-accent-soft) 130%, var(--mo-glass-hover));
+  }
+}
+
+.choiceLead {
   display: flex;
   align-items: center;
   gap: var(--mo-space-2);
-  margin-top: var(--mo-space-2);
-  padding: var(--mo-space-3) 0;
-  box-shadow: inset 0 1px 0 var(--glass-edge);
-  background-color: var(--mo-glass-panel-bg);
+  min-width: 0;
+  flex: 1;
+}
+
+.choiceLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.choiceCheck {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--mo-r-sm);
+  background-color: var(--mo-glass-well-bg);
+  box-shadow: var(--mo-glass-well-shadow);
+  color: transparent;
+  transition:
+    background-color var(--mo-dur) ease,
+    color var(--mo-dur) ease;
+
+  svg {
+    width: 13px;
+    height: 13px;
+  }
+}
+
+.choiceRadio {
+  border-radius: 50%;
+}
+
+.choiceRowActive .choiceCheck {
+  background-color: var(--mo-accent);
+  box-shadow: none;
+  color: var(--mo-on-accent);
 }
 
 /* Data bank attachments: one stored file per row, its tick at the start. */
 .attachList {
   display: flex;
   flex-direction: column;
-  gap: var(--mo-space-2);
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -172,14 +551,21 @@
   align-items: flex-start;
   gap: var(--mo-space-3);
   padding: var(--mo-space-2) var(--mo-space-3);
-  border-radius: var(--mo-r-lg);
-  background-color: var(--mo-glass-card-bg);
-  box-shadow: var(--mo-glass-card-shadow);
+  border-radius: var(--mo-r-md);
+  background-color: var(--mo-glass-control-bg);
+  box-shadow: var(--mo-glass-control-shadow);
   cursor: pointer;
-  transition: background-color var(--mo-dur) ease;
+  transition:
+    background-color var(--mo-dur) ease,
+    box-shadow var(--mo-dur) ease;
 
   &:hover {
     background-color: var(--mo-glass-hover);
+  }
+
+  &:has(.attachCheckbox:checked) {
+    background-color: var(--mo-accent-soft);
+    box-shadow: inset 0 0 0 1px var(--mo-accent-edge);
   }
 
   &:has(.attachCheckbox:focus-visible) {
@@ -205,7 +591,7 @@
 }
 
 .attachName {
-  font-size: var(--mo-text-md);
+  font-size: var(--mo-text-sm);
   font-weight: 600;
   line-height: var(--mo-leading);
   color: var(--mo-ink);
@@ -219,14 +605,180 @@
   color: var(--mo-ink-3);
 }
 
-/* One recorded request: its header line, then what it expanded to. */
+/* Prompt viewer record card: trigger button on top, selectable body below. */
 .record {
-  padding: var(--mo-space-3);
-  border: none;
+  display: flex;
+  flex-direction: column;
   border-radius: var(--mo-r-lg);
   background-color: var(--mo-glass-card-bg);
   box-shadow: var(--mo-glass-card-shadow);
+  overflow: hidden;
+  transition: box-shadow var(--mo-dur) ease;
+}
+
+.recordActive {
+  box-shadow:
+    var(--mo-glass-card-shadow),
+    inset 0 0 0 1px var(--mo-accent-edge);
+}
+
+.recordTrigger {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: var(--mo-space-3);
+  border: none;
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
   cursor: pointer;
+  transition: background-color var(--mo-dur) ease;
+
+  &:hover {
+    background-color: var(--mo-glass-hover-faint);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mo-focus-ring);
+    outline-offset: -2px;
+  }
+}
+
+.recordHeadRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mo-space-2);
+  width: 100%;
+}
+
+.recordTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-space-2);
+  min-width: 0;
+  font-size: var(--mo-text-sm);
+  font-weight: 600;
+  line-height: var(--mo-leading);
+  color: var(--mo-ink);
+}
+
+.recordChevron {
+  display: inline-flex;
+  color: var(--mo-ink-3);
+  transition: transform var(--mo-dur) ease;
+}
+
+.recordChevronOpen {
+  transform: rotate(90deg);
+  color: var(--mo-accent-ink);
+}
+
+.recordMeta {
+  font-size: var(--mo-text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--mo-leading);
+  color: var(--mo-ink-3);
+  white-space: nowrap;
+}
+
+.recordDetail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-3);
+  padding: var(--mo-space-3);
+  box-shadow: inset 0 1px 0 var(--glass-edge);
+}
+
+/* Message block inside PromptsTab: full glass frame + role chip + copy button. */
+.message {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-2);
+  padding: var(--mo-space-2) var(--mo-space-3);
+  border-radius: var(--mo-r-md);
+  background-color: var(--mo-glass-field-bg);
+  box-shadow: var(--mo-glass-field-shadow);
+}
+
+.messageUser {
+  background-color: color-mix(in oklab, var(--mo-rum-soft) 55%, var(--mo-glass-field-bg));
+}
+
+.messageAssistant {
+  background-color: color-mix(in oklab, var(--mo-accent-soft) 55%, var(--mo-glass-field-bg));
+}
+
+.messageHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mo-space-2);
+}
+
+.messageRole {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: var(--mo-r-sm);
+  background-color: var(--mo-glass-control-bg);
+  color: var(--mo-ink-2);
+  font-size: var(--mo-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.messageText {
+  margin: 0;
+  max-height: 280px;
+  overflow: auto;
+  font-family: var(--mo-font-code);
+  font-size: var(--mo-text-xs);
+  line-height: var(--mo-leading);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--mo-ink);
+  user-select: text;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mo-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* SessionTab overview metric grid. */
+.metricGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mo-space-2);
+}
+
+.metricTile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: var(--mo-space-2) var(--mo-space-3);
+  border: none;
+  border-radius: var(--mo-r-md);
+  background-color: var(--mo-glass-control-bg);
+  box-shadow: var(--mo-glass-control-shadow);
+  color: var(--mo-ink);
+  font: inherit;
+  text-align: left;
+}
+
+.metricButton {
+  cursor: pointer;
+  transition: background-color var(--mo-dur) ease;
 
   &:hover {
     background-color: var(--mo-glass-hover);
@@ -238,86 +790,121 @@
   }
 }
 
-.recordActive {
-  background-color: var(--mo-accent-soft);
-  box-shadow:
-    var(--mo-glass-card-shadow),
-    inset 0 0 0 1px var(--mo-accent-edge);
-}
-
-/* The record head has two lines: the number with the chevron, then mode and size, so neither wraps in the narrow panel. */
-.recordHead {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 2px var(--mo-space-2);
-}
-
-.recordTitle {
-  display: flex;
-  align-items: center;
-  gap: var(--mo-space-2);
-  min-width: 0;
-  font-size: var(--mo-text-md);
-  font-weight: 600;
-  line-height: var(--mo-leading);
+.metricValue {
+  font-size: var(--mo-text-lg);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: var(--mo-leading-tight);
   color: var(--mo-ink);
 }
 
-.recordMeta {
+.metricLabel {
   font-size: var(--mo-text-xs);
-  font-variant-numeric: tabular-nums;
-  line-height: var(--mo-leading);
   color: var(--mo-ink-3);
-  white-space: nowrap;
 }
 
-/* A message as the provider received it: the role names it, the text is monospaced and selectable. */
-.message {
+/* MVU receipt sub-cards inside ContextTab. */
+.receiptList {
   display: flex;
   flex-direction: column;
-  gap: var(--mo-space-1);
-  padding: var(--mo-space-2) var(--mo-space-3);
-  border-left: 2px solid var(--mo-line-strong);
-  border-radius: 0 var(--mo-r-md) var(--mo-r-md) 0;
-  background-color: var(--mo-glass-field-bg);
-}
-
-.messageUser {
-  border-left-color: var(--mo-rum);
-}
-
-.messageAssistant {
-  border-left-color: var(--mo-accent);
-}
-
-.messageRole {
-  font-size: var(--mo-text-xs);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--mo-ink-3);
-}
-
-.messageText {
+  gap: var(--mo-space-2);
   margin: 0;
-  font-family: var(--mo-font-code);
-  font-size: var(--mo-text-xs);
-  line-height: var(--mo-leading);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  color: var(--mo-ink);
+  padding: 0;
+  list-style: none;
 }
 
-.tags {
+.receiptCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-2);
+  padding: var(--mo-space-3);
+  border-radius: var(--mo-r-md);
+  background-color: var(--mo-glass-well-bg);
+  box-shadow: var(--mo-glass-well-shadow);
+}
+
+.receiptHead {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--mo-space-1);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mo-space-2);
+}
+
+.receiptChanges {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.receiptChange {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--mo-space-2);
+  padding: 4px 8px;
+  border-radius: var(--mo-r-sm);
+  background-color: var(--mo-glass-field-bg);
+  font-size: var(--mo-text-xs);
+}
+
+.receiptPath {
+  font-family: var(--mo-font-code);
+  font-weight: 600;
+  color: var(--mo-ink);
+  overflow-wrap: anywhere;
+}
+
+.receiptDiff {
+  font-family: var(--mo-font-code);
+  color: var(--mo-ink-2);
+  overflow-wrap: anywhere;
+}
+
+.textAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: none;
+  border-radius: var(--mo-r-sm);
+  background-color: transparent;
+  color: var(--mo-ink-2);
+  font: inherit;
+  font-size: var(--mo-text-xs);
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color var(--mo-dur) ease,
+    color var(--mo-dur) ease;
+
+  &:hover {
+    background-color: var(--mo-glass-hover);
+    color: var(--mo-ink);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mo-focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+.metaGrid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: var(--mo-space-2);
+  box-shadow: inset 0 1px 0 var(--glass-edge);
 }
 
 /* On tablets the panel becomes a full sheet over the chat; from 1024px it can sit beside it. */
 @media (max-width: 1023px) {
-  .resizer {
+  .resizer,
+  .resizeReadout {
     display: none;
   }
 }
@@ -350,5 +937,24 @@
     background-color: var(--background);
     background-image: linear-gradient(var(--mo-glass-pop-bg), var(--mo-glass-pop-bg));
     box-shadow: var(--mo-glass-pop-shadow);
+  }
+
+  .settingsGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .resizer::before,
+  .resizer::after,
+  .choiceRow,
+  .choiceCheck,
+  .attachOption,
+  .record,
+  .recordTrigger,
+  .recordChevron,
+  .metricButton,
+  .textAction {
+    transition: none;
   }
 }

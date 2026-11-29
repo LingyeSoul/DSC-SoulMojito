@@ -10,6 +10,7 @@ export type TextFieldProps = {
   readonly value: string
   readonly onChange: (value: string) => void
   readonly label: ReactNode
+  readonly ariaLabel?: string
   readonly hint: ReactNode
   readonly error: ReactNode
   readonly placeholder: string
@@ -39,6 +40,7 @@ const Input = ({ props, id, invalid }: InputProps) => {
       value={props.value}
       onChange={(event: ChangeEvent<HTMLInputElement>) => props.onChange(event.currentTarget.value)}
       placeholder={props.placeholder}
+      aria-label={props.ariaLabel}
       autoComplete={props.autoComplete}
       disabled={props.disabled}
       maxLength={props.maxLength === null ? undefined : props.maxLength}

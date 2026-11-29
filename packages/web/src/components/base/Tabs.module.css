@@ -1,11 +1,26 @@
 .list {
+  position: relative;
   display: flex;
-  align-items: stretch;
+  align-items: center;
   gap: 2px;
   max-width: 100%;
+  padding: 2px;
   overflow-x: auto;
-  border-bottom: 1px solid var(--mo-line);
+  overflow-y: hidden;
   scrollbar-width: none;
+  scroll-behavior: smooth;
+
+  &[data-overflow-left='true'][data-overflow-right='true'] {
+    mask-image: linear-gradient(to right, transparent, black 18px, black calc(100% - 18px), transparent);
+  }
+
+  &[data-overflow-left='true'][data-overflow-right='false'] {
+    mask-image: linear-gradient(to right, transparent, black 18px, black 100%);
+  }
+
+  &[data-overflow-left='false'][data-overflow-right='true'] {
+    mask-image: linear-gradient(to right, black 0, black calc(100% - 18px), transparent);
+  }
 }
 
 .list::-webkit-scrollbar {
@@ -14,58 +29,107 @@
 
 .tab {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   box-sizing: border-box;
   flex: 0 0 auto;
-  min-height: 32px;
-  padding: 0 var(--mo-space-3);
+  min-height: 30px;
+  padding: 0 10px;
   border: none;
+  border-radius: var(--mo-r-md);
   background-color: transparent;
   color: var(--mo-ink-2);
   font: inherit;
-  font-size: var(--mo-text-md);
+  font-size: var(--mo-text-sm);
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
-  transition: color var(--mo-dur) ease;
+  transition:
+    color var(--mo-dur) ease,
+    background-color var(--mo-dur) ease;
 
   &:hover:not(.selected) {
     color: var(--mo-ink);
+    background-color: var(--mo-glass-hover-faint);
   }
 
   &.selected {
     color: var(--mo-ink);
+    font-weight: 600;
   }
+}
 
-  /* The lime bar is the one "you are here" marker in the palette. */
-  &::after {
-    content: '';
-    position: absolute;
-    right: 8px;
-    bottom: -1px;
-    left: 8px;
-    height: 3px;
-    border-radius: 3px 3px 0 0;
-    background-color: var(--mo-accent);
-    opacity: 0;
-    transition: opacity var(--mo-dur) ease;
-  }
+.pill {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background-color: var(--mo-glass-state-bg);
+  box-shadow: var(--mo-glass-state-shadow);
+}
 
-  &.selected::after {
-    opacity: 1;
+.icon,
+.label,
+.badge,
+.dot {
+  position: relative;
+  z-index: 1;
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--mo-ink-3);
+  transition: color var(--mo-dur) ease;
+
+  svg {
+    width: 14px;
+    height: 14px;
   }
+}
+
+.selected .icon {
+  color: var(--mo-accent-ink);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: var(--mo-r-pill);
+  background-color: var(--mo-accent-soft);
+  color: var(--mo-accent-ink);
+  font-size: var(--mo-text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--mo-accent);
+  box-shadow: 0 0 0 2px var(--mo-accent-soft);
 }
 
 @media not all and (min-width: 768px) {
   .tab {
-    min-height: 44px;
-    font-size: var(--mo-text-lg);
+    min-height: 38px;
+    padding: 0 12px;
+    font-size: var(--mo-text-md);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .tab,
-  .tab::after {
+  .icon {
     transition: none;
   }
 }
