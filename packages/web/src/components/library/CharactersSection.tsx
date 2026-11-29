@@ -22,7 +22,7 @@ import { IconButton } from '../base/IconButton.js'
 import {
   IconChevronLeft16,
   IconCopy16,
-  IconDownload16,
+  IconExport16,
   IconImage16,
   IconPencil16,
   IconPlus16,
@@ -508,7 +508,7 @@ export const CharactersSection = () => {
                 <IconButton
                   size="xs"
                   tone="tertiary"
-                  icon={<IconDownload16 />}
+                  icon={<IconExport16 />}
                   tooltip={t('libraryExport')}
                   data-testid="character-export"
                   onClick={() => void exportCharacter(character.name).catch(() => undefined)}

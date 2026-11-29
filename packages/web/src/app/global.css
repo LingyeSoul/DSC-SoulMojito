@@ -33,8 +33,45 @@ body {
   -moz-osx-font-smoothing: grayscale;
 
   /* Both follow the theme through the token; hover is one step firmer. */
-  --scroll-color: var(--mo-line-strong);
-  --scroll-color-hover: var(--mo-ink-3);
+  --scroll-color: color-mix(in oklab, var(--mo-ink) 30%, transparent);
+  --scroll-color-hover: color-mix(in oklab, var(--mo-ink) 48%, transparent);
+}
+
+/*
+ * Solid Glass scrollbars: one material everywhere. The thumb is a smoked pane
+ * with a line of light along its top; the track stays clear, like the glass
+ * around it. Components that hide their scrollbar opt out by name.
+ */
+/* Firefox paints scrollbars from the standard properties; Chromium and WebKit
+   skip the pseudo-elements as soon as those properties are set, so only ask for
+   them where the pseudo-elements do not exist. */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scroll-color) transparent;
+  }
+}
+
+*::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: var(--mo-r-pill);
+  background-color: var(--scroll-color);
+  background-image: linear-gradient(to bottom, rgb(255 255 255 / 24%), transparent 42%);
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scroll-color-hover);
 }
 
 body.dark {

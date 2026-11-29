@@ -3,7 +3,7 @@ import { useTranslate } from '../../i18n/index.js'
 import { exportBackup, mergeBackup, replaceLibraryWithBackup } from '../../services/library.js'
 import { Button } from '../base/Button.js'
 import { ConfirmDialog } from '../base/ConfirmDialog.js'
-import { IconDownload16, IconUpload16 } from '../base/icons-extra.js'
+import { IconExport16, IconImport16 } from '../base/icons-extra.js'
 import { showToast } from '../base/toastState.js'
 import styles from './Library.module.css'
 
@@ -53,7 +53,7 @@ export const BackupSection = () => {
           disabled={busy}
           onClick={() => void exportBackup().catch(() => undefined)}
         >
-          <IconDownload16 />
+          <IconExport16 />
           {t('libraryExport')}
         </Button>
       </div>
@@ -71,7 +71,7 @@ export const BackupSection = () => {
             disabled={busy}
             onClick={() => mergeInputRef.current?.click()}
           >
-            <IconUpload16 />
+            <IconImport16 />
             {t('libraryImport')}
           </Button>
           <Button

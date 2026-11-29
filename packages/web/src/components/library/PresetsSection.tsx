@@ -18,13 +18,13 @@ import { IconButton } from '../base/IconButton.js'
 import {
   IconChevronLeft16,
   IconCopy16,
-  IconDownload16,
+  IconExport16,
+  IconImport16,
   IconPencil16,
   IconSliders16,
   IconStar16,
   IconStarFill16,
   IconTrash16,
-  IconUpload16,
 } from '../base/icons-extra.js'
 import { LoadStatus } from '../base/LoadStatus.js'
 import { NumberField } from '../base/NumberField.js'
@@ -291,7 +291,7 @@ export const PresetsSection = () => {
         <h2 className={styles.sectionTitle}>{t('librarySectionPresets')}</h2>
         <span className={styles.toolbarSpacer} />
         <Button variant="outlined" size="s" data-testid="preset-import" onClick={() => importRef.current?.click()}>
-          <IconUpload16 />
+          <IconImport16 />
           {t('libraryImport')}
         </Button>
       </div>
@@ -354,7 +354,7 @@ export const PresetsSection = () => {
                   <IconButton
                     size="xs"
                     tone="tertiary"
-                    icon={<IconDownload16 />}
+                    icon={<IconExport16 />}
                     tooltip={t('libraryExport')}
                     data-testid="preset-export"
                     onClick={() => void exportPreset(preset.name).catch(() => undefined)}

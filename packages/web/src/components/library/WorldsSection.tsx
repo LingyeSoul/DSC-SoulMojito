@@ -19,11 +19,11 @@ import { RenameDialog } from '../base/RenameDialog.js'
 import {
   IconBook16,
   IconChevronLeft16,
-  IconDownload16,
+  IconExport16,
+  IconImport16,
   IconPencil16,
   IconPlus16,
   IconTrash16,
-  IconUpload16,
   IconX16,
 } from '../base/icons-extra.js'
 import { LoadStatus } from '../base/LoadStatus.js'
@@ -449,7 +449,7 @@ export const WorldsSection = () => {
         <h2 className={styles.sectionTitle}>{t('librarySectionWorlds')}</h2>
         <span className={styles.toolbarSpacer} />
         <Button variant="outlined" size="s" data-testid="world-import" onClick={() => importRef.current?.click()}>
-          <IconUpload16 />
+          <IconImport16 />
           {t('libraryImport')}
         </Button>
         <Button variant="outlined" size="s" data-testid="world-new" onClick={() => setCreating(true)}>
@@ -535,7 +535,7 @@ export const WorldsSection = () => {
                 <IconButton
                   size="xs"
                   tone="tertiary"
-                  icon={<IconDownload16 />}
+                  icon={<IconExport16 />}
                   tooltip={t('libraryExport')}
                   data-testid="world-export"
                   onClick={() => void exportWorld(world.name).catch(() => undefined)}

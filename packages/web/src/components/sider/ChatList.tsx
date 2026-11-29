@@ -17,8 +17,8 @@ import { IconButton } from '../base/IconButton.js'
 import { Menu } from '../base/Menu.js'
 import { ConfirmDialog } from '../base/ConfirmDialog.js'
 import { RenameChatDialog } from '../chat/RenameChatDialog.js'
-import { IconEllipsisOutline16, IconDownloadOutline16 } from '../base/icons.js'
-import { IconArchive16, IconPencil16, IconSplit16, IconTrash16, IconUpload16, IconCopy16 } from '../base/icons-extra.js'
+import { IconEllipsisOutline16 } from '../base/icons.js'
+import { IconArchive16, IconCopy16, IconExport16, IconImport16, IconPencil16, IconSplit16, IconTrash16 } from '../base/icons-extra.js'
 import { closeMobileSider } from './mobileSiderState.js'
 import styles from './ChatList.module.css'
 
@@ -59,7 +59,7 @@ export const ChatRow = ({ summary, active }: { summary: ChatSummaryView; active:
             { key: 'rename', label: t('renameChat'), icon: <IconPencil16 />, onSelect: () => setRenaming(true) },
             { key: 'duplicate', label: t('duplicate'), icon: <IconCopy16 />, onSelect: () => void duplicateChat(summary) },
             { key: 'checkpoint', label: t('checkpoint'), icon: <IconArchive16 />, onSelect: () => void checkpointChat(summary) },
-            { key: 'export', label: t('exportChat'), icon: <IconDownloadOutline16 />, onSelect: () => void exportChat(summary) },
+            { key: 'export', label: t('exportChat'), icon: <IconExport16 />, onSelect: () => void exportChat(summary) },
             { key: 'delete', label: t('delete'), icon: <IconTrash16 />, danger: true, onSelect: () => setConfirming(true) },
           ]}
         >
@@ -119,7 +119,7 @@ export const ChatList = () => {
               title={t('importChat')}
               onClick={() => inputRef.current?.click()}
             >
-              <IconUpload16 />
+              <IconImport16 />
             </button>
             <input
               ref={inputRef}

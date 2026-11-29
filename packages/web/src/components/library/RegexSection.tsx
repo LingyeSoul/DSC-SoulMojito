@@ -10,7 +10,7 @@ import { exportRegex, importRegex, saveRegexScripts } from '../../services/libra
 import { tavernRpc } from '../../services/tavern/rpc.js'
 import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
-import { IconDownload16, IconPlus16, IconTrash16, IconUpload16 } from '../base/icons-extra.js'
+import { IconExport16, IconImport16, IconPlus16, IconTrash16 } from '../base/icons-extra.js'
 import { LoadStatus } from '../base/LoadStatus.js'
 import { Tag } from '../base/Tag.js'
 import { TextArea } from '../base/TextArea.js'
@@ -249,7 +249,7 @@ export const RegexSection = () => {
           disabled={saving || dirty}
           onClick={() => importRef.current?.click()}
         >
-          <IconUpload16 />
+          <IconImport16 />
           {t('libraryImport')}
         </Button>
         <Button
@@ -258,7 +258,7 @@ export const RegexSection = () => {
           data-testid="regex-export"
           onClick={() => void exportRegex().catch(() => undefined)}
         >
-          <IconDownload16 />
+          <IconExport16 />
           {t('libraryExport')}
         </Button>
         <Button variant="outlined" size="s" data-testid="regex-add" onClick={() => copy.edit([...shown, newScript()])}>

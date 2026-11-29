@@ -15,7 +15,7 @@ import { Button } from '../base/Button.js'
 import { ConfirmDialog } from '../base/ConfirmDialog.js'
 import { EmptyState } from '../base/EmptyState.js'
 import { IconButton } from '../base/IconButton.js'
-import { IconPlus16, IconStar16, IconStarFill16, IconTrash16, IconUpload16, IconUser16 } from '../base/icons-extra.js'
+import { IconImport16, IconPlus16, IconStar16, IconStarFill16, IconTrash16, IconUser16 } from '../base/icons-extra.js'
 import { LoadStatus } from '../base/LoadStatus.js'
 import { SegmentedControl, type SegmentOption } from '../base/SegmentedControl.js'
 import { Tag } from '../base/Tag.js'
@@ -185,7 +185,7 @@ export const PersonasSection = () => {
         <h2 className={styles.sectionTitle}>{t('librarySectionPersonas')}</h2>
         <span className={styles.toolbarSpacer} />
         <Button variant="outlined" size="s" data-testid="persona-import" onClick={() => importRef.current?.click()}>
-          <IconUpload16 />
+          <IconImport16 />
           {t('libraryPersonaImportCard')}
         </Button>
         <Button

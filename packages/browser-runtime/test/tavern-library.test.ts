@@ -187,6 +187,20 @@ describe('library assets over RPC', () => {
     expect((await rpc('settings.read', null)).activePreset).toBe('')
   })
 
+  it('reads a preset whose prompt uses the Gemini "model" role', async () => {
+    const { rpc } = await createHarness()
+    const json = {
+      prompts: [{ name: 'Reply', identifier: 'reply', role: 'model', content: 'Reply as {{char}}.' }],
+      prompt_order: [],
+    }
+    await rpc('preset.import', { name: 'Gemini', json })
+
+    const detail = await rpc('preset.read', { name: 'Gemini' })
+    expect(detail.prompts).toHaveLength(1)
+    expect(detail.prompts[0]?.role).toBe('assistant')
+    expect(detail.prompts[0]?.content).toBe('Reply as {{char}}.')
+  })
+
   it('manages personas and reports the active one in the settings', async () => {
     const { rpc } = await createHarness()
     const created = await rpc('persona.create', {

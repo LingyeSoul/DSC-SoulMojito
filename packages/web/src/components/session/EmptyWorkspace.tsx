@@ -8,7 +8,7 @@ import { openLibrary } from '../library/libraryState.js'
 import { Button } from '../base/Button.js'
 import { EmptyState } from '../base/EmptyState.js'
 import { Logo } from '../base/Logo.js'
-import { IconUpload16 } from '../base/icons-extra.js'
+import { IconImport16 } from '../base/icons-extra.js'
 import { openSettings } from '../settings/settingsDialogState.js'
 import { MobileHeader } from './MobileHeader.js'
 import styles from './StartScreen.module.css'
@@ -49,7 +49,7 @@ export const EmptyWorkspace = () => {
                 data-testid="import-character-primary"
                 onClick={() => inputRef.current?.click()}
               >
-                <IconUpload16 />
+                <IconImport16 />
                 {t('importCharacter')}
               </Button>
               <Button variant="outlined" size="l" onClick={() => openLibrary('characters')}>

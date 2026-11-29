@@ -12,7 +12,7 @@ import { setSiderCollapsed } from '../../services/settings.js'
 import { IconButton } from '../base/IconButton.js'
 import { Logo } from '../base/Logo.js'
 import { IconPanelLeftOutline16, IconSettingsOutline16 } from '../base/icons.js'
-import { IconBook16, IconPlus16, IconUpload16 } from '../base/icons-extra.js'
+import { IconBook16, IconImport16, IconPlus16 } from '../base/icons-extra.js'
 import { openLibrary } from '../library/libraryState.js'
 import { openSettings } from '../settings/settingsDialogState.js'
 import { ChatList } from './ChatList.js'
@@ -74,7 +74,7 @@ export const Sider = ({ mobile }: { mobile: boolean }) => {
           data-testid="import-character-button"
           onClick={() => inputRef.current?.click()}
         >
-          <IconUpload16 />
+          <IconImport16 />
         </button>
         <input
           ref={inputRef}

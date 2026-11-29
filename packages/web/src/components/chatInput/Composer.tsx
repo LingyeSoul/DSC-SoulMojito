@@ -24,6 +24,7 @@ import { IconSend16, IconWand16 } from '../base/icons-extra.js'
 import { IconButton } from '../base/IconButton.js'
 import { AutoGrowTextArea } from './AutoGrowTextArea.js'
 import { usePressFeedback } from '../base/press.js'
+import { ContextRing } from './ContextRing.js'
 import { ModelPicker } from './ModelPicker.js'
 import styles from './Composer.module.css'
 
@@ -106,6 +107,7 @@ export const Composer = () => {
         />
         <div className={styles.functionRow}>
           <ModelPicker active={active} providerReady={providerReady} />
+          <ContextRing />
           <div className={styles.spacer} />
           <IconButton
             icon={<IconWand16 />}

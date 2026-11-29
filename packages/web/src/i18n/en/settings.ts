@@ -108,4 +108,16 @@ export const settingsEn: Record<keyof typeof settingsZh, string> = {
   aboutBody:
     'Character cards, world info, presets and chats stay in this browser and only reach the endpoint you configured when a reply is generated. Forked from deepseek-ai/chat-demo.',
   aboutVersion: 'Version',
+  aboutRepository: 'Repository',
+  aboutAuthor: 'Author',
+  aboutLicenseTitle: 'Licenses',
+  aboutLicenseBody:
+    'DSC-SoulMojito is free software under the GNU GPL v3.0; the full text is in LICENSE at the repository root, and third-party notices are in NOTICE.',
+  aboutLicenseWeb: 'Web shell (packages/web) — MIT, forked from deepseek-ai/chat-demo',
+  aboutLicenseCore: 'Vendored @dsh-soulmojito/* core — GPL-3.0',
+  aboutLicensePi: '@earendil-works/pi-ai, pi-agent-core and pi-schema — MIT',
+  aboutLicenseSolidGlass: 'Solid Glass stylesheet — MIT',
+  aboutLicenseShadcn: 'shadcn/ui component source — MIT',
+  aboutLicenseFonts: 'Fraunces font — SIL Open Font License 1.1',
+  aboutLicenseDependencies: 'Other npm dependencies keep their own licenses; see each package.',
 }

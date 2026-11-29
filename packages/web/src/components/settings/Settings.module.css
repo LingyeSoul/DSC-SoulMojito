@@ -177,9 +177,61 @@
 }
 
 .aboutBody {
-  max-width: 52ch;
   margin: 0;
   font-size: var(--mo-text-md);
+  line-height: var(--mo-leading-reading);
+  color: var(--mo-ink-2);
+}
+
+/* About: repository, author and version rows above the license block. */
+.aboutMeta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-2);
+}
+
+.aboutMetaRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--mo-space-3);
+}
+
+.aboutLink {
+  min-width: 0;
+  font-size: var(--mo-text-md);
+  line-height: var(--mo-leading);
+  color: var(--mo-accent-ink);
+  overflow-wrap: anywhere;
+  text-align: right;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.aboutLicenses {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-2);
+  padding-top: var(--mo-space-4);
+  border-top: 1px solid var(--mo-line);
+}
+
+.aboutLicenseTitle {
+  margin: 0;
+  font-family: var(--mo-font-display);
+  font-size: var(--mo-text-lg);
+  font-weight: 600;
+  line-height: var(--mo-leading-tight);
+  color: var(--mo-ink);
+}
+
+.aboutLicenseList {
+  margin: 0;
+  padding-left: 1.25em;
+  font-size: var(--mo-text-sm);
   line-height: var(--mo-leading-reading);
   color: var(--mo-ink-2);
 }

@@ -1,0 +1,75 @@
+/*
+ * The context lens: a small status ring on the composer's glass face, beside
+ * the model chip. At this size the ring is its own material — a hairline track
+ * with the accent on it — rather than a separate pane inside a pane.
+ */
+
+.ring {
+  position: relative;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  cursor: default;
+}
+
+.gauge {
+  display: block;
+  width: 16px;
+  height: 16px;
+  /* Start the sweep at twelve o'clock and run clockwise. */
+  transform: rotate(-90deg);
+}
+
+.track {
+  fill: none;
+  stroke: color-mix(in oklab, var(--mo-ink) 26%, transparent);
+  stroke-width: 2;
+}
+
+.arc {
+  fill: none;
+  stroke: var(--mo-accent);
+  stroke-linecap: round;
+  stroke-width: 2;
+  filter: drop-shadow(0 0 2px var(--mo-accent-glow));
+}
+
+.ring[data-over='true'] .arc {
+  stroke: var(--mo-danger);
+  filter: drop-shadow(0 0 2px color-mix(in oklab, var(--mo-danger) 45%, transparent));
+}
+
+.tip {
+  display: grid;
+  gap: 2px;
+  min-width: 148px;
+}
+
+.tipHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tipTitle {
+  color: var(--mo-ink-3);
+}
+
+.tipPercent {
+  color: var(--mo-ink);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.tipPercent[data-over='true'] {
+  color: var(--mo-danger);
+}
+
+.tipValue {
+  color: var(--mo-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

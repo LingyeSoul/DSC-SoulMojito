@@ -18,12 +18,20 @@ export class PresetFormatError extends Error {
   }
 }
 
+/**
+ * Gemini-style exporters spell the assistant side "model"; the IR and every
+ * wire message speak ST's three roles, so a content prompt is mapped once here.
+ * Marker prompts carry no role of their own and stay untouched.
+ */
+const normalizePrompt = (prompt: Record<string, unknown>): Record<string, unknown> =>
+  prompt['marker'] !== true && prompt['role'] === 'model' ? { ...prompt, role: 'assistant' } : prompt
+
 export function parsePreset(obj: Record<string, unknown>): PresetIR {
   const promptsRaw = obj['prompts']
   if (!Array.isArray(promptsRaw)) throw new PresetFormatError("preset has no 'prompts' array")
   const prompts: PresetPrompt[] = promptsRaw.map((p, i) => {
     if (typeof p !== 'object' || p === null) throw new PresetFormatError(`prompts[${i}] is not an object`)
-    return p as unknown as PresetPrompt
+    return normalizePrompt(p as Record<string, unknown>) as unknown as PresetPrompt
   })
   const orderRaw = obj['prompt_order']
   const promptOrder: PromptOrderSet[] = Array.isArray(orderRaw)

@@ -39,6 +39,14 @@ describe('真实预设：ST Default.json', () => {
     expect(stableDeepEqual(defaultPreset(), serializePreset(ir))).toBe(true)
   })
 
+  it('Gemini 的 model 角色归一化为 assistant，且不改写入参', () => {
+    const sourcePrompt: Record<string, unknown> = { name: 'Reply', identifier: 'reply', role: 'model', content: 'Hi' }
+    const ir = parsePreset({ prompts: [sourcePrompt], prompt_order: [] })
+    expect(ir.prompts[0]?.role).toBe('assistant')
+    expect(ir.prompts[0]?.content).toBe('Hi')
+    expect(sourcePrompt['role']).toBe('model')
+  })
+
   it('findPrompt 定位 main/jailbreak 保留 identifier', () => {
     const ir = parsePreset(defaultPreset())
     const main = findPrompt(ir, 'main')

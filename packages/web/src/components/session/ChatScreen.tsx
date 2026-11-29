@@ -17,10 +17,11 @@ import { ErrorBoundary } from '../base/ErrorBoundary.js'
 import { IconButton } from '../base/IconButton.js'
 import { Menu } from '../base/Menu.js'
 import { ConfirmDialog } from '../base/ConfirmDialog.js'
-import { IconEllipsisOutline16, IconDownloadOutline16 } from '../base/icons.js'
+import { IconEllipsisOutline16 } from '../base/icons.js'
 import {
   IconArchive16,
   IconCopy16,
+  IconExport16,
   IconMenu20,
   IconPanelRight16,
   IconPencil16,
@@ -102,7 +103,7 @@ export const ChatScreen = () => {
             { key: 'rename', label: t('renameChat'), icon: <IconPencil16 />, onSelect: () => setRenaming(true) },
             { key: 'duplicate', label: t('duplicate'), icon: <IconCopy16 />, onSelect: () => void duplicateChat(target) },
             { key: 'checkpoint', label: t('checkpoint'), icon: <IconArchive16 />, onSelect: () => void checkpointChat(target) },
-            { key: 'export', label: t('exportChat'), icon: <IconDownloadOutline16 />, onSelect: () => void exportChat(target) },
+            { key: 'export', label: t('exportChat'), icon: <IconExport16 />, onSelect: () => void exportChat(target) },
             {
               key: 'panel',
               label: panelOpen ? t('panelClose') : t('panelOpen'),

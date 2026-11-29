@@ -103,4 +103,16 @@ export const settingsZh = {
   aboutBody:
     '角色卡、世界书、预设和聊天记录全部保存在这台设备的浏览器里，只在生成回复时直接连接你配置的接口。基于 deepseek-ai/chat-demo。',
   aboutVersion: '版本',
+  aboutRepository: '开源仓库',
+  aboutAuthor: '作者',
+  aboutLicenseTitle: '许可',
+  aboutLicenseBody:
+    'DSC-SoulMojito 以 GNU GPL v3.0 发布，完整条款见仓库根目录的 LICENSE，第三方分发声明见 NOTICE。',
+  aboutLicenseWeb: 'Web 外壳（packages/web）— MIT，fork 自 deepseek-ai/chat-demo',
+  aboutLicenseCore: '内置的 @dsh-soulmojito/* 核心 — GPL-3.0',
+  aboutLicensePi: '@earendil-works/pi-ai、pi-agent-core、pi-schema — MIT',
+  aboutLicenseSolidGlass: 'Solid Glass 样式表 — MIT',
+  aboutLicenseShadcn: 'shadcn/ui 组件源码 — MIT',
+  aboutLicenseFonts: 'Fraunces 字体 — SIL Open Font License 1.1',
+  aboutLicenseDependencies: '其余 npm 依赖保留各自许可，详见对应软件包。',
 } as const
