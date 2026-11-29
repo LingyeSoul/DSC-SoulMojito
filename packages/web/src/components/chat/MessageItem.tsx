@@ -82,6 +82,7 @@ export const MessageItem = ({
     <article
       className={clsx(
         styles.message,
+        isCharacter && styles.character,
         message.isUser && styles.user,
         message.isSystem && styles.system,
         pending && styles.pending
@@ -191,6 +192,7 @@ export const MessageItem = ({
               message={message}
               isLast={isLast}
               busy={busy}
+              className={isCharacter ? styles.characterActions : undefined}
               onEdit={() => {
                 setDraft(message.text)
                 setEditing(true)

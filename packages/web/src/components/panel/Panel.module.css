@@ -192,16 +192,16 @@
   gap: var(--mo-space-1);
 }
 
-/* On tablets the panel slides over the chat instead of squeezing it to an unreadable width. */
-@media (min-width: 768px) and (max-width: 1279px) {
+/* On tablets the panel becomes a full sheet over the chat; from 1024px it can sit beside it. */
+@media (min-width: 768px) and (max-width: 1023px) {
   .panel {
     position: absolute;
     top: 56px;
     right: 0;
     bottom: 0;
-    left: auto;
+    left: 0;
     z-index: 30;
-    width: min(420px, calc(100vw - 48px));
+    width: auto;
     background-color: var(--background);
     background-image: linear-gradient(var(--mo-glass-pop-bg), var(--mo-glass-pop-bg));
     box-shadow: var(--mo-glass-pop-shadow);

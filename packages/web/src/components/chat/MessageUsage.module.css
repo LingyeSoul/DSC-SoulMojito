@@ -113,3 +113,23 @@
     transition: none;
   }
 }
+
+/* A narrow message row has no room for the token phrase; keep a labelled icon, then drop it. */
+@container (max-width: 420px) {
+  .trigger {
+    justify-content: center;
+    width: 28px;
+    margin-left: var(--mo-space-1);
+    padding: 0;
+  }
+
+  .triggerText {
+    display: none;
+  }
+}
+
+@container (max-width: 300px) {
+  .trigger {
+    display: none;
+  }
+}

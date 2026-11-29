@@ -156,8 +156,9 @@
 
 .ds-markdown table {
   border-collapse: collapse;
-  width: max-content;
-  max-width: max-content;
+  width: 100%;
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
 }
 .ds-markdown th {
   text-align: start;
@@ -166,9 +167,7 @@
   border-top: none;
   font: 500 var(--mo-text-md)/var(--mo-leading) var(--mo-font-ui);
   color: var(--mo-ink);
-  max-width: 320px;
-  max-width: min(30vw, 320px);
-  min-width: 100px;
+  overflow-wrap: anywhere;
 }
 .ds-markdown th:first-child {
   padding-left: 0;
@@ -177,15 +176,27 @@
   padding: 10px 16px;
   border-bottom: 1px solid var(--mo-line);
   font: var(--mo-text-md)/var(--mo-leading) var(--mo-font-ui);
-  max-width: 320px;
-  max-width: min(30vw, 320px);
-  min-width: 100px;
+  overflow-wrap: anywhere;
 }
 .ds-markdown td:first-child {
   padding-left: 0;
 }
 .ds-markdown td:last-child {
   padding-right: 0;
+}
+
+@media not all and (min-width: 768px) {
+  .ds-markdown th,
+  .ds-markdown td {
+    padding: 8px 10px;
+  }
+}
+
+@media not all and (min-width: 390px) {
+  .ds-markdown th,
+  .ds-markdown td {
+    padding: 6px 4px;
+  }
 }
 
 .ds-markdown pre {
@@ -355,7 +366,12 @@
 }
 
 .markdown-table-wrapper {
+  max-width: 100%;
   overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--mo-line-strong) transparent;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .md-code-block-switch {

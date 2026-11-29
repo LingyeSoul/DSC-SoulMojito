@@ -124,21 +124,25 @@
 
   .navigation {
     flex-direction: row;
+    flex-wrap: wrap;
     width: auto;
     padding: var(--mo-space-2) var(--mo-space-3);
     border-right: none;
     border-bottom: 1px solid var(--mo-line);
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .navigation::-webkit-scrollbar {
-    display: none;
+    overflow: visible;
   }
 
   .navItem {
     flex: 0 0 auto;
     min-height: 44px;
+    padding: 0 6px;
+    gap: 4px;
+    font-size: var(--mo-text-sm);
+  }
+
+  /* Phones have no room for icons in a seven-tab strip; labels stay readable and never clip. */
+  .navItem svg {
+    display: none;
   }
 
   .navItemActive::before {

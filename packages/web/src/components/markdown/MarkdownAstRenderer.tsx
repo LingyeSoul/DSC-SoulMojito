@@ -50,8 +50,9 @@ const Table = memo(function Table({ node }: { node: TableNode }) {
           <thead>
             <tr>
               {node.children[0].children.map((cell, cellIndex) => {
+                const align = node.align?.[cellIndex] ?? undefined
                 return (
-                  <th key={cellIndex}>
+                  <th key={cellIndex} style={align === undefined ? undefined : { textAlign: align }}>
                     <MarkdownPhrasingContent nodes={cell.children} />
                   </th>
                 )
@@ -66,8 +67,9 @@ const Table = memo(function Table({ node }: { node: TableNode }) {
               return (
                 <tr key={rowIndex}>
                   {row.children.map((cell, cellIndex) => {
+                    const align = node.align?.[cellIndex] ?? undefined
                     return (
-                      <td key={cellIndex}>
+                      <td key={cellIndex} style={align === undefined ? undefined : { textAlign: align }}>
                         <MarkdownPhrasingContent nodes={cell.children} />
                       </td>
                     )

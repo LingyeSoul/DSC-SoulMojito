@@ -1,7 +1,7 @@
-/* Toasts sit below the header so they never cover the composer or its controls. */
+/* Toasts sit in the top chrome band, never over the first message of a transcript. */
 .toast {
   position: fixed;
-  top: calc(56px + var(--mo-space-3));
+  top: var(--mo-space-3);
   right: 0;
   bottom: auto;
   left: 0;

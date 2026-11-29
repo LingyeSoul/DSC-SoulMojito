@@ -86,6 +86,7 @@ export const MessageUsage = ({ message }: MessageUsageProps) => {
         type="button"
         className={styles.trigger}
         aria-label={t('messageUsageLabel', { count: formatCount(total) })}
+        title={t('messageUsageLabel', { count: formatCount(total) })}
         onPointerEnter={enterFromMouse}
         onPointerLeave={leaveFromMouse}
         data-testid="message-usage"

@@ -16,3 +16,22 @@
   color: var(--mo-ink-2);
   user-select: none;
 }
+
+@media not all and (min-width: 480px) {
+  .bar {
+    margin-right: 0;
+    padding-right: var(--mo-space-1);
+  }
+
+  .counter {
+    min-width: 32px;
+  }
+}
+
+@media not all and (min-width: 390px) {
+  .bar {
+    margin-right: var(--mo-space-1);
+    padding-right: 0;
+    border-right: none;
+  }
+}

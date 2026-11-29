@@ -70,60 +70,62 @@ export const ChatScreen = () => {
   return (
     <section className={styles.screen} aria-label={character.nickname}>
       <header className={styles.header}>
-        {isMobile ? (
-          <IconButton
-            size="xl"
-            tone="primary"
-            icon={<IconMenu20 />}
-            aria-label={t('expandSidebar')}
-            data-testid="open-mobile-sider"
-            onClick={openMobileSider}
-          />
-        ) : null}
-        <div className={styles.identity}>
-          <Avatar name={character.nickname} src={avatarUrl} size={32} hue={null} shape="rounded" />
-          <div className={styles.titles}>
-            <h1 className={styles.character} data-testid="active-character">
-              {character.nickname}
-            </h1>
-            <button
-              type="button"
-              className={styles.chatTitle}
-              disabled={busy}
-              title={t('renameChat')}
-              data-testid="chat-title"
-              onClick={() => setRenaming(true)}
-            >
-              {title === '' ? t('untitledChat') : title}
-            </button>
-          </div>
-        </div>
-        <Menu
-          options={[
-            { key: 'rename', label: t('renameChat'), icon: <IconPencil16 />, onSelect: () => setRenaming(true) },
-            { key: 'duplicate', label: t('duplicate'), icon: <IconCopy16 />, onSelect: () => void duplicateChat(target) },
-            { key: 'checkpoint', label: t('checkpoint'), icon: <IconArchive16 />, onSelect: () => void checkpointChat(target) },
-            { key: 'export', label: t('exportChat'), icon: <IconExport16 />, onSelect: () => void exportChat(target) },
-            {
-              key: 'panel',
-              label: panelOpen ? t('panelClose') : t('panelOpen'),
-              icon: <IconPanelRight16 />,
-              onSelect: toggleSidePanel,
-            },
-            { key: 'delete', label: t('delete'), icon: <IconTrash16 />, danger: true, onSelect: () => setConfirming(true) },
-          ]}
-        >
-          {({ toggle }) => (
+        <div className={styles.headerInner}>
+          {isMobile ? (
             <IconButton
-              size="m"
+              size="xl"
               tone="primary"
-              icon={<IconEllipsisOutline16 />}
-              aria-label={t('chatMenu')}
-              data-testid="chat-menu"
-              onClick={toggle}
+              icon={<IconMenu20 />}
+              aria-label={t('expandSidebar')}
+              data-testid="open-mobile-sider"
+              onClick={openMobileSider}
             />
-          )}
-        </Menu>
+          ) : null}
+          <div className={styles.identity}>
+            <Avatar name={character.nickname} src={avatarUrl} size={32} hue={null} shape="rounded" />
+            <div className={styles.titles}>
+              <h1 className={styles.character} data-testid="active-character">
+                {character.nickname}
+              </h1>
+              <button
+                type="button"
+                className={styles.chatTitle}
+                disabled={busy}
+                title={t('renameChat')}
+                data-testid="chat-title"
+                onClick={() => setRenaming(true)}
+              >
+                {title === '' ? t('untitledChat') : title}
+              </button>
+            </div>
+          </div>
+          <Menu
+            options={[
+              { key: 'rename', label: t('renameChat'), icon: <IconPencil16 />, onSelect: () => setRenaming(true) },
+              { key: 'duplicate', label: t('duplicate'), icon: <IconCopy16 />, onSelect: () => void duplicateChat(target) },
+              { key: 'checkpoint', label: t('checkpoint'), icon: <IconArchive16 />, onSelect: () => void checkpointChat(target) },
+              { key: 'export', label: t('exportChat'), icon: <IconExport16 />, onSelect: () => void exportChat(target) },
+              {
+                key: 'panel',
+                label: panelOpen ? t('panelClose') : t('panelOpen'),
+                icon: <IconPanelRight16 />,
+                onSelect: toggleSidePanel,
+              },
+              { key: 'delete', label: t('delete'), icon: <IconTrash16 />, danger: true, onSelect: () => setConfirming(true) },
+            ]}
+          >
+            {({ toggle }) => (
+              <IconButton
+                size="m"
+                tone="primary"
+                icon={<IconEllipsisOutline16 />}
+                aria-label={t('chatMenu')}
+                data-testid="chat-menu"
+                onClick={toggle}
+              />
+            )}
+          </Menu>
+        </div>
       </header>
       <div className={styles.stage}>
         <div className={styles.chat}>

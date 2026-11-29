@@ -34,9 +34,11 @@ export const SwipeBar = ({
         disabled={disabled || swipeId === 0}
         onClick={() => void selectSwipe(messageIndex, swipeId - 1)}
       />
-      <span className={styles.counter} aria-live="polite">
-        {t('swipePosition', { current: swipeId + 1, total: swipeCount })}
-      </span>
+      {swipeCount > 1 ? (
+        <span className={styles.counter} aria-live="polite">
+          {t('swipePosition', { current: swipeId + 1, total: swipeCount })}
+        </span>
+      ) : null}
       {atEnd ? (
         <IconButton
           icon={<IconRefresh16 />}

@@ -118,6 +118,7 @@
   font-size: var(--mo-text-sm);
   line-height: var(--mo-leading);
   color: var(--mo-ink-2);
+  text-wrap: balance;
 }
 
 .openingsTitle {
