@@ -110,6 +110,7 @@ const toAgentProvider = (kind: ProviderKind, form: ProviderForm): AgentProvider 
     model: settings.model,
     temperature: settings.temperature,
     maxTokens: settings.maxTokens,
+    reasoningEffort: 'off',
   }
 }
 

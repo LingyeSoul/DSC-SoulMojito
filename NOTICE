@@ -15,6 +15,11 @@ Third-party components:
   the published npm packages.
 - Fraunces (@fontsource-variable/fraunces) is licensed under the SIL Open Font
   License 1.1. The license text ships inside the published npm package.
+- Solid Glass (https://github.com/deeplethe/solid-glass) is MIT-licensed. Its
+  stylesheet is vendored at packages/web/src/app/solid-glass.css; the license
+  text is kept at packages/web/src/app/solid-glass.LICENSE.
+- shadcn/ui component source (Base UI flavour) is MIT-licensed. Adapted copies
+  live in packages/web/src/components/ui.
 - React, React DOM and the remaining npm dependencies keep their own licenses;
   see each package's LICENSE file.
 

@@ -5,6 +5,7 @@ import { loadDisplayFont } from './app/displayFont.js'
 import { ensureKatex } from './services/markdown/katex.js'
 import { ErrorBoundary } from './components/base/ErrorBoundary.js'
 import { RenderFailed } from './components/session/RenderFailed.js'
+import './app/ui.css'
 import './app/theme.css'
 import './app/global.css'
 

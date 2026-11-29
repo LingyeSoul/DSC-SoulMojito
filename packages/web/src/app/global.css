@@ -19,6 +19,8 @@ body {
   line-height: var(--mo-leading);
   color: var(--mo-ink);
   background-color: var(--mo-canvas);
+  /* Solid Glass paints its own page; the shell keeps its flat canvas. */
+  background-image: none;
   -webkit-text-size-adjust: none;
   -webkit-tap-highlight-color: transparent;
   font-feature-settings: 'kern';

@@ -22,7 +22,9 @@ export const createOpenAiCompatibleRuntime = (
     baseUrl,
     input: ['text'],
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-    reasoning: false,
+    // A reasoning level below `off` is only passed when the model itself is marked capable;
+    // the adapter otherwise clamps every level to `off`.
+    reasoning: provider.reasoningEffort !== 'off',
     contextWindow: 128_000,
     maxTokens: provider.maxTokens,
   }
@@ -37,6 +39,7 @@ export const createOpenAiCompatibleRuntime = (
       apiKey: provider.apiKey,
       temperature: options?.temperature ?? provider.temperature,
       maxTokens: options?.maxTokens ?? provider.maxTokens,
+      ...(provider.reasoningEffort === 'off' ? {} : { reasoning: provider.reasoningEffort }),
       fetch: trustedFetch,
     })
   }

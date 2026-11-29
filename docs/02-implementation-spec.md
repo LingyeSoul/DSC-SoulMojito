@@ -369,6 +369,13 @@ OPFS 不保证 POSIX 的“rename 覆盖已存在文件”是原子的。策略�
 - `ctx.sessions` / `ctx.workspaces` 的 DSH 语义在垫片里改为我们的聊天树；相关 DOM adapter 删除。
 - locale：壳用 chat-demo 的 i18n，面板用我们的字典；当前语言只有一个来源。
 
+### 11.5 玻璃组件层
+
+- `src/app/ui.css` 是唯一加载 Tailwind 4 的入口：只导入 theme / utilities，不导入 preflight，避免重排既有壳层。
+- `components/ui` 存 shadcn/ui 的 Base UI 风格组件副本；模型选择器使用其中的 `Popover`、`Input`、`Slider`。
+- `solid-glass.css` 从上游 vendored（MIT，许可证见同目录 `solid-glass.LICENSE`）；页面底色、字体仍由壳层 `global.css` 掌控。
+- 强度滑杆的流动渐变、光点和旋钮脉冲在 `ModelPicker.module.css`，并遵循 `prefers-reduced-motion`。
+
 ### 11.4 工具步 UI
 
 - `tool_execution_start`：显示工具名、参数摘要、可折叠。

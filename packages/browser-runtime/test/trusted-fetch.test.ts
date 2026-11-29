@@ -57,6 +57,7 @@ const providerOf = (baseUrl: string): OpenAiCompatibleProvider => ({
   model: 'm',
   temperature: 0.5,
   maxTokens: 16,
+  reasoningEffort: 'off',
 })
 
 const endpointOf = (baseUrl: string, apiKey: string): OpenAiCompatibleEndpoint => ({

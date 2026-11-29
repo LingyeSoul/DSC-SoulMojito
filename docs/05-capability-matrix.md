@@ -24,6 +24,7 @@
 | 提示词查看器（最终消息、参数、世界书命中轨迹） | ✅ | ✅ 侧栏「提示词」页 | `tavern/prompt-views.ts`、`panel/PromptsTab.tsx`、`tavern-chat-actions.test.ts` |
 | OpenAI 兼容端点（自定义 Base URL / model / key） | ✅ | ✅ 设置中的「模型服务」；可拉取模型列表 | `services/provider.ts`、`tavern/provider-probe.ts`、`provider-key.spec.ts` |
 | 多 provider 档案 | ✅ | ✅ 名称 / Base URL / 模型 / 密钥 / 温度 / 最大回复长度，启用与删除；其他标签页的改动即时跟上 | `components/settings/ModelsSection.tsx`、`provider-key.spec.ts` |
+| 输入框模型选择与思考强度 | ✅ | ✅ Solid Glass / shadcn/ui 玻璃弹层搜索已保存的模型服务；滑杆切换 off / low / medium / high，带流动渐变与光点动画，按档案持久化并以 `reasoning_effort` 发送 | `chatInput/ModelPicker.tsx`、`components/ui/`、`app/ui.css`、`services/provider.ts`、`agent/providers.ts`、`model-picker.spec.ts` |
 | 聊天作用域变量与记忆工具 | ✅ | ❌ | `tavern/tools.ts`、unit tests |
 | 角色 / 世界书 / 历史 / 变量 / 记忆 Agent 工具 | ✅ | ❌ | `createTavernTools`，经 `agent.run.tavernSession` 注入 |
 | OPFS 原子写、journal 恢复、CAS、分支复制 | ✅ | ✅ 聊天持久化 | `fs/atomic.ts`、`core.test.ts`、`tavern-chat.spec.ts`、`startup-recovery.spec.ts` |
@@ -60,6 +61,8 @@
 | Firefox | ✅ | 全部 Playwright 用例通过；CORS 预检需允许 `x-stainless-*` 头 |
 | WebKit (Playwright) | ❌ | `navigator.storage.getDirectory()` 抛 `UnknownError`（microsoft/playwright#18235）。界面显式报「工作区无法加载」并给出重试，不会把读不出的工作区当成空的；依赖 OPFS 的用例跳过，跳过不等于通过 |
 
+
+Solid Glass 玻璃层使用 `oklch()` / `color-mix()`；构建目标为 Chromium / Edge 111、Safari 16.2、Firefox 113。低于此版本的浏览器会丢失玻璃面板的颜色与阴影层。
 具体跑过的用例数见[执行状态](07-execution-status.md)。真机 Safari 仍需单独验证；当前证据不能外推。
 
 ## 4. 数据与隐私

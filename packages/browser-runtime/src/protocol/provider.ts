@@ -1,5 +1,8 @@
-import type { AgentProvider, OpenAiCompatibleProvider } from '@dsc/contracts'
+import type { AgentProvider, OpenAiCompatibleProvider, ReasoningEffort } from '@dsc/contracts'
 import { isRecord } from '@dsc/contracts'
+
+const isReasoningEffort = (value: string): value is ReasoningEffort =>
+  value === 'off' || value === 'low' || value === 'medium' || value === 'high'
 
 const requireString = (record: Readonly<Record<string, unknown>>, field: string): string => {
   const value = record[field]
@@ -30,6 +33,10 @@ export const parseAgentProvider = (value: unknown): AgentProvider => {
     return { kind: 'faux', scenario }
   }
   if (kind === 'openai-compatible') {
+    const reasoningEffort = requireString(value, 'reasoningEffort')
+    if (!isReasoningEffort(reasoningEffort)) {
+      throw new Error(`provider: unknown reasoningEffort "${reasoningEffort}"`)
+    }
     const provider: OpenAiCompatibleProvider = {
       kind,
       baseUrl: requireString(value, 'baseUrl'),
@@ -37,6 +44,7 @@ export const parseAgentProvider = (value: unknown): AgentProvider => {
       model: requireString(value, 'model'),
       temperature: requireNumber(value, 'temperature'),
       maxTokens: requireNumber(value, 'maxTokens'),
+      reasoningEffort,
     }
     if (provider.baseUrl.length === 0 || provider.model.length === 0) {
       throw new Error('provider: baseUrl and model must be non-empty')

@@ -6,6 +6,9 @@
 
 export const PROTOCOL_VERSION = 1 as const
 
+/** How much reasoning a model may spend before it answers. `off` asks for none. */
+export type ReasoningEffort = 'off' | 'low' | 'medium' | 'high'
+
 export interface OpenAiCompatibleProvider {
   readonly kind: 'openai-compatible'
   readonly baseUrl: string
@@ -13,6 +16,7 @@ export interface OpenAiCompatibleProvider {
   readonly model: string
   readonly temperature: number
   readonly maxTokens: number
+  readonly reasoningEffort: ReasoningEffort
 }
 
 /**

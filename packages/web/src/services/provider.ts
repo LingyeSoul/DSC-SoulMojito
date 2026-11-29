@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { AgentProvider } from '@dsc/contracts'
+import type { AgentProvider, ReasoningEffort } from '@dsc/contracts'
 import { logWarn } from './log.js'
 
 /** A saved OpenAI-compatible endpoint. The API key is stored apart from the profile record. */
@@ -11,6 +11,8 @@ export interface ProviderProfile {
   /** Fallback sampling values; a preset's own values take precedence. */
   readonly temperature: number
   readonly maxTokens: number
+  /** Reasoning level sent with this service's requests; `off` asks for none. */
+  readonly reasoningEffort: ReasoningEffort
 }
 
 /** The fields the settings form edits. */
@@ -30,6 +32,12 @@ export interface ActiveProvider {
 
 export const DEFAULT_TEMPERATURE = 0.8
 export const DEFAULT_MAX_TOKENS = 1024
+export const DEFAULT_REASONING_EFFORT: ReasoningEffort = 'off'
+/** Ordered from quietest to deepest; the composer slider maps positions onto this list. */
+export const REASONING_EFFORTS = ['off', 'low', 'medium', 'high'] as const satisfies readonly ReasoningEffort[]
+
+const isReasoningEffort = (value: unknown): value is ReasoningEffort =>
+  typeof value === 'string' && (REASONING_EFFORTS as readonly string[]).includes(value)
 
 const PROFILES_KEY = 'soulmojito:providers'
 const ACTIVE_KEY = 'soulmojito:provider-active'
@@ -97,6 +105,13 @@ const parseProfile = (value: unknown, index: number): ProviderProfile | null => 
     logWarn('providers.profile_malformed', { index })
     return null
   }
+  // Profiles saved before reasoning effort existed carry no field; they start at `off`.
+  const reasoningEffort =
+    'reasoningEffort' in value ? value.reasoningEffort : DEFAULT_REASONING_EFFORT
+  if (!isReasoningEffort(reasoningEffort)) {
+    logWarn('providers.profile_malformed', { index })
+    return null
+  }
   return {
     id: value.id,
     name: value.name,
@@ -104,6 +119,7 @@ const parseProfile = (value: unknown, index: number): ProviderProfile | null => 
     model: value.model,
     temperature: value.temperature,
     maxTokens: value.maxTokens,
+    reasoningEffort,
   }
 }
 
@@ -142,6 +158,7 @@ const migrateLegacyProvider = (): readonly ProviderProfile[] => {
     model: readStorage(LEGACY_KEYS.model)?.trim() || '',
     temperature: DEFAULT_TEMPERATURE,
     maxTokens: DEFAULT_MAX_TOKENS,
+    reasoningEffort: DEFAULT_REASONING_EFFORT,
   }
   const apiKey = readStorage(LEGACY_KEYS.apiKey) ?? ''
   writeStorage(keyOf(legacy.id), apiKey)
@@ -268,6 +285,7 @@ export const toAgentProvider = (active: ActiveProvider): AgentProvider | null =>
     model,
     temperature: active.profile.temperature,
     maxTokens: active.profile.maxTokens,
+    reasoningEffort: active.profile.reasoningEffort,
   }
 }
 
@@ -297,7 +315,11 @@ export const saveProfile = (
   const { profiles, activeId } = useProviders.getState()
   const fields = trimmedInput(input)
   if (id === null) {
-    const created: ProviderProfile = { id: crypto.randomUUID(), ...fields }
+    const created: ProviderProfile = {
+      id: crypto.randomUUID(),
+      ...fields,
+      reasoningEffort: DEFAULT_REASONING_EFFORT,
+    }
     writeStorage(keyOf(created.id), apiKey)
     setStore({ profiles: [...profiles, created], activeId: activeId ?? created.id })
     return created
@@ -314,7 +336,8 @@ export const saveProfile = (
   if (apiKey !== '') {
     writeStorage(keyOf(id), apiKey)
   }
-  const updated: ProviderProfile = { id, ...fields }
+  // Editing endpoint or sampling values must not silently reset the composer's effort choice.
+  const updated: ProviderProfile = { id, ...fields, reasoningEffort: current.reasoningEffort }
   setStore({ profiles: profiles.map((entry) => (entry.id === id ? updated : entry)), activeId })
   return updated
 }
@@ -331,10 +354,24 @@ export const deleteProfile = (id: string): void => {
 
 export const activateProfile = (id: string): void => {
   const { profiles } = useProviders.getState()
-  if (!profiles.some((entry) => entry.id === id)) {
+  if (!profiles.some((profile) => profile.id === id)) {
     throw new Error(`Provider profile "${id}" does not exist`)
   }
   setStore({ profiles, activeId: id })
+}
+
+/** Sets how much reasoning the named service may spend; the choice is per profile. */
+export const setProfileReasoningEffort = (id: string, reasoningEffort: ReasoningEffort): void => {
+  const { profiles, activeId } = useProviders.getState()
+  if (!profiles.some((profile) => profile.id === id)) {
+    throw new Error(`Provider profile "${id}" does not exist`)
+  }
+  setStore({
+    profiles: profiles.map((profile) =>
+      profile.id === id ? { ...profile, reasoningEffort } : profile
+    ),
+    activeId,
+  })
 }
 
 /** Re-reads the key of a profile; the key lives outside the store because it never enters React state. */

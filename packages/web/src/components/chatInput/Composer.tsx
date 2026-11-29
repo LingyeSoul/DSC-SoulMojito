@@ -18,11 +18,11 @@ import {
   useChatStore,
   useDraft,
 } from '../../services/chat/store.js'
-import { openSettings } from '../settings/settingsDialogState.js'
 import { IconStopFill16 } from '../base/icons.js'
-import { IconChevronDown16, IconSend16, IconWand16 } from '../base/icons-extra.js'
+import { IconSend16, IconWand16 } from '../base/icons-extra.js'
 import { IconButton } from '../base/IconButton.js'
 import { AutoGrowTextArea } from './AutoGrowTextArea.js'
+import { ModelPicker } from './ModelPicker.js'
 import styles from './Composer.module.css'
 
 const MIN_ROWS = 1
@@ -102,17 +102,7 @@ export const Composer = () => {
           autoFocus={!isMobile}
         />
         <div className={styles.functionRow}>
-          <button
-            type="button"
-            className={clsx(styles.model, !providerReady && styles.modelMissing)}
-            onClick={() => openSettings('models')}
-            title={active === null ? t('providerMissing') : active.profile.name}
-          >
-            <span className={styles.modelName}>
-              {providerReady && active !== null ? active.profile.model : t('modelMissing')}
-            </span>
-            <IconChevronDown16 />
-          </button>
+          <ModelPicker active={active} providerReady={providerReady} />
           <div className={styles.spacer} />
           <IconButton
             icon={<IconWand16 />}

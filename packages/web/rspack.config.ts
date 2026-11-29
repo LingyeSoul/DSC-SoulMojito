@@ -5,7 +5,8 @@ import { defineConfig } from '@rspack/cli'
 import { rspack, type Configuration } from '@rspack/core'
 
 const dev = process.env.NODE_ENV !== 'production'
-const targets = ['chrome >= 105', 'edge >= 105', 'safari >= 16', 'firefox >= 110']
+// Solid Glass uses oklch() and color-mix(); these are the first versions that support both.
+const targets = ['chrome >= 111', 'edge >= 111', 'safari >= 16.2', 'firefox >= 113']
 const root = path.dirname(fileURLToPath(import.meta.url))
 const { version } = JSON.parse(
   readFileSync(new URL('./package.json', import.meta.url), 'utf8')
@@ -53,6 +54,7 @@ export const createConfig = ({
     // 将 .js 导入路径解析到同名 .ts、.tsx 或 .js 文件
     extensionAlias: { '.js': ['.ts', '.tsx', '.js'] },
     alias: {
+      '@': path.resolve(root, 'src'),
       'node:fs': path.resolve(root, '../browser-runtime/src/shims/node-fs.ts'),
       'node:util': path.resolve(root, '../browser-runtime/src/shims/node-util.ts'),
     },
@@ -69,7 +71,27 @@ export const createConfig = ({
         type: 'javascript/auto',
       },
       { test: /\.module\.css$/, type: 'css/module', use: [cssLoader] },
-      { test: /\.css$/, exclude: /\.module\.css$/, type: 'css', use: [cssLoader] },
+      {
+        // Tailwind and Solid Glass live in one entry; every other stylesheet stays on the
+        // native lightningcss path so the shell's own theme is untouched.
+        test: /src[\\/]app[\\/]ui\.css$/,
+        type: 'css',
+        use: [
+          cssLoader,
+          {
+            loader: 'postcss-loader',
+            options: {
+              postcssOptions: { plugins: [['@tailwindcss/postcss', {}]] },
+            },
+          },
+        ],
+      },
+      {
+        test: /\.css$/,
+        exclude: [/\.module\.css$/, /src[\\/]app[\\/]ui\.css$/],
+        type: 'css',
+        use: [cssLoader],
+      },
       {
         test: /\.(j|t)sx?$/,
         exclude: /[\\/]node_modules[\\/]/,

@@ -60,7 +60,9 @@ test('a stored key is not sent to another host', async ({ page }) => {
     await expect(testId(page, 'model-list')).toHaveCount(1)
     expect(
       other.requests.filter((request) => request.method !== 'OPTIONS')
-    ).toEqual([{ method: 'GET', path: '/v1/models', authorization: 'Bearer key-for-the-other-host' }])
+    ).toEqual([
+      { method: 'GET', path: '/v1/models', authorization: 'Bearer key-for-the-other-host', body: '' },
+    ])
     await testId(page, 'model-profile-form').locator('button[type="submit"]').click()
     await expect(testId(page, 'model-profile-form')).toHaveCount(0)
     await testId(page, 'model-edit').click()
@@ -164,7 +166,7 @@ test('the model list can be fetched before a model or key is chosen', async ({ p
     await expect(modelButton).toBeVisible()
     await expect(testId(page, 'model-model')).not.toHaveAttribute('aria-invalid', 'true')
     expect(endpoint.requests.filter((request) => request.method !== 'OPTIONS')).toEqual([
-      { method: 'GET', path: '/v1/models', authorization: '' },
+      { method: 'GET', path: '/v1/models', authorization: '', body: '' },
     ])
 
     // Picking a fetched model fills the field that used to block the fetch.

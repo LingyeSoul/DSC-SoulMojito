@@ -33,49 +33,6 @@
   flex: 1;
 }
 
-/* The model chip names the endpoint a reply comes from; it opens the model settings. */
-.model {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  max-width: 220px;
-  height: 28px;
-  padding: 0 var(--mo-space-2) 0 var(--mo-space-3);
-  border: none;
-  border-radius: var(--mo-r-pill);
-  background-color: var(--mo-sunken);
-  color: var(--mo-ink-2);
-  font: inherit;
-  font-size: var(--mo-text-sm);
-  cursor: pointer;
-
-  &:hover {
-    background-color: var(--mo-line);
-    color: var(--mo-ink);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--mo-focus-ring);
-    outline-offset: 2px;
-  }
-}
-
-.modelMissing {
-  background-color: var(--mo-rum-soft);
-  color: var(--mo-rum);
-
-  &:hover {
-    background-color: var(--mo-rum-soft);
-    color: var(--mo-rum);
-  }
-}
-
-.modelName {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
 .sendButton {
   display: grid;
   flex-shrink: 0;

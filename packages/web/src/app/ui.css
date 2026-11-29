@@ -1,0 +1,37 @@
+/*
+ * Tailwind and shadcn/ui for the glass surfaces this app borrows from Solid Glass.
+ * Preflight is deliberately not imported: the shell's own resets stay in charge,
+ * and the picker scopes the preflight-sized rules with `.glass-scope`.
+ */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+@import './solid-glass.css';
+
+@source '../components/ui';
+@source '../components/chatInput';
+
+@layer base {
+  .glass-scope,
+  .glass-scope *,
+  .glass-scope *::before,
+  .glass-scope *::after {
+    box-sizing: border-box;
+    border-color: var(--border);
+  }
+
+  /* Preflight is not loaded, so the buttons the registry assumes are reset here.
+     Utilities still win: this sits in the base layer, they sit in utilities. */
+  .glass-scope button {
+    appearance: none;
+    padding: 0;
+    border: 0;
+    background-color: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: inherit;
+    cursor: pointer;
+  }
+}

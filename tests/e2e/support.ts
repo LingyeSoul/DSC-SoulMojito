@@ -53,7 +53,7 @@ export const addModelService = async (page: Page, baseUrl: string, model: string
   await testId(page, 'model-model').fill(model)
   await testId(page, 'model-api-key').fill(apiKey)
   await testId(page, 'model-profile-form').locator('button[type="submit"]').click()
-  await expect(testId(page, 'model-profile')).toHaveCount(1)
+  await expect(testId(page, 'model-profile').first()).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(testId(page, 'model-profile-form')).toHaveCount(0)
 }
@@ -82,6 +82,7 @@ export interface SeenRequest {
   readonly method: string
   readonly path: string
   readonly authorization: string
+  readonly body: string
 }
 
 export interface StandInEndpoint {
@@ -125,18 +126,27 @@ const streamReply = async (response: ServerResponse): Promise<void> => {
   response.end(`${completionChunk({}, 'stop')}data: [DONE]\n\n`)
 }
 
+const readRequestBody = async (request: IncomingMessage): Promise<string> => {
+  const chunks: Buffer[] = []
+  for await (const chunk of request) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk))
+  }
+  return Buffer.concat(chunks).toString('utf8')
+}
+
 /**
  * A stand-in for an endpoint on another host. It answers the model list and chat completions,
- * streaming the reply slowly, and records every request with the key it was sent.
+ * streaming the reply slowly, and records every request with its key and body.
  */
 export const startEndpoint = (): Promise<StandInEndpoint> => {
   const requests: SeenRequest[] = []
-  const server: Server = createServer((request: IncomingMessage, response: ServerResponse) => {
+  const server: Server = createServer(async (request: IncomingMessage, response: ServerResponse) => {
     const path = request.url ?? ''
     requests.push({
       method: request.method ?? '',
       path,
       authorization: request.headers.authorization ?? '',
+      body: await readRequestBody(request),
     })
     if (request.method === 'OPTIONS') {
       // The client asks for its own headers (the model SDK sends several); whatever it asks for is allowed.
