@@ -1,0 +1,218 @@
+.message {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-1);
+  padding: var(--mo-space-3) 0;
+}
+
+.pending {
+  opacity: 0.92;
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-space-2);
+}
+
+.name {
+  font-size: var(--mo-text-md);
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--mo-ink);
+}
+
+.time {
+  margin-left: auto;
+  font-family: var(--mo-font-display);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--mo-text-xs);
+  line-height: var(--mo-leading);
+  color: var(--mo-ink-3);
+}
+
+.body {
+  position: relative;
+}
+
+/* The reply itself is long-form prose. */
+.prose {
+  font-size: var(--mo-text-lg);
+  line-height: var(--mo-leading-reading);
+  color: var(--mo-ink);
+}
+
+/* The user's words sit in a warm bubble on the right: the one place rum appears in a chat. */
+.user {
+  align-items: flex-end;
+}
+
+.bubble {
+  max-width: min(82%, 600px);
+  padding: 10px 14px;
+  border-radius: var(--mo-r-lg);
+  border-bottom-right-radius: var(--mo-r-sm);
+  background-color: var(--mo-rum-soft);
+  font-size: var(--mo-text-md);
+  line-height: 1.65;
+  color: var(--mo-ink);
+  overflow-wrap: anywhere;
+}
+
+.bubble :global(.ds-markdown) {
+  font-size: var(--mo-text-md);
+  line-height: 1.65;
+}
+
+/* Narrator lines stay quiet and centred. */
+.system {
+  align-items: center;
+  padding: var(--mo-space-2) 0;
+}
+
+.system .body {
+  max-width: 80%;
+  font-size: var(--mo-text-md);
+  font-style: italic;
+  line-height: var(--mo-leading);
+  text-align: center;
+  color: var(--mo-ink-2);
+}
+
+.hiddenBar {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-space-2);
+  padding: var(--mo-space-2) var(--mo-space-3);
+  border: 1px dashed var(--mo-line-strong);
+  border-radius: var(--mo-r-md);
+  font-size: var(--mo-text-sm);
+  line-height: var(--mo-leading);
+  color: var(--mo-ink-3);
+}
+
+.hiddenBar > span {
+  flex: 1;
+}
+
+.hiddenNote {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-space-2);
+  font-size: var(--mo-text-xs);
+  line-height: var(--mo-leading);
+  color: var(--mo-ink-3);
+}
+
+.hiddenAction {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--mo-mint);
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--mo-focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+.reasoningTitle {
+  font-size: var(--mo-text-sm);
+  color: var(--mo-ink-3);
+}
+
+.reasoningLive {
+  color: var(--mo-mint);
+}
+
+.reasoningBody {
+  margin-bottom: var(--mo-space-2);
+  padding: var(--mo-space-2) var(--mo-space-3);
+  border-left: 2px solid var(--mo-line-strong);
+  border-radius: 0 var(--mo-r-sm) var(--mo-r-sm) 0;
+  background-color: var(--mo-sunken);
+  font-size: var(--mo-text-sm);
+  line-height: var(--mo-leading);
+  color: var(--mo-ink-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A mint caret follows the text while it streams. */
+.streaming :global(.ds-markdown) > :last-child::after {
+  content: '';
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.15em;
+  background-color: var(--mo-mint);
+  animation: caret 1s steps(2, start) infinite;
+}
+
+@keyframes caret {
+  to {
+    visibility: hidden;
+  }
+}
+
+.waiting {
+  display: inline-flex;
+  gap: 5px;
+  padding: 10px 0;
+
+  span {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: var(--mo-ink-3);
+    animation: pulse 1.2s ease-in-out infinite;
+
+    &:nth-child(2) {
+      animation-delay: 0.2s;
+    }
+
+    &:nth-child(3) {
+      animation-delay: 0.4s;
+    }
+  }
+}
+
+@keyframes pulse {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+
+  40% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-2);
+
+  > div:first-child {
+    border: 1px solid var(--mo-line-strong);
+  }
+}
+
+.editorActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--mo-space-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .streaming :global(.ds-markdown) > :last-child::after,
+  .waiting span {
+    animation: none;
+  }
+}

@@ -68,7 +68,7 @@ describe('browser plugin context', () => {
       chatId,
       userName: 'User',
       preset: DEFAULT_PRESET_NAME,
-      world: '',
+      worlds: [],
       greetingIndex: 0,
     })
 

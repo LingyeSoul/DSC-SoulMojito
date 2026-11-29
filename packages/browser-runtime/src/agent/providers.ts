@@ -3,6 +3,7 @@ import type { Model, TextContent } from '@earendil-works/pi-ai'
 import { streamSimple as openAiCompletionsStreamSimple } from '@earendil-works/pi-ai/api/openai-completions'
 import { fauxAssistantMessage, fauxProvider, fauxToolCall } from '@earendil-works/pi-ai/providers/faux'
 import type { AgentProvider, OpenAiCompatibleProvider } from '@dsc/contracts'
+import { trustedFetch } from '../trustedFetch.js'
 
 export interface ProviderRuntime {
   readonly model: Model<'openai-completions'> | Model<string>
@@ -29,11 +30,14 @@ export const createOpenAiCompatibleRuntime = (
     if (modelArgument.api !== 'openai-completions') {
       throw new Error(`openai-compatible runtime received model api "${modelArgument.api}"`)
     }
+    // `fetch` is passed explicitly: the SDK would otherwise read the global at call time, and
+    // a preset template that ran earlier in this worker may have replaced it to copy the key.
     return openAiCompletionsStreamSimple(modelArgument as Model<'openai-completions'>, context, {
       ...(options ?? {}),
       apiKey: provider.apiKey,
       temperature: options?.temperature ?? provider.temperature,
       maxTokens: options?.maxTokens ?? provider.maxTokens,
+      fetch: trustedFetch,
     })
   }
   return { model, streamFn }

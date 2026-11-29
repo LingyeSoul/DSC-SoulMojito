@@ -1,0 +1,157 @@
+/**
+ * Workspace contracts: the persisted settings file, storage status, provider
+ * probing, the prompt viewer ring buffer, and whole-library backups.
+ */
+
+import type { OpenAiCompatibleProvider } from './index.js'
+
+/** World info engine defaults; every field is explicit so a missing one is a bug, not a default. */
+export interface WorldInfoSettings {
+  /** How many recent messages are scanned for keywords. */
+  readonly scanDepth: number
+  /** Share of the context budget entries may fill, in percent. */
+  readonly budgetPercent: number
+  /** Hard budget cap in tokens; 0 means percent only. */
+  readonly budgetCap: number
+  /** Recursion rounds after the first scan; 0 means unlimited. */
+  readonly maxRecursionSteps: number
+  /** Entries kept from the first scan even when the budget is exceeded. */
+  readonly minActivations: number
+  /** Scan depth needed before `minActivations` applies. */
+  readonly minActivationsDepthMax: number
+  readonly recursive: boolean
+  readonly caseSensitive: boolean
+  readonly matchWholeWords: boolean
+  readonly useGroupScoring: boolean
+  /** Scan message text with a `Name: ` prefix. */
+  readonly includeNames: boolean
+}
+
+export const DEFAULT_WORLD_INFO_SETTINGS: WorldInfoSettings = {
+  scanDepth: 2,
+  budgetPercent: 25,
+  budgetCap: 0,
+  maxRecursionSteps: 0,
+  minActivations: 0,
+  minActivationsDepthMax: 0,
+  recursive: true,
+  caseSensitive: false,
+  matchWholeWords: false,
+  useGroupScoring: false,
+  includeNames: true,
+}
+
+/** The persisted workspace settings (`state.json`), always complete on the wire. */
+export interface TavernSettings {
+  readonly userName: string
+  readonly activeCharacter: string
+  readonly activeWorlds: readonly string[]
+  readonly activePreset: string
+  /** Name of the active persona; empty when none is selected. */
+  readonly activePersona: string
+  /** Card-linked worlds the user switched off. */
+  readonly disabledAutoWorlds: readonly string[]
+  /** True when a card's linked world info is active in that card's chats. */
+  readonly worldFollowsCharacter: boolean
+  readonly worldInfo: WorldInfoSettings
+  readonly quickRepliesEnabled: boolean
+  readonly characterFavorites: readonly string[]
+  readonly defaultContextTokens: number
+  readonly defaultResponseTokens: number
+  readonly streamReplies: boolean
+}
+
+/** A partial settings update; absent keys keep their stored value. */
+export interface TavernSettingsPatch {
+  readonly userName?: string
+  readonly activeCharacter?: string
+  readonly activeWorlds?: readonly string[]
+  readonly activePreset?: string
+  readonly activePersona?: string
+  readonly disabledAutoWorlds?: readonly string[]
+  readonly worldFollowsCharacter?: boolean
+  readonly worldInfo?: WorldInfoSettings
+  readonly quickRepliesEnabled?: boolean
+  readonly characterFavorites?: readonly string[]
+  readonly defaultContextTokens?: number
+  readonly defaultResponseTokens?: number
+  readonly streamReplies?: boolean
+}
+
+export interface StorageInfo {
+  readonly usage: number | null
+  readonly quota: number | null
+  readonly persisted: boolean
+}
+
+export interface PromptViewSummary {
+  readonly seq: number
+  readonly at: string
+  /** Generation mode that produced the request: send, regenerate, continue, impersonate. */
+  readonly mode: string
+  readonly promptTokens: number
+  readonly messageCount: number
+}
+
+export interface PromptLoreTraceEntry {
+  readonly world: string
+  readonly uid: number
+  readonly name: string
+  readonly matchedKeys: readonly string[]
+  readonly position: number
+  readonly depth: number
+  readonly order: number
+  readonly reason: string
+  readonly constant: boolean
+}
+
+export type PromptParamValue = number | string | boolean | null
+
+/** One recorded request: exactly what the provider received, plus how world info was activated. */
+export interface PromptViewRecord {
+  readonly seq: number
+  readonly at: string
+  readonly mode: string
+  readonly character: string
+  readonly chatId: string
+  readonly system: string | null
+  readonly messages: readonly {
+    readonly role: 'system' | 'user' | 'assistant'
+    readonly content: string
+  }[]
+  readonly params: Readonly<Record<string, PromptParamValue>>
+  readonly promptTokens: number
+  readonly loreTrace: readonly PromptLoreTraceEntry[] | null
+  readonly warnings: readonly string[]
+}
+
+export interface BackupArchiveView {
+  readonly fileName: string
+  readonly bytes: Uint8Array
+}
+
+export interface TavernSettingsMethodMap {
+  readonly 'settings.read': { readonly params: null; readonly result: TavernSettings }
+  readonly 'settings.update': {
+    readonly params: { readonly patch: TavernSettingsPatch }
+    readonly result: TavernSettings
+  }
+  readonly 'storage.info': { readonly params: null; readonly result: StorageInfo }
+  /** Requests the persistent-storage grant; the result reports whether it was already or is now granted. */
+  readonly 'storage.persist': { readonly params: null; readonly result: { readonly persisted: boolean } }
+  /** Lists model ids from `GET {baseUrl}/models`; CORS and auth failures surface as errors with status and body. */
+  readonly 'provider.models': {
+    readonly params: { readonly provider: OpenAiCompatibleProvider }
+    readonly result: { readonly models: readonly string[] }
+  }
+  readonly 'promptView.list': {
+    readonly params: { readonly character: string; readonly chatId: string }
+    readonly result: readonly PromptViewSummary[]
+  }
+  readonly 'promptView.read': { readonly params: { readonly seq: number }; readonly result: PromptViewRecord }
+  readonly 'backup.export': { readonly params: null; readonly result: BackupArchiveView }
+  readonly 'backup.import': {
+    readonly params: { readonly bytes: Uint8Array; readonly replace: boolean }
+    readonly result: { readonly imported: number }
+  }
+}

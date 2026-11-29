@@ -1,0 +1,22 @@
+.track {
+  overflow: hidden;
+  width: 100%;
+  height: 6px;
+  border-radius: var(--mo-r-pill);
+  background-color: var(--mo-line);
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background-color: var(--mo-mint);
+  transform-origin: left center;
+  transition: transform var(--mo-dur) ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fill {
+    transition: none;
+  }
+}

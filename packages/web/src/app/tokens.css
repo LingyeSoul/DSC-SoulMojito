@@ -1,0 +1,151 @@
+/*
+ * SoulMojito design tokens.
+ *
+ * Colour tokens come in two sets: light on `body`, dark wherever `data-ds-dark-theme` is set
+ * (app/theme.ts toggles that attribute on <body>; the design kit also sets it on a nested
+ * wrapper, and `data-ds-theme="light"` pins a subtree back to light). Everything else is
+ * theme independent and lives on :root.
+ *
+ * Numerals in counters, timestamps and stats use:
+ *   font-family: var(--mo-font-display); font-variant-numeric: tabular-nums;
+ */
+
+/* ---------- Light ---------- */
+
+body,
+[data-ds-theme='light'] {
+  /* Surfaces, from the app background up to the most raised step */
+  --mo-canvas: #f2f5f1;
+  --mo-surface: #ffffff;
+  --mo-sunken: #e8ede8;
+  --mo-raised: #fafbf9;
+
+  /* Ink: >= 7:1 / 4.5:1 / 4.5:1 on every surface */
+  --mo-ink: #15201b;
+  --mo-ink-2: #3d4c44;
+  --mo-ink-3: #5d6d64;
+
+  /* Lines: line decorates, line-strong outlines controls (>= 3:1 on every surface) */
+  --mo-line: #d6ded8;
+  --mo-line-strong: #798a80;
+
+  /* Mint: primary action, links, selection, focus */
+  --mo-mint: #1d7657;
+  --mo-mint-hover: #19654b;
+  --mo-on-mint: #ffffff;
+  --mo-mint-soft: #dcefe5;
+
+  /* Lime: the single highlight. Fill only, always with --mo-on-lime on top */
+  --mo-lime: #8fd14f;
+  --mo-on-lime: #15201b;
+
+  /* Rum: the user's side, and warnings */
+  --mo-rum: #a2561a;
+  --mo-rum-soft: #f6e7d6;
+
+  /* Danger */
+  --mo-danger: #b3261e;
+  --mo-danger-soft: #fbe9e7;
+
+  /* 2px outline, 2px offset. Declared on both sets so a nested wrapper re-resolves it. */
+  --mo-focus-ring: var(--mo-mint);
+
+  --mo-scrim: rgba(21, 32, 27, 0.45);
+  /* Text and icons drawn over a scrim or a photo overlay. Never a themed ink. */
+  --mo-on-scrim: #ffffff;
+
+  --mo-shadow-pop:
+    0 1px 2px rgba(21, 32, 27, 0.08),
+    0 8px 24px rgba(21, 32, 27, 0.12);
+}
+
+/* ---------- Dark ---------- */
+
+[data-ds-dark-theme] {
+  --mo-canvas: #111815;
+  --mo-surface: #17201c;
+  --mo-sunken: #0d1310;
+  --mo-raised: #1c2621;
+
+  --mo-ink: #e7efea;
+  --mo-ink-2: #aebdb4;
+  --mo-ink-3: #8a9a90;
+
+  --mo-line: #26312b;
+  --mo-line-strong: #66786e;
+
+  --mo-mint: #4cc08f;
+  --mo-mint-hover: #63d0a2;
+  --mo-on-mint: #0c1410;
+  --mo-mint-soft: #1b3a2e;
+
+  --mo-lime: #8fd14f;
+  --mo-on-lime: #0c1410;
+
+  --mo-rum: #e3a566;
+  --mo-rum-soft: #3a2a1b;
+
+  --mo-danger: #f28b82;
+  --mo-danger-soft: #3b1f1d;
+
+  --mo-focus-ring: var(--mo-mint);
+
+  --mo-scrim: rgba(0, 0, 0, 0.6);
+
+  --mo-shadow-pop:
+    0 1px 2px rgba(0, 0, 0, 0.4),
+    0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+/* ---------- Theme independent ---------- */
+
+:root {
+  /* Typography */
+  --mo-font-ui:
+    system-ui, -apple-system, 'Segoe UI', Roboto, 'PingFang SC', 'HarmonyOS Sans SC', 'MiSans',
+    'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif;
+  --mo-font-display:
+    'Fraunces Variable', 'Songti SC', 'Noto Serif CJK SC', 'Source Han Serif SC', Georgia, serif;
+  --mo-font-code:
+    Menlo, Monaco, Consolas, 'Cascadia Mono', 'Ubuntu Mono', 'DejaVu Sans Mono', 'Liberation Mono',
+    'JetBrains Mono', 'Fira Code', Cousine, 'Roboto Mono', 'Courier New', Courier, sans-serif,
+    system-ui;
+
+  /* Type scale. 12px is the floor: nothing renders smaller */
+  --mo-text-xs: 12px;
+  --mo-text-sm: 13px;
+  --mo-text-md: 14px;
+  --mo-text-lg: 16px;
+  --mo-text-xl: 18px;
+  --mo-text-2xl: 20px;
+  --mo-text-3xl: 24px;
+  --mo-text-4xl: 32px;
+
+  --mo-leading-tight: 1.3; /* headings */
+  --mo-leading: 1.5; /* UI */
+  --mo-leading-reading: 1.75; /* long-form prose */
+
+  /* Shape */
+  --mo-r-sm: 6px; /* small controls */
+  --mo-r-md: 10px; /* inputs, menus */
+  --mo-r-lg: 14px; /* cards, dialogs */
+  --mo-r-pill: 999px;
+
+  /* Space, 4px grid */
+  --mo-space-1: 4px;
+  --mo-space-2: 8px;
+  --mo-space-3: 12px;
+  --mo-space-4: 16px;
+  --mo-space-5: 20px;
+  --mo-space-6: 24px;
+  --mo-space-7: 32px;
+  --mo-space-8: 40px;
+
+  /* Motion: state feedback only, never entrance decoration */
+  --mo-dur: 160ms;
+
+  /* Layout */
+  --mo-sidebar-width: 272px;
+  --mo-panel-width: 320px;
+  --mo-reading-width: 720px;
+}

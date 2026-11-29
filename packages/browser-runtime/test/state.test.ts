@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest'
+import { DEFAULT_WORLD_INFO_SETTINGS } from '@dsc/contracts'
+import { createAtomicWriter } from '../src/fs/atomic.js'
+import { createMemoryFs, createMemoryLockManager } from '../src/fs/memory.js'
+import {
+  decodeTavernState,
+  defaultTavernState,
+  patchTavernState,
+  readTavernState,
+  StateFormatError,
+} from '../src/tavern/state.js'
+import type { TavernContext } from '../src/tavern/store.js'
+
+const encoder = new TextEncoder()
+
+const createContext = async (stateJson: string | null): Promise<TavernContext> => {
+  const fs = createMemoryFs()
+  await fs.mkdir('dsc')
+  const writer = createAtomicWriter({ fs, lockManager: createMemoryLockManager(), tabId: 'state-test' })
+  if (stateJson !== null) {
+    await fs.writeFile('dsc/state.json', encoder.encode(stateJson))
+  }
+  return { fs, writer, root: 'dsc' }
+}
+
+describe('tavern state', () => {
+  it('returns the defaults for a workspace without a settings file', async () => {
+    expect(await readTavernState(await createContext(null))).toEqual(defaultTavernState())
+    expect(defaultTavernState().worldInfo).toEqual(DEFAULT_WORLD_INFO_SETTINGS)
+  })
+
+  it('migrates the single world of older builds into the world list', () => {
+    const state = decodeTavernState(encoder.encode(JSON.stringify({ userName: 'Ada', activeWorld: 'Lore' })))
+    expect(state.userName).toBe('Ada')
+    expect(state.activeWorlds).toEqual(['Lore'])
+    expect(decodeTavernState(encoder.encode('{"activeWorlds":["A","B"]}')).activeWorlds).toEqual(['A', 'B'])
+  })
+
+  it('ignores unknown keys and fills absent fields with defaults', () => {
+    const state = decodeTavernState(encoder.encode('{"futureKey":{"x":1},"streamReplies":false}'))
+    expect(state.streamReplies).toBe(false)
+    expect(state.worldFollowsCharacter).toBe(true)
+  })
+
+  it('fails with the offending field instead of resetting a mistyped value', () => {
+    expect(() => decodeTavernState(encoder.encode('{"userName":42}'))).toThrow(StateFormatError)
+    try {
+      decodeTavernState(encoder.encode('{"worldInfo":{"scanDepth":"deep"}}'))
+    } catch (error) {
+      expect(error).toBeInstanceOf(StateFormatError)
+      expect((error as StateFormatError).field).toBe('worldInfo.scanDepth')
+    }
+    expect(() => decodeTavernState(encoder.encode('[]'))).toThrow(StateFormatError)
+    expect(() => decodeTavernState(encoder.encode('not json'))).toThrow('not valid JSON')
+  })
+
+  it('patches only the given fields and persists the merged result', async () => {
+    const ctx = await createContext('{"userName":"Ada","activePreset":"Default"}')
+    const patched = await patchTavernState(ctx, { activeWorlds: ['A'], defaultResponseTokens: 2048 })
+    expect(patched.userName).toBe('Ada')
+    expect(patched.activePreset).toBe('Default')
+    expect(patched.activeWorlds).toEqual(['A'])
+    expect(patched.defaultResponseTokens).toBe(2048)
+    const reread = await readTavernState(ctx)
+    expect(reread.activeWorlds).toEqual(['A'])
+    expect(reread.userName).toBe('Ada')
+  })
+
+  it('keeps the legacy single-world key in sync for readers that predate the list', async () => {
+    const ctx = await createContext(null)
+    const patched = await patchTavernState(ctx, { activeWorlds: ['A', 'B'] })
+    expect(patched.activeWorld).toBe('A')
+    expect((await patchTavernState(ctx, { activeWorlds: [] })).activeWorld).toBe('')
+  })
+})

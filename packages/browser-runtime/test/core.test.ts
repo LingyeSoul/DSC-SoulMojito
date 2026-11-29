@@ -76,6 +76,28 @@ describe('atomic writer', () => {
     expect(decoder.decode(await fs.readFile(target))).toBe('{"recovered":true}')
     expect(await fs.readdir('probe')).toEqual(['chat.jsonl'])
   })
+
+  it('clears a journal left empty by an interrupted write and leaves the target as it was', async () => {
+    const { fs, writer } = await createHarness()
+    const target = 'probe/card.json'
+    await writer.write(target, encoder.encode('before'))
+    // The page went away after the journal's entry was created and before its content was written.
+    await fs.writeFile(`${target}.tmp.crash.1`, new Uint8Array())
+    await fs.writeFile(`${target}.journal`, new Uint8Array())
+    const report = await writer.recover('probe')
+    expect(report.corrupt).toEqual([])
+    expect(report.cleaned).toEqual([`${target}.journal`, `${target}.tmp.crash.1`])
+    expect(decoder.decode(await fs.readFile(target))).toBe('before')
+    expect(await fs.readdir('probe')).toEqual(['card.json'])
+  })
+
+  it('still reports a journal whose content cannot be read as corrupt', async () => {
+    const { fs, writer } = await createHarness()
+    await fs.writeFile('probe/card.json.journal', encoder.encode('not a journal'))
+    const report = await writer.recover('probe')
+    expect(report.corrupt).toEqual(['probe/card.json.journal'])
+    expect(await fs.readdir('probe')).toEqual(['card.json.journal'])
+  })
 })
 
 describe('chat store', () => {

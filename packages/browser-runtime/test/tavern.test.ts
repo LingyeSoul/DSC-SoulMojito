@@ -85,7 +85,7 @@ describe('browser tavern store', () => {
       chatId: 'test-chat.jsonl',
       userName: 'Tester',
       preset: DEFAULT_PRESET_NAME,
-      world: 'TestWorld',
+      worlds: ['TestWorld'],
       greetingIndex: 0,
     })
     expect(log.messages).toHaveLength(1)

@@ -87,7 +87,7 @@ describe('roleplay tools', () => {
       chatId: 'tools-chat.jsonl',
       userName: 'Tester',
       preset: DEFAULT_PRESET_NAME,
-      world: 'ToolWorld',
+      worlds: ['ToolWorld'],
       greetingIndex: 0,
     })
     await appendMessage(ctx, {

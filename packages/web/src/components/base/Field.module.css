@@ -1,0 +1,25 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-1);
+  width: 100%;
+  box-sizing: border-box;
+  color: var(--mo-ink);
+  font-size: var(--mo-text-md);
+  line-height: var(--mo-leading);
+}
+
+.label {
+  font-weight: 500;
+  color: var(--mo-ink);
+}
+
+.message {
+  font-size: var(--mo-text-sm);
+  line-height: var(--mo-leading);
+  color: var(--mo-ink-3);
+}
+
+.error {
+  color: var(--mo-danger);
+}

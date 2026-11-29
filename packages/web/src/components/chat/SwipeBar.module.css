@@ -1,0 +1,18 @@
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  margin-right: var(--mo-space-1);
+  padding-right: var(--mo-space-2);
+  border-right: 1px solid var(--mo-line);
+}
+
+.counter {
+  min-width: 44px;
+  font-family: var(--mo-font-display);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--mo-text-sm);
+  text-align: center;
+  color: var(--mo-ink-2);
+  user-select: none;
+}

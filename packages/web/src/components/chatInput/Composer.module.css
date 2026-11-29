@@ -1,0 +1,129 @@
+.composer {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--mo-reading-width);
+  margin: 0 auto;
+  padding: 0 var(--mo-space-4);
+}
+
+.box {
+  border: 1px solid var(--mo-line-strong);
+  border-radius: var(--mo-r-lg);
+  background-color: var(--mo-surface);
+  cursor: text;
+  transition: border-color var(--mo-dur) ease;
+
+  &:focus-within {
+    border-color: var(--mo-mint);
+  }
+}
+
+.boxBusy {
+  border-color: var(--mo-line);
+}
+
+.functionRow {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-space-1);
+  padding: 0 var(--mo-space-2) var(--mo-space-2) var(--mo-space-3);
+}
+
+.spacer {
+  flex: 1;
+}
+
+/* The model chip names the endpoint a reply comes from; it opens the model settings. */
+.model {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 220px;
+  height: 28px;
+  padding: 0 var(--mo-space-2) 0 var(--mo-space-3);
+  border: none;
+  border-radius: var(--mo-r-pill);
+  background-color: var(--mo-sunken);
+  color: var(--mo-ink-2);
+  font: inherit;
+  font-size: var(--mo-text-sm);
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--mo-line);
+    color: var(--mo-ink);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mo-focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+.modelMissing {
+  background-color: var(--mo-rum-soft);
+  color: var(--mo-rum);
+
+  &:hover {
+    background-color: var(--mo-rum-soft);
+    color: var(--mo-rum);
+  }
+}
+
+.modelName {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sendButton {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-left: var(--mo-space-1);
+  border: none;
+  border-radius: 50%;
+  background-color: var(--mo-mint);
+  color: var(--mo-on-mint);
+  cursor: pointer;
+  transition:
+    background-color var(--mo-dur) ease,
+    opacity var(--mo-dur) ease;
+
+  &:hover:not(:disabled) {
+    background-color: var(--mo-mint-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mo-focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+.sendDisabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.stopping {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.caveat {
+  margin: var(--mo-space-2) 0 0;
+  font-size: var(--mo-text-xs);
+  line-height: var(--mo-leading);
+  text-align: center;
+  color: var(--mo-ink-3);
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .box,
+  .sendButton {
+    transition: none;
+  }
+}

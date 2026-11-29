@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('React 19 shell mounts without runtime errors', async ({ page }) => {
+test('the shell mounts without runtime errors', async ({ page, browserName }) => {
   const pageErrors: string[] = []
   page.on('pageerror', (error) => {
     pageErrors.push(error.message)
@@ -8,7 +8,15 @@ test('React 19 shell mounts without runtime errors', async ({ page }) => {
 
   await page.goto('/')
 
-  await expect(page).toHaveTitle(/API 使用 demo/)
-  await expect(page.locator('#root')).not.toBeEmpty()
+  await expect(page).toHaveTitle('SoulMojito')
+  if (browserName === 'webkit') {
+    // Playwright WebKit has no working OPFS (microsoft/playwright#18235). The shell must then say
+    // so and offer a retry, never pass an unreadable workspace off as an empty one.
+    await expect(page.getByRole('alert')).toBeVisible()
+    await expect(page.getByTestId('workspace-retry')).toBeVisible()
+  } else {
+    // The empty workspace offers the first action: importing a character card.
+    await expect(page.getByTestId('import-character-primary')).toBeVisible()
+  }
   await expect.poll(() => pageErrors).toEqual([])
 })

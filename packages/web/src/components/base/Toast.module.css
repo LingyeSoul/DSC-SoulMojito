@@ -1,34 +1,37 @@
+/* Toasts sit above the composer: near the control that raised them, clear of the message the reader is on. */
 .toast {
   position: fixed;
-  top: calc(40px + env(safe-area-inset-top));
   right: 0;
+  bottom: calc(112px + env(safe-area-inset-bottom));
   left: 0;
   z-index: 2000;
   box-sizing: border-box;
   width: fit-content;
   max-width: min(calc(100vw - 28px), 480px);
   margin: 0 auto;
-  padding: 12px 18px;
-  border-radius: 12px;
-  border: 1px solid var(--dsw-alias-border-inverted);
-  font-size: 14px;
-  line-height: 22px;
+  padding: var(--mo-space-2) var(--mo-space-4);
+  border: 1px solid var(--mo-line);
+  border-radius: var(--mo-r-md);
+  background-color: var(--mo-raised);
+  box-shadow: var(--mo-shadow-pop);
+  color: var(--mo-ink);
+  font-size: var(--mo-text-md);
+  line-height: var(--mo-leading);
   text-align: center;
-  word-break: break-word;
-  white-space: pre-wrap;
-  color: var(--dsw-static-neutral-100);
-  background-color: var(--dsw-alias-toast-bg);
-  box-shadow:
-    0 0 4px 2px rgba(0, 0, 0, 0.04),
-    0 4px 16px 0 rgba(0, 0, 0, 0.1);
-  animation: enter 0.2s var(--ds-ease-in-out);
+  overflow-wrap: anywhere;
   pointer-events: none;
+  animation: enter var(--mo-dur) ease;
 }
 
-/* 带图标时图标在左、文字左对齐，整体仍居中 */
+/* With an icon the icon leads and the text is left-aligned; the whole toast still centres. */
 .error {
   display: flex;
   text-align: left;
+}
+
+/* Several notes sent as one message keep their line breaks. */
+.content {
+  white-space: pre-line;
 }
 
 .icon {
@@ -36,15 +39,15 @@
   flex-shrink: 0;
   width: 16px;
   height: 16px;
-  margin-right: 7px;
-  /* 与首行文字居中：(22 - 16) / 2 */
+  /* Centred on the first text line: (22 - 16) / 2. */
   margin-top: 3px;
-  color: var(--dsw-alias-state-error-primary);
+  margin-right: 7px;
+  color: var(--mo-danger);
 }
 
-/* 整条提示不拦截点击，只有链接可点 */
+/* The toast itself never takes a click; only the link can be followed. */
 .link {
-  color: var(--dsw-static-blue-400);
+  color: var(--mo-mint);
   text-decoration: none;
   pointer-events: auto;
 
@@ -56,6 +59,12 @@
 @keyframes enter {
   from {
     opacity: 0;
-    transform: translateY(-8px);
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
   }
 }

@@ -1,0 +1,77 @@
+import { useRef, type KeyboardEvent, type ReactNode } from 'react'
+import clsx from 'clsx'
+import { ALL_ARROW_KEYS, rovingIndex } from './roving.js'
+import focus from './focusRing.module.css'
+import styles from './SegmentedControl.module.css'
+
+export type SegmentOption<T extends string> = {
+  readonly value: T
+  readonly label: ReactNode
+}
+
+export type SegmentedControlProps<T extends string> = {
+  readonly options: ReadonlyArray<SegmentOption<T>>
+  readonly value: T
+  readonly onChange: (value: T) => void
+  readonly ariaLabel: string
+  readonly size: 's' | 'm'
+  readonly disabled: boolean
+}
+
+/**
+ * Mutually exclusive choices shown side by side, as a radio group. One tab stop: arrow keys
+ * move the selection together with the focus.
+ */
+export const SegmentedControl = <T extends string>({
+  options,
+  value,
+  onChange,
+  ariaLabel,
+  size,
+  disabled,
+}: SegmentedControlProps<T>) => {
+  const groupRef = useRef<HTMLDivElement>(null)
+  const hasSelection = options.some((option) => option.value === value)
+
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const target = rovingIndex(event.key, index, options.length, ALL_ARROW_KEYS)
+    if (target < 0) {
+      return
+    }
+    event.preventDefault()
+    const option = options[target]
+    if (option === undefined) {
+      return
+    }
+    onChange(option.value)
+    groupRef.current?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[target]?.focus()
+  }
+
+  return (
+    <div
+      ref={groupRef}
+      role="radiogroup"
+      aria-label={ariaLabel}
+      className={clsx(styles.group, styles[size])}
+    >
+      {options.map((option, index) => {
+        const selected = option.value === value
+        return (
+          <button
+            key={option.value}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            tabIndex={selected || (!hasSelection && index === 0) ? 0 : -1}
+            disabled={disabled}
+            className={clsx(styles.option, selected && styles.selected, focus.ring)}
+            onClick={() => onChange(option.value)}
+            onKeyDown={(event) => onKeyDown(event, index)}
+          >
+            {option.label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}

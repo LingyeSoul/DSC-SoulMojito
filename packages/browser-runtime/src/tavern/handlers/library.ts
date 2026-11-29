@@ -1,0 +1,527 @@
+/**
+ * Library handlers: the first-frame bootstrap, characters, world info, presets,
+ * personas, regex scripts, quick replies and workspace settings.
+ */
+
+import { detectPresetKind, parsePreset } from '@dsh-soulmojito/format'
+import type { CharacterSummary, PresetView, TavernParams, WorldView } from '@dsc/contracts'
+import type { Decoder } from '../../protocol/decode.js'
+import {
+  array,
+  boolean,
+  bytes,
+  decode,
+  integer,
+  nonEmptyString,
+  nullable,
+  numberBetween,
+  object,
+  partial,
+  raw,
+  rawObject,
+  string,
+} from '../../protocol/decode.js'
+import { renamePinnedWorld, renamePreset, replaceName } from '../asset-links.js'
+import {
+  characterAvatarRevision,
+  characterCardInputSchema,
+  createCharacterCard,
+  deleteCharacterCard,
+  duplicateCharacterCard,
+  importCharacterCard,
+  readCharacterAvatar,
+  relinkCharacterWorlds,
+  restoreCharacterOriginal,
+  setCharacterAvatar,
+  updateCharacterCard,
+} from '../characters.js'
+import { freeNumberedName } from '../naming.js'
+import { hasOriginalSnapshot, readOriginalSnapshot } from '../originals.js'
+import {
+  activatePersona,
+  createPersona,
+  deletePersona,
+  importPersonaPng,
+  listPersonas,
+  personaSchema,
+  readPersonaAvatar,
+  setPersonaAvatar,
+  updatePersona,
+} from '../personas.js'
+import { presetBodySchema, toPresetDetailView, toUpdatedPresetFile } from '../preset-format.js'
+import { ensureDefaultPreset } from '../preset-setup.js'
+import { listProviderModels, modelsUrlOf, openAiCompatibleProviderSchema } from '../provider-probe.js'
+import { trustedFetch } from '../../trustedFetch.js'
+import { quickRepliesSaveSchema, readQuickReplySets, writeQuickReplySets } from '../quick-replies.js'
+import {
+  collectRegexScriptEntries,
+  exportGlobalRegexScripts,
+  importGlobalRegexScripts,
+  regexScriptSchema,
+  replaceGlobalRegexScripts,
+} from '../regex.js'
+import {
+  assignWorldEntryUids,
+  toValidatedWorldBook,
+  toWorldDetailView,
+  worldEntrySchema,
+} from '../world-format.js'
+import {
+  deletePreset,
+  deleteWorld,
+  exportCharacter,
+  exportPreset,
+  exportWorld,
+  importPreset,
+  importWorld,
+  listCharacterFiles,
+  listChatIds,
+  listPresets,
+  listWorlds,
+  presetExists,
+  readCharacter,
+  readCharacterFile,
+  readCharacterRaw,
+  readPresetRaw,
+  readWorld,
+  rewriteAllChatMetadata,
+  safeSegment,
+  toPresetSummary,
+  worldExists,
+  writePresetRaw,
+  writeWorld,
+} from '../store.js'
+import type { TavernContext } from '../store.js'
+import { patchTavernState, readTavernState, toTavernSettings, updateTavernState } from '../state.js'
+import { toCharacterSummary, toCharacterView, toPresetView, toWorldView } from '../views.js'
+import { collectCardScripts, buildCardScriptDocument } from '../scripts.js'
+import type { TavernHandlerTable } from './context.js'
+import { readStorageInfo, requestPersistentStorage } from './context.js'
+
+const MODEL_LIST_TIMEOUT_MS = 15_000
+
+const nameSchema = object({ name: nonEmptyString })
+const renameSchema = object({ name: nonEmptyString, next: nonEmptyString })
+const avatarSetSchema = object({ name: nonEmptyString, bytes: nullable(bytes) })
+
+const worldImportSchema: Decoder<TavernParams<'world.import'>> = object({
+  name: nonEmptyString,
+  json: rawObject,
+})
+
+const worldUpdateSchema: Decoder<TavernParams<'world.update'>> = object({
+  name: nonEmptyString,
+  entries: array(worldEntrySchema),
+})
+
+const presetImportSchema: Decoder<TavernParams<'preset.import'>> = object({
+  name: nonEmptyString,
+  json: rawObject,
+})
+
+const presetUpdateSchema: Decoder<TavernParams<'preset.update'>> = object({
+  name: nonEmptyString,
+  body: presetBodySchema,
+})
+
+const worldInfoSchema = object({
+  scanDepth: numberBetween(0, 1000),
+  budgetPercent: numberBetween(1, 100),
+  budgetCap: integer(0, null),
+  maxRecursionSteps: integer(0, 100),
+  minActivations: integer(0, null),
+  minActivationsDepthMax: integer(0, null),
+  recursive: boolean,
+  caseSensitive: boolean,
+  matchWholeWords: boolean,
+  useGroupScoring: boolean,
+  includeNames: boolean,
+})
+
+const settingsPatchSchema: Decoder<TavernParams<'settings.update'>> = object({
+  patch: partial({
+    userName: nonEmptyString,
+    activeCharacter: string,
+    activeWorlds: array(string),
+    activePreset: string,
+    activePersona: string,
+    disabledAutoWorlds: array(string),
+    worldFollowsCharacter: boolean,
+    worldInfo: worldInfoSchema,
+    quickRepliesEnabled: boolean,
+    characterFavorites: array(string),
+    defaultContextTokens: integer(256, null),
+    defaultResponseTokens: integer(1, null),
+    streamReplies: boolean,
+  }),
+})
+
+const characterSummaryOf = async (
+  ctx: TavernContext,
+  name: string,
+  favorites: readonly string[]
+): Promise<CharacterSummary> => {
+  const file = await readCharacterFile(ctx, name)
+  const chatCount = (await listChatIds(ctx, file.card.data.name)).length
+  return toCharacterSummary(file.card, characterAvatarRevision(file), chatCount, favorites)
+}
+
+const characterSummariesOf = async (
+  ctx: TavernContext,
+  favorites: readonly string[]
+): Promise<readonly CharacterSummary[]> => {
+  const files = await listCharacterFiles(ctx)
+  return Promise.all(
+    files.map(async (file) =>
+      toCharacterSummary(file.card, characterAvatarRevision(file), (await listChatIds(ctx, file.card.data.name)).length, favorites)
+    )
+  )
+}
+
+const readCharacterView = async (ctx: TavernContext, name: string) => {
+  const file = await readCharacterFile(ctx, name)
+  const state = await readTavernState(ctx)
+  return toCharacterView(file.card, file.fileName, characterAvatarRevision(file), {
+    favorite: state.characterFavorites.includes(file.card.data.name),
+    hasOriginal: await hasOriginalSnapshot(ctx, safeSegment(name, 'character name')),
+  })
+}
+
+const enabledCountOf = async (ctx: TavernContext, name: string): Promise<number> =>
+  (await readWorld(ctx, name)).entries.filter((entry) => entry.disable === false).length
+
+const worldViewsOf = async (ctx: TavernContext): Promise<readonly WorldView[]> =>
+  Promise.all(
+    (await listWorlds(ctx)).map(async (summary) => toWorldView(summary, await enabledCountOf(ctx, summary.name)))
+  )
+
+const presetViewsOf = async (ctx: TavernContext): Promise<readonly PresetView[]> =>
+  (await listPresets(ctx)).map((summary) => toPresetView(summary, summary.kind))
+
+export const libraryHandlers: TavernHandlerTable = {
+  bootstrap: async (ctx) => {
+    await ensureDefaultPreset(ctx)
+    // The persona listing may migrate the inline persona of an older build, so the settings are read after it.
+    const personas = await listPersonas(ctx)
+    const state = await readTavernState(ctx)
+    const [characters, worlds, presets, storage] = await Promise.all([
+      characterSummariesOf(ctx, state.characterFavorites),
+      worldViewsOf(ctx),
+      presetViewsOf(ctx),
+      readStorageInfo(),
+    ])
+    return {
+      settings: toTavernSettings(state),
+      characters,
+      worlds,
+      presets,
+      personas,
+      storage,
+    }
+  },
+
+  'character.list': async (ctx) => characterSummariesOf(ctx, (await readTavernState(ctx)).characterFavorites),
+  'character.read': async (ctx, params) => {
+    const { name } = decode(params, nameSchema, 'character.read.params')
+    return readCharacterView(ctx, name)
+  },
+  'character.import': async (ctx, params, deps) => {
+    const { bytes: input } = decode(params, object({ bytes }), 'character.import.params')
+    const imported = await importCharacterCard(ctx, input, deps.logger)
+    return readCharacterView(ctx, imported.name)
+  },
+  'character.create': async (ctx, params) => {
+    const { card } = decode(params, object({ card: characterCardInputSchema }), 'character.create.params')
+    return readCharacterView(ctx, await createCharacterCard(ctx, card))
+  },
+  'character.update': async (ctx, params) => {
+    const { name, card } = decode(
+      params,
+      object({ name: nonEmptyString, card: characterCardInputSchema }),
+      'character.update.params'
+    )
+    return readCharacterView(ctx, await updateCharacterCard(ctx, name, card))
+  },
+  'character.avatar': async (ctx, params) =>
+    readCharacterAvatar(ctx, decode(params, nameSchema, 'character.avatar.params').name),
+  'character.avatar.set': async (ctx, params) => {
+    const { name, bytes: avatar } = decode(params, avatarSetSchema, 'character.avatar.set.params')
+    return readCharacterView(ctx, await setCharacterAvatar(ctx, name, avatar))
+  },
+  'character.duplicate': async (ctx, params) =>
+    readCharacterView(ctx, await duplicateCharacterCard(ctx, decode(params, nameSchema, 'character.duplicate.params').name)),
+  'character.favorite': async (ctx, params) => {
+    const { name, favorite } = decode(
+      params,
+      object({ name: nonEmptyString, favorite: boolean }),
+      'character.favorite.params'
+    )
+    const { card } = await readCharacter(ctx, name)
+    const state = await updateTavernState(ctx, (current) => {
+      const marked = current.characterFavorites.includes(card.data.name)
+      if (marked === favorite) {
+        return current
+      }
+      return {
+        ...current,
+        characterFavorites: favorite
+          ? [...current.characterFavorites, card.data.name]
+          : current.characterFavorites.filter((entry) => entry !== card.data.name),
+      }
+    })
+    return characterSummaryOf(ctx, name, state.characterFavorites)
+  },
+  'character.export': async (ctx, params) =>
+    exportCharacter(ctx, decode(params, nameSchema, 'character.export.params').name),
+  'character.raw': async (ctx, params) =>
+    readCharacterRaw(ctx, decode(params, nameSchema, 'character.raw.params').name),
+  'character.original': async (ctx, params) => {
+    const { name } = decode(params, nameSchema, 'character.original.params')
+    await readCharacter(ctx, name)
+    return readOriginalSnapshot(ctx, name)
+  },
+  'character.restore': async (ctx, params) =>
+    readCharacterView(ctx, await restoreCharacterOriginal(ctx, decode(params, nameSchema, 'character.restore.params').name)),
+  'character.delete': async (ctx, params) => {
+    await deleteCharacterCard(ctx, decode(params, nameSchema, 'character.delete.params').name)
+    return null
+  },
+  'character.scripts': async (ctx, params) => {
+    const { name } = decode(params, nameSchema, 'character.scripts.params')
+    const { card } = await readCharacter(ctx, name)
+    return collectCardScripts(card, true)
+  },
+  'character.scriptDocument': async (ctx, params) => {
+    const { name, scriptId, token } = decode(
+      params,
+      object({ name: nonEmptyString, scriptId: nonEmptyString, token: nonEmptyString }),
+      'character.scriptDocument.params'
+    )
+    const { card } = await readCharacter(ctx, name)
+    const script = collectCardScripts(card, true).scripts.find((entry) => entry.id === scriptId)
+    if (script === undefined) {
+      throw new Error(`Character script not found: ${scriptId}`)
+    }
+    return { html: buildCardScriptDocument(script, token) }
+  },
+
+  'world.list': async (ctx) => worldViewsOf(ctx),
+  'world.create': async (ctx, params) => {
+    const { name } = decode(params, nameSchema, 'world.create.params')
+    if (await worldExists(ctx, name)) {
+      throw new Error(`World "${name}" already exists`)
+    }
+    await writeWorld(ctx, { name: safeSegment(name, 'world name'), entries: [] })
+    return toWorldDetailView(await readWorld(ctx, name))
+  },
+  'world.import': async (ctx, params) => {
+    const { name, json } = decode(params, worldImportSchema, 'world.import.params')
+    await importWorld(ctx, name, json)
+    return toWorldDetailView(await readWorld(ctx, name))
+  },
+  'world.read': async (ctx, params) =>
+    toWorldDetailView(await readWorld(ctx, decode(params, nameSchema, 'world.read.params').name)),
+  'world.update': async (ctx, params) => {
+    const { name, entries } = decode(params, worldUpdateSchema, 'world.update.params')
+    const current = await readWorld(ctx, name)
+    const book = toValidatedWorldBook(name, {
+      name,
+      entries: assignWorldEntryUids(entries, current.entries),
+      extra: current.extra ?? {},
+    })
+    await writeWorld(ctx, book)
+    return toWorldDetailView(book)
+  },
+  'world.rename': async (ctx, params) => {
+    const { name, next } = decode(params, renameSchema, 'world.rename.params')
+    const source = safeSegment(name, 'world name')
+    const target = safeSegment(next, 'world name')
+    const world = await readWorld(ctx, name)
+    if (target !== source) {
+      if (await worldExists(ctx, target)) {
+        throw new Error(`Cannot rename world "${name}" to "${next}": a world named "${next}" already exists`)
+      }
+      await writeWorld(ctx, { ...world, name: target })
+      await deleteWorld(ctx, source)
+      await relinkCharacterWorlds(ctx, source, target)
+      // A stored reference may hold the name as it was typed or as it is stored, so both spellings follow.
+      const follows = (names: readonly string[]): readonly string[] =>
+        replaceName(names, source, target) ?? replaceName(names, name, target) ?? names
+      await updateTavernState(ctx, (state) => ({
+        ...state,
+        activeWorlds: follows(state.activeWorlds),
+        disabledAutoWorlds: follows(state.disabledAutoWorlds),
+        activeWorld: state.activeWorld === source || state.activeWorld === name ? target : state.activeWorld,
+      }))
+      await rewriteAllChatMetadata(
+        ctx,
+        (metadata) => renamePinnedWorld(metadata, source, target) ?? renamePinnedWorld(metadata, name, target)
+      )
+    }
+    return toWorldView(
+      { name: target, fileName: `${target}.json`, entryCount: world.entries.length },
+      world.entries.filter((entry) => entry.disable === false).length
+    )
+  },
+  'world.delete': async (ctx, params) => {
+    const { name } = decode(params, nameSchema, 'world.delete.params')
+    const world = safeSegment(name, 'world name')
+    await deleteWorld(ctx, world)
+    await updateTavernState(ctx, (state) => ({
+      ...state,
+      activeWorlds: state.activeWorlds.filter((entry) => entry !== world),
+      disabledAutoWorlds: state.disabledAutoWorlds.filter((entry) => entry !== world),
+      activeWorld: state.activeWorld === world ? '' : state.activeWorld,
+    }))
+    return null
+  },
+  'world.export': async (ctx, params) =>
+    exportWorld(ctx, decode(params, nameSchema, 'world.export.params').name),
+
+  'preset.list': async (ctx) => presetViewsOf(ctx),
+  'preset.import': async (ctx, params) => {
+    const { name, json } = decode(params, presetImportSchema, 'preset.import.params')
+    const summary = await importPreset(ctx, name, json)
+    return toPresetView(summary, summary.kind)
+  },
+  'preset.read': async (ctx, params) => {
+    const { name } = decode(params, nameSchema, 'preset.read.params')
+    return toPresetDetailView(name, await readPresetRaw(ctx, name))
+  },
+  'preset.update': async (ctx, params) => {
+    const { name, body } = decode(params, presetUpdateSchema, 'preset.update.params')
+    const stored = await readPresetRaw(ctx, name)
+    const kind = detectPresetKind(stored)
+    if (kind !== 'chat-completion') {
+      throw new Error(`Preset "${name}" is a "${kind}" preset; only chat-completion presets can be edited`)
+    }
+    const file = toUpdatedPresetFile(stored, body)
+    parsePreset(file)
+    await writePresetRaw(ctx, name, file)
+    return toPresetDetailView(name, file)
+  },
+  'preset.rename': async (ctx, params) => {
+    const { name, next } = decode(params, renameSchema, 'preset.rename.params')
+    const source = safeSegment(name, 'preset name')
+    const target = safeSegment(next, 'preset name')
+    const raw = await readPresetRaw(ctx, name)
+    if (target !== source) {
+      if (await presetExists(ctx, target)) {
+        throw new Error(`Cannot rename preset "${name}" to "${next}": a preset named "${next}" already exists`)
+      }
+      await writePresetRaw(ctx, target, raw)
+      await deletePreset(ctx, source)
+      await updateTavernState(ctx, (state) => ({
+        ...state,
+        activePreset: state.activePreset === name || state.activePreset === source ? target : state.activePreset,
+      }))
+      await rewriteAllChatMetadata(ctx, (metadata) => renamePreset(metadata, name, target))
+    }
+    return toPresetView(toPresetSummary(target, raw), detectPresetKind(raw))
+  },
+  'preset.duplicate': async (ctx, params) => {
+    const { name } = decode(params, nameSchema, 'preset.duplicate.params')
+    const raw = await readPresetRaw(ctx, name)
+    const taken = new Set((await listPresets(ctx)).map((summary) => summary.name))
+    const copyName = freeNumberedName(`${name} copy`, (candidate) => taken.has(safeSegment(candidate, 'preset name')))
+    const summary = await importPreset(ctx, copyName, raw)
+    return toPresetView(summary, summary.kind)
+  },
+  'preset.delete': async (ctx, params) => {
+    const { name } = decode(params, nameSchema, 'preset.delete.params')
+    const preset = safeSegment(name, 'preset name')
+    await deletePreset(ctx, preset)
+    await updateTavernState(ctx, (state) => ({
+      ...state,
+      activePreset: state.activePreset === name || state.activePreset === preset ? '' : state.activePreset,
+    }))
+    return null
+  },
+  'preset.export': async (ctx, params) =>
+    exportPreset(ctx, decode(params, nameSchema, 'preset.export.params').name),
+
+  'persona.list': async (ctx) => listPersonas(ctx),
+  'persona.create': async (ctx, params) =>
+    createPersona(ctx, decode(params, object({ input: personaSchema }), 'persona.create.params').input),
+  'persona.update': async (ctx, params) => {
+    const { name, input } = decode(
+      params,
+      object({ name: nonEmptyString, input: personaSchema }),
+      'persona.update.params'
+    )
+    return updatePersona(ctx, name, input)
+  },
+  'persona.delete': async (ctx, params) => {
+    await deletePersona(ctx, decode(params, nameSchema, 'persona.delete.params').name)
+    return null
+  },
+  'persona.activate': async (ctx, params) => {
+    const { name } = decode(params, object({ name: nullable(string) }), 'persona.activate.params')
+    await activatePersona(ctx, name)
+    return null
+  },
+  'persona.avatar': async (ctx, params) =>
+    readPersonaAvatar(ctx, decode(params, nameSchema, 'persona.avatar.params').name),
+  'persona.avatar.set': async (ctx, params) => {
+    const { name, bytes: avatar } = decode(params, avatarSetSchema, 'persona.avatar.set.params')
+    return setPersonaAvatar(ctx, name, avatar)
+  },
+  'persona.import': async (ctx, params) =>
+    importPersonaPng(ctx, decode(params, object({ bytes }), 'persona.import.params').bytes),
+
+  'regex.list': async (ctx, params, deps) => {
+    const { character } = decode(
+      params,
+      object({ character: nullable(nonEmptyString) }),
+      'regex.list.params'
+    )
+    // The scripts of a character are completed by those of the active preset.
+    const presetName = character === null ? null : (await readTavernState(ctx)).activePreset
+    return collectRegexScriptEntries(ctx, character, presetName, (message) =>
+      deps.logger.warn('regex.embeddedInvalid', { message })
+    )
+  },
+  'regex.save': async (ctx, params) =>
+    replaceGlobalRegexScripts(
+      ctx,
+      decode(params, object({ scripts: array(regexScriptSchema) }), 'regex.save.params').scripts
+    ),
+  'regex.import': async (ctx, params) =>
+    importGlobalRegexScripts(ctx, decode(params, object({ input: raw }), 'regex.import.params').input),
+  'regex.export': async (ctx) => exportGlobalRegexScripts(ctx),
+
+  'quickReplies.list': async (ctx) => readQuickReplySets(ctx),
+  'quickReplies.save': async (ctx, params) =>
+    writeQuickReplySets(ctx, decode(params, quickRepliesSaveSchema, 'quickReplies.save.params').sets),
+
+  'settings.read': async (ctx) => toTavernSettings(await readTavernState(ctx)),
+  'settings.update': async (ctx, params) => {
+    const { patch } = decode(params, settingsPatchSchema, 'settings.update.params')
+    return toTavernSettings(await patchTavernState(ctx, patch))
+  },
+  'storage.info': async () => readStorageInfo(),
+  'storage.persist': async () => requestPersistentStorage(),
+  'provider.models': async (_ctx, params, deps) => {
+    const { provider } = decode(
+      params,
+      object({ provider: openAiCompatibleProviderSchema }),
+      'provider.models.params'
+    )
+    const url = modelsUrlOf(provider.baseUrl)
+    try {
+      const models = await listProviderModels({
+        provider,
+        fetchImpl: trustedFetch,
+        timeoutMs: MODEL_LIST_TIMEOUT_MS,
+      })
+      deps.logger.info('provider.models', { url, count: models.length })
+      return { models }
+    } catch (error) {
+      deps.logger.warn('provider.models.failed', {
+        url,
+        message: error instanceof Error ? error.message : String(error),
+      })
+      throw error
+    }
+  },
+}

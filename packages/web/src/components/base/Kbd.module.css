@@ -1,0 +1,20 @@
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--mo-line-strong);
+  border-bottom-width: 2px;
+  border-radius: var(--mo-r-sm);
+  background-color: var(--mo-raised);
+  color: var(--mo-ink-2);
+  font-family: var(--mo-font-ui);
+  font-size: var(--mo-text-xs);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  vertical-align: middle;
+}

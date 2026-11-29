@@ -1,0 +1,78 @@
+.screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--mo-canvas);
+}
+
+.header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--mo-space-2);
+  box-sizing: border-box;
+  height: 56px;
+  padding: 0 var(--mo-space-4);
+  border-bottom: 1px solid var(--mo-line);
+}
+
+.identity {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--mo-space-2);
+  min-width: 0;
+}
+
+.titles {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.character {
+  font-size: var(--mo-text-md);
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--mo-ink);
+}
+
+/* The chat's title or date sits under the name; renaming is one click away. */
+.chatTitle {
+  max-width: 360px;
+  overflow: hidden;
+  padding: 0;
+  border: none;
+  border-radius: 2px;
+  background: none;
+  font: inherit;
+  font-size: var(--mo-text-xs);
+  line-height: 16px;
+  color: var(--mo-ink-3);
+  text-align: left;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    color: var(--mo-mint);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mo-focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+/* The transcript and, while open, the side panel share the row between the header and the composer. */
+.stage {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.composerWrap {
+  flex-shrink: 0;
+  padding: var(--mo-space-2) 0 var(--mo-space-3);
+}

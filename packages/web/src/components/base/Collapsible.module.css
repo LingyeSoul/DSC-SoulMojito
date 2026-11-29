@@ -1,0 +1,78 @@
+.wrap {
+  width: 100%;
+  color: var(--mo-ink);
+  font-size: var(--mo-text-md);
+  line-height: var(--mo-leading);
+}
+
+.trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mo-space-2);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: var(--mo-r-sm);
+  background-color: transparent;
+  color: var(--mo-ink);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover .chevron {
+    color: var(--mo-ink);
+  }
+}
+
+.summary {
+  flex: 1;
+  min-width: 0;
+}
+
+.chevron {
+  display: flex;
+  flex-shrink: 0;
+  color: var(--mo-ink-3);
+  transition: transform var(--mo-dur) ease;
+}
+
+.open .chevron {
+  transform: rotate(90deg);
+}
+
+/* The grid row animates from 0fr to 1fr; the inner box clips what does not fit. */
+.panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--mo-dur) ease;
+}
+
+.open .panel {
+  grid-template-rows: 1fr;
+}
+
+.inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.content {
+  padding: var(--mo-space-2) 0 var(--mo-space-2) var(--mo-space-4);
+}
+
+@media not all and (min-width: 768px) {
+  .trigger {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron,
+  .panel {
+    transition: none;
+  }
+}

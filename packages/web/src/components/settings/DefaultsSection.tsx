@@ -1,0 +1,97 @@
+import { useTranslate } from '../../i18n/index.js'
+import { patchSettings, useChatStore } from '../../services/chat/store.js'
+import { NumberField } from '../base/NumberField.js'
+import { Toggle } from '../base/Toggle.js'
+import styles from './Settings.module.css'
+
+const TOKENS_MIN = 1
+const CONTEXT_TOKENS_MAX = 2_000_000
+const RESPONSE_TOKENS_MAX = 131_072
+const SCAN_DEPTH_MIN = 0
+const SCAN_DEPTH_MAX = 100
+const BUDGET_MIN = 1
+const BUDGET_MAX = 100
+
+/** Defaults a chat uses when its preset sets no value of its own. */
+export const DefaultsSection = () => {
+  const t = useTranslate()
+  const settings = useChatStore((state) => state.settings)
+  if (settings === null) {
+    return null
+  }
+  const world = settings.worldInfo
+
+  return (
+    <div className={styles.stack}>
+      <NumberField
+        value={settings.defaultContextTokens}
+        onChange={(value) => void patchSettings({ defaultContextTokens: value ?? settings.defaultContextTokens })}
+        label={t('defaultsContextTokens')}
+        hint={t('defaultsResponseTokensHint')}
+        error={null}
+        min={TOKENS_MIN}
+        max={CONTEXT_TOKENS_MAX}
+        step={1}
+        disabled={false}
+        testId="setting-context-tokens"
+      />
+      <NumberField
+        value={settings.defaultResponseTokens}
+        onChange={(value) => void patchSettings({ defaultResponseTokens: value ?? settings.defaultResponseTokens })}
+        label={t('defaultsResponseTokens')}
+        hint={t('defaultsResponseTokensHint')}
+        error={null}
+        min={TOKENS_MIN}
+        max={RESPONSE_TOKENS_MAX}
+        step={1}
+        disabled={false}
+        testId="setting-response-tokens"
+      />
+      <hr className={styles.divider} />
+      <Toggle
+        checked={settings.streamReplies}
+        onChange={(streamReplies) => void patchSettings({ streamReplies })}
+        label={t('defaultsStream')}
+        description={null}
+        disabled={false}
+        testId="setting-stream"
+      />
+      <hr className={styles.divider} />
+      <h3 className={styles.inlineLabel}>{t('defaultsWorldInfo')}</h3>
+      <NumberField
+        value={world.scanDepth}
+        onChange={(value) => void patchSettings({ worldInfo: { ...world, scanDepth: value ?? world.scanDepth } })}
+        label={t('defaultsScanDepth')}
+        hint={t('defaultsScanDepthHint')}
+        error={null}
+        min={SCAN_DEPTH_MIN}
+        max={SCAN_DEPTH_MAX}
+        step={1}
+        disabled={false}
+        testId="setting-scan-depth"
+      />
+      <NumberField
+        value={world.budgetPercent}
+        onChange={(value) =>
+          void patchSettings({ worldInfo: { ...world, budgetPercent: value ?? world.budgetPercent } })
+        }
+        label={t('defaultsBudgetPercent')}
+        hint={null}
+        error={null}
+        min={BUDGET_MIN}
+        max={BUDGET_MAX}
+        step={1}
+        disabled={false}
+        testId="setting-budget-percent"
+      />
+      <Toggle
+        checked={world.recursive}
+        onChange={(recursive) => void patchSettings({ worldInfo: { ...world, recursive } })}
+        label={t('defaultsRecursive')}
+        description={t('defaultsRecursiveHint')}
+        disabled={false}
+        testId="setting-recursive"
+      />
+    </div>
+  )
+}

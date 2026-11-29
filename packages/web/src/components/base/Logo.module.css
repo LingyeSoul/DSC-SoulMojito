@@ -1,0 +1,31 @@
+.logo {
+  display: block;
+  flex-shrink: 0;
+  color: var(--mo-lime);
+}
+
+.glass {
+  fill: var(--mo-mint);
+  opacity: 0.14;
+}
+
+.drink {
+  fill: var(--mo-mint);
+}
+
+/* Ice and bubbles are physical white, not theme ink: they stay pale on both fills. */
+.ice {
+  fill: #ffffff;
+}
+
+.outline {
+  fill: none;
+  stroke: var(--mo-lime);
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.leaf {
+  fill: var(--mo-mint);
+}

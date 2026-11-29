@@ -29,8 +29,7 @@ export const createConfig = ({
   devServer,
 }: ConfigOptions = {}): Configuration => ({
   mode: dev ? 'development' : 'production',
-  // The chat shell and the contract spike are separate entries
-  // with separate bundles
+  // The chat shell and the contract spike are separate entries with separate bundles
   entry: {
     main: './src/main.tsx',
     spike: './src/spike/main.tsx',
@@ -89,6 +88,12 @@ export const createConfig = ({
     ],
   },
   plugins: [
+    // The worker is compiled from `@dsc/browser-runtime` sources by this config, not by the
+    // runtime's own build. The vendored tavern-format PNG helpers use Node's Buffer for
+    // base64/utf8; its two free `Buffer` references resolve to the browser shim instead.
+    new rspack.ProvidePlugin({
+      Buffer: [path.resolve(root, '../browser-runtime/src/shims/buffer.ts'), 'BrowserBuffer'],
+    }),
     // 经典 defer 脚本支持 file:// 页面的资源加载
     new rspack.HtmlRspackPlugin({
       template: './src/index.html',

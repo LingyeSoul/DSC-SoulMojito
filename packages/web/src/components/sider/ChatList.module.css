@@ -1,0 +1,139 @@
+.section {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--mo-space-2) var(--mo-space-2) 0;
+  border-top: 1px solid var(--mo-line);
+}
+
+.header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--mo-space-2);
+  height: 32px;
+  padding: 0 var(--mo-space-2);
+  font-size: var(--mo-text-xs);
+  line-height: var(--mo-leading);
+  color: var(--mo-ink-3);
+}
+
+.headerLabel {
+  flex: 1;
+}
+
+.count {
+  font-family: var(--mo-font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.importButton {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--mo-ink-3);
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--mo-raised);
+    color: var(--mo-ink);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mo-focus-ring);
+  }
+}
+
+.list {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: var(--mo-r-md);
+
+  &:hover {
+    background-color: var(--mo-raised);
+  }
+}
+
+.rowActive,
+.rowActive:hover {
+  background-color: var(--mo-surface);
+
+  &::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 8px;
+    bottom: 8px;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background-color: var(--mo-lime);
+  }
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--mo-space-2);
+  min-width: 0;
+  height: 40px;
+  padding: 0 var(--mo-space-1) 0 var(--mo-space-3);
+  border: none;
+  border-radius: var(--mo-r-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--mo-focus-ring);
+    outline-offset: -2px;
+  }
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--mo-text-md);
+  line-height: 20px;
+  color: var(--mo-ink);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.badge {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--mo-r-sm);
+  background-color: var(--mo-mint-soft);
+  color: var(--mo-mint);
+}
+
+.empty {
+  padding: var(--mo-space-3);
+  font-size: var(--mo-text-sm);
+  line-height: var(--mo-leading);
+  color: var(--mo-ink-3);
+  text-align: center;
+}

@@ -168,6 +168,14 @@ export const createAtomicWriter = (options: AtomicWriterOptions): AtomicWriter =
     if (bytes === null) {
       return
     }
+    if (bytes.length === 0) {
+      // Creating the journal's entry came before its content was written, and the target is only
+      // written once the journal is complete: an empty journal means the write never reached the
+      // target. Nothing is to be redone or undone, only the empty journal taken away.
+      await removeIfPresent(fs, journalFile)
+      report.cleaned.push(journalFile)
+      return
+    }
     let journal: Journal
     try {
       journal = parseJournal(journalFile, bytes)

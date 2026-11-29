@@ -11,6 +11,7 @@ import {
   appendAssistantSwipe,
   branchChat,
   deleteMessage,
+  plainSwipeWrite,
   selectSwipe,
 } from '../src/tavern/chat-actions.js'
 
@@ -72,7 +73,13 @@ const readHarnessChat = async (harness: Harness): Promise<ChatLogIR> =>
 describe('appendAssistantSwipe', () => {
   it('appends to the swipes of a trailing assistant message', async () => {
     const harness = await createHarness(chatFixture([assistantMessage('Hello')]))
-    const result = await appendAssistantSwipe(harness.ctx, CHARACTER, 'main', 'Hello again')
+    const result = await appendAssistantSwipe(
+      harness.ctx,
+      CHARACTER,
+      'main',
+      'Hello again',
+      plainSwipeWrite('2026-01-01T00:00:02.000Z')
+    )
 
     expect(result.messages).toHaveLength(1)
     expect(result.messages[0]!.swipes).toEqual(['Hello', 'Hello again'])
@@ -86,7 +93,13 @@ describe('appendAssistantSwipe', () => {
 
   it('opens a new assistant message when the chat ends on a user message', async () => {
     const harness = await createHarness(chatFixture([assistantMessage('Hello'), userMessage('Hi')]))
-    const result = await appendAssistantSwipe(harness.ctx, CHARACTER, 'main', 'Regenerated')
+    const result = await appendAssistantSwipe(
+      harness.ctx,
+      CHARACTER,
+      'main',
+      'Regenerated',
+      plainSwipeWrite('2026-01-01T00:00:02.000Z')
+    )
 
     expect(result.messages).toHaveLength(3)
     const last = result.messages[2]!
@@ -109,7 +122,13 @@ describe('appendAssistantSwipe', () => {
       mes: 'Only text',
     }
     const harness = await createHarness(chatFixture([bare]))
-    const result = await appendAssistantSwipe(harness.ctx, CHARACTER, 'main', 'Alternate')
+    const result = await appendAssistantSwipe(
+      harness.ctx,
+      CHARACTER,
+      'main',
+      'Alternate',
+      plainSwipeWrite('2026-01-01T00:00:02.000Z')
+    )
 
     expect(result.messages[0]!.swipes).toEqual(['Only text', 'Alternate'])
     expect(result.messages[0]!.swipe_id).toBe(1)
@@ -290,7 +309,13 @@ describe('compare-and-swap retries', () => {
       root: 'tavern',
     }
 
-    const result = await appendAssistantSwipe(ctx, CHARACTER, 'main', 'Retried')
+    const result = await appendAssistantSwipe(
+      ctx,
+      CHARACTER,
+      'main',
+      'Retried',
+      plainSwipeWrite('2026-01-01T00:00:02.000Z')
+    )
 
     expect(injectOnce).toBe(false)
     expect(result.messages.map((message) => message.mes)).toEqual([

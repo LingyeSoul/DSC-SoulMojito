@@ -1,0 +1,10 @@
+/*
+ * Shared keyboard focus ring. Add `focus.ring` next to a component's own class on every
+ * focusable element: 2px mint outline, 2px offset (tokens.css: --mo-focus-ring).
+ */
+.ring {
+  &:focus-visible {
+    outline: 2px solid var(--mo-focus-ring);
+    outline-offset: 2px;
+  }
+}

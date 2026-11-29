@@ -46,7 +46,7 @@ describe('chat template renderer', () => {
       chatId: 'template-chat',
       userName: 'User',
       preset: 'Default',
-      world: '',
+      worlds: [],
       greetingIndex: 0,
     })
 

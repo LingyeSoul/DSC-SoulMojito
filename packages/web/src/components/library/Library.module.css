@@ -1,0 +1,261 @@
+/* Layout of the library sections; the dialog frame lives in SideNavDialog. */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-4);
+}
+
+.sectionTitle {
+  margin: 0;
+  font-family: var(--mo-font-display);
+  font-size: var(--mo-text-2xl);
+  font-weight: 600;
+  line-height: var(--mo-leading-tight);
+  color: var(--mo-ink);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mo-space-2);
+}
+
+.toolbarSpacer {
+  flex: 1;
+}
+
+/* A row of an asset list: what it is on the left, what you can do with it on the right. */
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-space-3);
+  padding: var(--mo-space-3) var(--mo-space-4);
+  border: 1px solid var(--mo-line);
+  border-radius: var(--mo-r-lg);
+  background-color: var(--mo-raised);
+}
+
+/* A list row whose main part is the button that opens the item; the browser's button chrome is removed. */
+.rowClickable {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--mo-space-3);
+  min-width: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--mo-r-md);
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover .rowLabel {
+    color: var(--mo-mint);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mo-focus-ring);
+    outline-offset: 4px;
+  }
+}
+
+.rowActive {
+  border-color: var(--mo-mint);
+  background-color: var(--mo-mint-soft);
+}
+
+.rowText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rowLabel {
+  font-size: var(--mo-text-md);
+  font-weight: 600;
+  line-height: var(--mo-leading);
+  color: var(--mo-ink);
+}
+
+.rowHint {
+  overflow: hidden;
+  font-size: var(--mo-text-sm);
+  line-height: var(--mo-leading);
+  color: var(--mo-ink-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowActions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--mo-space-1);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* An editor: a titled form with its save controls pinned at the end. */
+.form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mo-space-4);
+}
+
+.formWide {
+  grid-column: 1 / -1;
+}
+
+.saveBar {
+  position: sticky;
+  bottom: calc(-1 * var(--mo-space-5));
+  display: flex;
+  align-items: center;
+  gap: var(--mo-space-2);
+  margin: var(--mo-space-2) calc(-1 * var(--mo-space-6)) calc(-1 * var(--mo-space-5));
+  padding: var(--mo-space-3) var(--mo-space-6);
+  border-top: 1px solid var(--mo-line);
+  background-color: var(--mo-surface);
+}
+
+.unsaved {
+  flex: 1;
+  font-size: var(--mo-text-sm);
+  color: var(--mo-rum);
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--mo-text-sm);
+  line-height: var(--mo-leading);
+  color: var(--mo-ink-2);
+}
+
+.divider {
+  height: 1px;
+  margin: var(--mo-space-2) 0;
+  border: none;
+  background-color: var(--mo-line);
+}
+
+.checkboxRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mo-space-4);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mo-space-2);
+}
+
+/* A name with a status chip beside it. */
+.labelWithTag {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-space-2);
+}
+
+/* The tabular half of a two-column editor: the entry list beside the selected entry. */
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--mo-space-4);
+  min-height: 0;
+}
+
+/* What fills the rest of a toolbar row after its buttons and titles. */
+.toolbarFill {
+  flex: 1;
+  min-width: 0;
+}
+
+.splitList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.splitItem {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-space-2);
+  min-height: 36px;
+  padding: 0 var(--mo-space-3);
+  border: none;
+  border-radius: var(--mo-r-md);
+  background-color: transparent;
+  color: var(--mo-ink-2);
+  font: inherit;
+  font-size: var(--mo-text-md);
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--mo-raised);
+    color: var(--mo-ink);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mo-focus-ring);
+    outline-offset: -2px;
+  }
+}
+
+.splitItemActive {
+  background-color: var(--mo-mint-soft);
+  color: var(--mo-ink);
+  font-weight: 500;
+}
+
+.splitItemDisabled {
+  opacity: 0.55;
+}
+
+@media not all and (min-width: 768px) {
+  .row {
+    flex-wrap: wrap;
+  }
+
+  .rowActions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .splitList {
+    max-height: 160px;
+  }
+
+  .saveBar {
+    margin-right: calc(-1 * var(--mo-space-4));
+    margin-left: calc(-1 * var(--mo-space-4));
+    margin-bottom: calc(-1 * var(--mo-space-4));
+    padding-right: var(--mo-space-4);
+    padding-left: var(--mo-space-4);
+  }
+}

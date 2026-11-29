@@ -1,0 +1,51 @@
+.wrapper {
+  position: relative;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: var(--mo-r-md);
+}
+
+.disabled {
+  opacity: 0.6;
+}
+
+/* The mirror keeps the box as tall as the text; the textarea fills the box. */
+.mirror,
+.textarea {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: var(--mo-space-3) var(--mo-space-4);
+  font-family: var(--mo-font-ui);
+  font-size: var(--mo-text-lg);
+  line-height: 24px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-variant-ligatures: no-contextual;
+}
+
+.mirror {
+  visibility: hidden;
+  color: transparent;
+}
+
+.textarea {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  overflow-y: auto;
+  border: none;
+  outline: none;
+  resize: none;
+  background-color: transparent;
+  color: var(--mo-ink);
+  caret-color: var(--mo-mint);
+
+  &::placeholder {
+    color: var(--mo-ink-3);
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+}

@@ -1,0 +1,160 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 120px;
+  max-height: 46%;
+  padding: 0 var(--mo-space-2) var(--mo-space-2);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-space-2);
+  flex-shrink: 0;
+  height: 32px;
+  padding: 0 var(--mo-space-2);
+  font-size: var(--mo-text-xs);
+  line-height: var(--mo-leading);
+  color: var(--mo-ink-3);
+}
+
+.count {
+  font-family: var(--mo-font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.filter {
+  flex-shrink: 0;
+  padding: 0 var(--mo-space-1) var(--mo-space-2);
+}
+
+.list {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: var(--mo-r-md);
+
+  &:hover {
+    background-color: var(--mo-raised);
+  }
+}
+
+.rowActive,
+.rowActive:hover {
+  background-color: var(--mo-surface);
+
+  /* The one highlight of the rail: a lime marker naming the character in play. */
+  &::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 10px;
+    bottom: 10px;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background-color: var(--mo-lime);
+  }
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--mo-space-3);
+  min-width: 0;
+  height: 52px;
+  padding: 0 var(--mo-space-2) 0 var(--mo-space-3);
+  border: none;
+  border-radius: var(--mo-r-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--mo-focus-ring);
+    outline-offset: -2px;
+  }
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.name {
+  overflow: hidden;
+  font-size: var(--mo-text-md);
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--mo-ink);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.meta {
+  font-size: var(--mo-text-xs);
+  line-height: 16px;
+  color: var(--mo-ink-3);
+}
+
+.star {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-right: var(--mo-space-1);
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--mo-ink-3);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--mo-dur) ease;
+
+  &:hover {
+    background-color: var(--mo-line);
+    color: var(--mo-ink);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mo-focus-ring);
+  }
+}
+
+.row:hover .star,
+.row:focus-within .star,
+.starred {
+  opacity: 1;
+}
+
+.starred {
+  color: var(--mo-rum);
+}
+
+.empty {
+  padding: var(--mo-space-3);
+  font-size: var(--mo-text-sm);
+  color: var(--mo-ink-3);
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .star {
+    transition: none;
+  }
+}

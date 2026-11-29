@@ -1,140 +1,79 @@
 import { create } from 'zustand'
-import type { TtsVoice } from './api/speech.js'
-import { normalizeLocation, type UserLocation } from './location.js'
 
 export type Locale = 'zh-CN' | 'en-US'
 
-/** 主题偏好；默认跟随系统 */
+/** Theme preference; follows the system unless the user picks one */
 export type ThemePreference = 'light' | 'dark' | 'system'
 
-/** 本机设置，存 localStorage：OpenAI 兼容服务地址、模型、API Key、语言、主题、位置、朗读音色、侧边栏收起状态 */
-type Settings = {
-  apiKey: string | null
-  providerBaseUrl: string
-  providerModel: string
-  locale: Locale
-  themePreference: ThemePreference
-  location: UserLocation | null
-  ttsVoice: TtsVoice
-  siderCollapsed: boolean
+/** Device-level preferences kept in local storage: language, theme, sidebar, send shortcut */
+interface Settings {
+  readonly locale: Locale
+  readonly themePreference: ThemePreference
+  readonly siderCollapsed: boolean
+  readonly sendWithEnter: boolean
 }
 
 const KEYS = {
-  apiKey: 'chat-demo:api-key',
-  providerBaseUrl: 'chat-demo:provider-base-url',
-  providerModel: 'chat-demo:provider-model',
   locale: 'chat-demo:locale',
-  location: 'chat-demo:location',
   themePreference: 'chat-demo:theme-preference',
-  ttsVoice: 'chat-demo:tts-voice',
   siderCollapsed: 'chat-demo:sider-collapsed',
+  sendWithEnter: 'soulmojito:send-with-enter',
 } as const
 
-const read = (key: string) => {
+const read = (key: string): string | null => {
   try {
     return localStorage.getItem(key)
   } catch {
+    // Storage can be unavailable (private mode, quota); the setting then lives in memory.
     return null
   }
 }
 
-const write = (key: string, value: string | null) => {
+const write = (key: string, value: string): void => {
   try {
-    if (value === null) {
-      localStorage.removeItem(key)
-    } else {
-      localStorage.setItem(key, value)
-    }
+    localStorage.setItem(key, value)
   } catch {
-    // 存储不可用时只在内存中生效
+    // Not writable: keep the in-memory value for this session.
   }
 }
 
-/** 位置选择模式跟随浏览器语言，与应用内选择的界面语言无关。 */
+/** The default interface language follows the browser language, not a language saved in the app. */
 export const isChineseBrowser = (): boolean =>
   (typeof navigator === 'undefined' ? 'zh' : navigator.language).toLowerCase().startsWith('zh')
 
 const initialLocale = (): Locale => {
   const saved = read(KEYS.locale)
-  if (saved === 'zh-CN' || saved === 'en-US') {
-    return saved
-  }
-  return isChineseBrowser() ? 'zh-CN' : 'en-US'
+  return saved === 'zh-CN' || saved === 'en-US' ? saved : isChineseBrowser() ? 'zh-CN' : 'en-US'
 }
 
-const initialLocation = (): UserLocation | null => {
-  try {
-    const location = normalizeLocation(JSON.parse(read(KEYS.location) ?? 'null'))
-    if (!location) {
-      return null
-    }
-    return isChineseBrowser()
-      ? location.region === 'CN' && location.province
-        ? location
-        : null
-      : { region: location.region }
-  } catch {
-    return null
-  }
-}
-
-/** 未保存过时跟随系统 */
 const initialThemePreference = (): ThemePreference => {
   const saved = read(KEYS.themePreference)
   return saved === 'light' || saved === 'dark' ? saved : 'system'
 }
 
-/** 未保存过时使用服务端默认音色 stella（海星） */
-const initialTtsVoice = (): TtsVoice => (read(KEYS.ttsVoice) === 'tide' ? 'tide' : 'stella')
-
 export const useSettings = create<Settings>(() => ({
-  apiKey: read(KEYS.apiKey),
-  providerBaseUrl: read(KEYS.providerBaseUrl) ?? '',
-  providerModel: read(KEYS.providerModel) ?? '',
   locale: initialLocale(),
-  location: initialLocation(),
   themePreference: initialThemePreference(),
-  ttsVoice: initialTtsVoice(),
   siderCollapsed: read(KEYS.siderCollapsed) === 'true',
+  sendWithEnter: read(KEYS.sendWithEnter) !== 'false',
 }))
 
-export const setLocale = (locale: Locale) => {
+export const setLocale = (locale: Locale): void => {
   write(KEYS.locale, locale)
   useSettings.setState({ locale })
 }
 
-export const setLocation = (value: UserLocation | null) => {
-  const location = normalizeLocation(value)
-  write(KEYS.location, location ? JSON.stringify(location) : null)
-  useSettings.setState({ location })
-}
-
-export const setThemePreference = (themePreference: ThemePreference) => {
+export const setThemePreference = (themePreference: ThemePreference): void => {
   write(KEYS.themePreference, themePreference)
   useSettings.setState({ themePreference })
 }
 
-export const setTtsVoice = (ttsVoice: TtsVoice) => {
-  write(KEYS.ttsVoice, ttsVoice)
-  useSettings.setState({ ttsVoice })
-}
-
-export const setApiKey = (apiKey: string | null) => {
-  write(KEYS.apiKey, apiKey)
-  useSettings.setState({ apiKey })
-}
-
-export const setProviderBaseUrl = (providerBaseUrl: string) => {
-  write(KEYS.providerBaseUrl, providerBaseUrl)
-  useSettings.setState({ providerBaseUrl })
-}
-
-export const setProviderModel = (providerModel: string) => {
-  write(KEYS.providerModel, providerModel)
-  useSettings.setState({ providerModel })
-}
-
-export const setSiderCollapsed = (siderCollapsed: boolean) => {
+export const setSiderCollapsed = (siderCollapsed: boolean): void => {
   write(KEYS.siderCollapsed, String(siderCollapsed))
   useSettings.setState({ siderCollapsed })
+}
+
+export const setSendWithEnter = (sendWithEnter: boolean): void => {
+  write(KEYS.sendWithEnter, String(sendWithEnter))
+  useSettings.setState({ sendWithEnter })
 }

@@ -1,0 +1,103 @@
+.wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  color: var(--mo-ink);
+  font-size: var(--mo-text-md);
+}
+
+.input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  margin: 0;
+  padding: 0 40px;
+  border: 1px solid transparent;
+  border-radius: var(--mo-r-pill);
+  background-color: var(--mo-sunken);
+  color: var(--mo-ink);
+  font: inherit;
+  font-size: inherit;
+  line-height: var(--mo-leading);
+  caret-color: var(--mo-mint);
+  transition:
+    border-color var(--mo-dur) ease,
+    background-color var(--mo-dur) ease;
+
+  /* The field draws its own clear button. */
+  &::-webkit-search-cancel-button,
+  &::-webkit-search-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  &::placeholder {
+    color: var(--mo-ink-3);
+    opacity: 1;
+  }
+
+  &:hover:not(:disabled) {
+    background-color: var(--mo-line);
+  }
+
+  &:focus-visible {
+    background-color: var(--mo-surface);
+    border-color: var(--mo-mint);
+  }
+
+  &:disabled {
+    color: var(--mo-ink-3);
+    cursor: not-allowed;
+  }
+}
+
+.icon {
+  position: absolute;
+  left: 12px;
+  display: flex;
+  color: var(--mo-ink-3);
+  pointer-events: none;
+}
+
+.clear {
+  position: absolute;
+  right: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background-color: transparent;
+  color: var(--mo-ink-2);
+  cursor: pointer;
+  transition: background-color var(--mo-dur) ease;
+
+  &:hover:not(:disabled) {
+    background-color: var(--mo-line);
+    color: var(--mo-ink);
+  }
+}
+
+@media not all and (min-width: 768px) {
+  .wrap {
+    font-size: var(--mo-text-lg);
+  }
+
+  .input {
+    height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .input,
+  .clear {
+    transition: none;
+  }
+}

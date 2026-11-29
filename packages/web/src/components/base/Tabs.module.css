@@ -1,0 +1,71 @@
+.list {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  max-width: 100%;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--mo-line);
+  scrollbar-width: none;
+}
+
+.list::-webkit-scrollbar {
+  display: none;
+}
+
+.tab {
+  position: relative;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 0 var(--mo-space-3);
+  border: none;
+  background-color: transparent;
+  color: var(--mo-ink-2);
+  font: inherit;
+  font-size: var(--mo-text-md);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: color var(--mo-dur) ease;
+
+  &:hover:not(.selected) {
+    color: var(--mo-ink);
+  }
+
+  &.selected {
+    color: var(--mo-ink);
+  }
+
+  /* The lime bar is the one "you are here" marker in the palette. */
+  &::after {
+    content: '';
+    position: absolute;
+    right: 8px;
+    bottom: -1px;
+    left: 8px;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    background-color: var(--mo-lime);
+    opacity: 0;
+    transition: opacity var(--mo-dur) ease;
+  }
+
+  &.selected::after {
+    opacity: 1;
+  }
+}
+
+@media not all and (min-width: 768px) {
+  .tab {
+    min-height: 44px;
+    font-size: var(--mo-text-lg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab,
+  .tab::after {
+    transition: none;
+  }
+}

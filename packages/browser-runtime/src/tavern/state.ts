@@ -1,0 +1,318 @@
+/**
+ * The persisted workspace settings file (`state.json`). Reading validates every
+ * present field and fails with the offending key instead of silently resetting
+ * it; absent fields take their default. Writes are compare-and-swap so two tabs
+ * cannot overwrite each other.
+ */
+
+import type {
+  TavernSettings,
+  TavernSettingsPatch,
+  WorldInfoSettings,
+} from '@dsc/contracts'
+import { DEFAULT_WORLD_INFO_SETTINGS } from '@dsc/contracts'
+import { RevisionConflictError } from '../fs/atomic.js'
+import { readRevision } from '../store/chat.js'
+import type { TavernContext } from './store.js'
+
+export type StateVariable = string | number | boolean
+
+export interface TavernState {
+  readonly userName: string
+  /** Global STscript variables, shared by every chat. */
+  readonly scriptGlobals: Readonly<Record<string, StateVariable>>
+  /** Inline persona text written by older builds; migrated into a persona file on first use. */
+  readonly persona: string
+  readonly activeCharacter: string
+  /** Single world selected by older builds; migrated into `activeWorlds`. */
+  readonly activeWorld: string
+  readonly activeWorlds: readonly string[]
+  readonly activePreset: string
+  readonly activePersona: string
+  readonly disabledAutoWorlds: readonly string[]
+  readonly worldFollowsCharacter: boolean
+  readonly worldInfo: WorldInfoSettings
+  readonly quickReplies: readonly unknown[]
+  readonly quickRepliesEnabled: boolean
+  readonly characterFavorites: readonly string[]
+  readonly defaultContextTokens: number
+  readonly defaultResponseTokens: number
+  readonly streamReplies: boolean
+}
+
+export class StateFormatError extends Error {
+  readonly field: string
+  readonly expected: string
+
+  constructor(field: string, expected: string) {
+    super(`state.json: field "${field}" must be ${expected}`)
+    this.name = 'StateFormatError'
+    this.field = field
+    this.expected = expected
+  }
+}
+
+const STATE_SAVE_ATTEMPTS = 3
+
+const encoder = new TextEncoder()
+const decoder = new TextDecoder()
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+export const defaultTavernState = (): TavernState => ({
+  userName: 'User',
+  scriptGlobals: {},
+  persona: '',
+  activeCharacter: '',
+  activeWorld: '',
+  activeWorlds: [],
+  activePreset: '',
+  activePersona: '',
+  disabledAutoWorlds: [],
+  worldFollowsCharacter: true,
+  worldInfo: DEFAULT_WORLD_INFO_SETTINGS,
+  quickReplies: [],
+  quickRepliesEnabled: true,
+  characterFavorites: [],
+  defaultContextTokens: 8192,
+  defaultResponseTokens: 1024,
+  streamReplies: true,
+})
+
+const readString = (record: Record<string, unknown>, field: string, fallback: string): string => {
+  const value = record[field]
+  if (value === undefined) {
+    return fallback
+  }
+  if (typeof value !== 'string') {
+    throw new StateFormatError(field, 'a string')
+  }
+  return value
+}
+
+const readBoolean = (record: Record<string, unknown>, field: string, fallback: boolean): boolean => {
+  const value = record[field]
+  if (value === undefined) {
+    return fallback
+  }
+  if (typeof value !== 'boolean') {
+    throw new StateFormatError(field, 'a boolean')
+  }
+  return value
+}
+
+const readNumber = (record: Record<string, unknown>, field: string, fallback: number): number => {
+  const value = record[field]
+  if (value === undefined) {
+    return fallback
+  }
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new StateFormatError(field, 'a finite number')
+  }
+  return value
+}
+
+const readStringArray = (record: Record<string, unknown>, field: string): string[] => {
+  const value = record[field]
+  if (value === undefined) {
+    return []
+  }
+  if (!Array.isArray(value) || value.some((item) => typeof item !== 'string')) {
+    throw new StateFormatError(field, 'an array of strings')
+  }
+  return value as string[]
+}
+
+/** A map of scalar variables; a non-scalar entry names its key. */
+const readVariables = (
+  record: Record<string, unknown>,
+  field: string
+): Readonly<Record<string, StateVariable>> => {
+  const value = record[field]
+  if (value === undefined) {
+    return {}
+  }
+  if (!isRecord(value)) {
+    throw new StateFormatError(field, 'an object of strings, numbers and booleans')
+  }
+  const variables: Record<string, StateVariable> = {}
+  for (const [key, entry] of Object.entries(value)) {
+    if (typeof entry !== 'string' && typeof entry !== 'number' && typeof entry !== 'boolean') {
+      throw new StateFormatError(`${field}.${key}`, 'a string, number or boolean')
+    }
+    variables[key] = entry
+  }
+  return variables
+}
+
+const readWorldInfo = (record: Record<string, unknown>): WorldInfoSettings => {
+  const value = record.worldInfo
+  if (value === undefined) {
+    return DEFAULT_WORLD_INFO_SETTINGS
+  }
+  if (!isRecord(value)) {
+    throw new StateFormatError('worldInfo', 'an object')
+  }
+  try {
+    return readWorldInfoFields(value)
+  } catch (error) {
+    if (error instanceof StateFormatError) {
+      throw new StateFormatError(`worldInfo.${error.field}`, error.expected)
+    }
+    throw error
+  }
+}
+
+const readWorldInfoFields = (value: Record<string, unknown>): WorldInfoSettings => ({
+  scanDepth: readNumber(value, 'scanDepth', DEFAULT_WORLD_INFO_SETTINGS.scanDepth),
+  budgetPercent: readNumber(value, 'budgetPercent', DEFAULT_WORLD_INFO_SETTINGS.budgetPercent),
+  budgetCap: readNumber(value, 'budgetCap', DEFAULT_WORLD_INFO_SETTINGS.budgetCap),
+  maxRecursionSteps: readNumber(
+    value,
+    'maxRecursionSteps',
+    DEFAULT_WORLD_INFO_SETTINGS.maxRecursionSteps
+  ),
+  minActivations: readNumber(value, 'minActivations', DEFAULT_WORLD_INFO_SETTINGS.minActivations),
+  minActivationsDepthMax: readNumber(
+    value,
+    'minActivationsDepthMax',
+    DEFAULT_WORLD_INFO_SETTINGS.minActivationsDepthMax
+  ),
+  recursive: readBoolean(value, 'recursive', DEFAULT_WORLD_INFO_SETTINGS.recursive),
+  caseSensitive: readBoolean(value, 'caseSensitive', DEFAULT_WORLD_INFO_SETTINGS.caseSensitive),
+  matchWholeWords: readBoolean(
+    value,
+    'matchWholeWords',
+    DEFAULT_WORLD_INFO_SETTINGS.matchWholeWords
+  ),
+  useGroupScoring: readBoolean(
+    value,
+    'useGroupScoring',
+    DEFAULT_WORLD_INFO_SETTINGS.useGroupScoring
+  ),
+  includeNames: readBoolean(value, 'includeNames', DEFAULT_WORLD_INFO_SETTINGS.includeNames),
+})
+
+/** Parses the file bytes; unknown keys are ignored so older and newer files both load. */
+export const decodeTavernState = (bytes: Uint8Array): TavernState => {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(decoder.decode(bytes))
+  } catch (cause) {
+    throw new Error('state.json is not valid JSON', { cause })
+  }
+  if (!isRecord(parsed)) {
+    throw new StateFormatError('(root)', 'an object')
+  }
+  const legacyWorld = readString(parsed, 'activeWorld', '')
+  const activeWorlds = readStringArray(parsed, 'activeWorlds')
+  return {
+    userName: readString(parsed, 'userName', 'User') || 'User',
+    scriptGlobals: readVariables(parsed, 'scriptGlobals'),
+    persona: readString(parsed, 'persona', ''),
+    activeCharacter: readString(parsed, 'activeCharacter', ''),
+    activeWorld: legacyWorld,
+    activeWorlds: activeWorlds.length === 0 && legacyWorld !== '' ? [legacyWorld] : activeWorlds,
+    activePreset: readString(parsed, 'activePreset', ''),
+    activePersona: readString(parsed, 'activePersona', ''),
+    disabledAutoWorlds: readStringArray(parsed, 'disabledAutoWorlds'),
+    worldFollowsCharacter: readBoolean(parsed, 'worldFollowsCharacter', true),
+    worldInfo: readWorldInfo(parsed),
+    quickReplies: Array.isArray(parsed.quickReplies) ? parsed.quickReplies : [],
+    quickRepliesEnabled: readBoolean(parsed, 'quickRepliesEnabled', true),
+    characterFavorites: readStringArray(parsed, 'characterFavorites'),
+    defaultContextTokens: readNumber(parsed, 'defaultContextTokens', 8192),
+    defaultResponseTokens: readNumber(parsed, 'defaultResponseTokens', 1024),
+    streamReplies: readBoolean(parsed, 'streamReplies', true),
+  }
+}
+
+const statePath = (ctx: TavernContext): string => `${ctx.root}/state.json`
+
+export const readTavernState = async (ctx: TavernContext): Promise<TavernState> => {
+  const { bytes } = await readRevision(ctx.fs, statePath(ctx))
+  return bytes === null ? defaultTavernState() : decodeTavernState(bytes)
+}
+
+/** The settings subset exposed on the wire; internal fields such as the legacy persona text stay in the file. */
+export const toTavernSettings = (state: TavernState): TavernSettings => ({
+  userName: state.userName,
+  activeCharacter: state.activeCharacter,
+  activeWorlds: state.activeWorlds,
+  activePreset: state.activePreset,
+  activePersona: state.activePersona,
+  disabledAutoWorlds: state.disabledAutoWorlds,
+  worldFollowsCharacter: state.worldFollowsCharacter,
+  worldInfo: state.worldInfo,
+  quickRepliesEnabled: state.quickRepliesEnabled,
+  characterFavorites: state.characterFavorites,
+  defaultContextTokens: state.defaultContextTokens,
+  defaultResponseTokens: state.defaultResponseTokens,
+  streamReplies: state.streamReplies,
+})
+
+export const writeTavernState = async (ctx: TavernContext, state: TavernState): Promise<void> => {
+  await ctx.writer.write(statePath(ctx), encoder.encode(`${JSON.stringify(state)}\n`))
+}
+
+/**
+ * Read-modify-write the settings file. The mutation runs again on the fresh
+ * state on every attempt, so a retry never replays a change built on stale data.
+ */
+export const updateTavernState = async (
+  ctx: TavernContext,
+  mutate: (state: TavernState) => TavernState
+): Promise<TavernState> => {
+  let conflict: RevisionConflictError | null = null
+  for (let attempt = 0; attempt < STATE_SAVE_ATTEMPTS; attempt += 1) {
+    const { bytes, revision } = await readRevision(ctx.fs, statePath(ctx))
+    const current = bytes === null ? defaultTavernState() : decodeTavernState(bytes)
+    const next = mutate(current)
+    try {
+      await ctx.writer.writeConditional(
+        statePath(ctx),
+        encoder.encode(`${JSON.stringify(next)}\n`),
+        revision
+      )
+      return next
+    } catch (error) {
+      if (!(error instanceof RevisionConflictError)) {
+        throw error
+      }
+      conflict = error
+    }
+  }
+  throw conflict ?? new Error('Could not save state.json')
+}
+
+/** Applies a validated patch; unknown or invalid fields are rejected before anything is written. */
+export const patchTavernState = async (
+  ctx: TavernContext,
+  patch: TavernSettingsPatch
+): Promise<TavernState> =>
+  updateTavernState(ctx, (state) => {
+    const activeWorlds = patch.activeWorlds === undefined ? state.activeWorlds : patch.activeWorlds
+    return {
+      ...state,
+      userName: patch.userName === undefined ? state.userName : patch.userName.trim() || state.userName,
+      scriptGlobals: state.scriptGlobals,
+      persona: state.persona,
+      activeCharacter: patch.activeCharacter ?? state.activeCharacter,
+      activeWorld: activeWorlds[0] ?? '',
+      activeWorlds,
+      activePreset: patch.activePreset ?? state.activePreset,
+      activePersona: patch.activePersona ?? state.activePersona,
+      disabledAutoWorlds: patch.disabledAutoWorlds ?? state.disabledAutoWorlds,
+      worldFollowsCharacter: patch.worldFollowsCharacter ?? state.worldFollowsCharacter,
+      worldInfo: patch.worldInfo ?? state.worldInfo,
+      quickReplies: state.quickReplies,
+      quickRepliesEnabled: patch.quickRepliesEnabled ?? state.quickRepliesEnabled,
+      characterFavorites: patch.characterFavorites ?? state.characterFavorites,
+      defaultContextTokens:
+        patch.defaultContextTokens ?? state.defaultContextTokens,
+      defaultResponseTokens:
+        patch.defaultResponseTokens ?? state.defaultResponseTokens,
+      streamReplies: patch.streamReplies ?? state.streamReplies,
+    }
+  })

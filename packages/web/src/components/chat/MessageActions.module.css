@@ -1,0 +1,64 @@
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0;
+  min-height: 28px;
+  opacity: 0;
+  transition: opacity var(--mo-dur) ease;
+}
+
+.always,
+.message:hover .actions,
+.message:focus-within .actions {
+  opacity: 1;
+}
+
+/* Touch screens have no hover, so the row stays visible there. */
+@media (hover: none) {
+  .actions {
+    opacity: 1;
+  }
+}
+
+/* Time and token count never shrink: squeezed to one character wide they would stack vertically. */
+.time {
+  flex-shrink: 0;
+  margin-right: var(--mo-space-2);
+  padding-left: 48px;
+  font-family: var(--mo-font-display);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--mo-text-xs);
+  line-height: var(--mo-leading);
+  color: var(--mo-ink-3);
+  white-space: nowrap;
+  user-select: none;
+}
+
+.continue {
+  margin-right: var(--mo-space-1);
+}
+
+.tokens {
+  flex-shrink: 0;
+  margin-left: var(--mo-space-2);
+  font-family: var(--mo-font-display);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--mo-text-xs);
+  line-height: var(--mo-leading);
+  color: var(--mo-ink-3);
+  white-space: nowrap;
+  user-select: none;
+}
+
+@media not all and (min-width: 768px) {
+  .time {
+    padding-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .actions {
+    transition: none;
+  }
+}

@@ -1,0 +1,83 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-4);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mo-space-3);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--mo-font-display);
+  font-size: var(--mo-text-2xl);
+  font-weight: 600;
+  line-height: var(--mo-leading-tight);
+  color: var(--mo-ink);
+}
+
+/* One saved endpoint per row: who it is, what it points at, and what you can do with it. */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-space-3);
+  padding: var(--mo-space-3) var(--mo-space-4);
+  border: 1px solid var(--mo-line);
+  border-radius: var(--mo-r-lg);
+  background-color: var(--mo-raised);
+}
+
+.info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.name {
+  font-size: var(--mo-text-md);
+  font-weight: 600;
+  line-height: var(--mo-leading);
+  color: var(--mo-ink);
+}
+
+.detail {
+  overflow: hidden;
+  font-size: var(--mo-text-sm);
+  line-height: var(--mo-leading);
+  color: var(--mo-ink-3);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.rowActions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--mo-space-1);
+}
+
+@media not all and (min-width: 768px) {
+  .row {
+    flex-wrap: wrap;
+  }
+
+  .rowActions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}

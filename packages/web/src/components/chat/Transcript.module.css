@@ -1,0 +1,15 @@
+.scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-color: var(--mo-line-strong) transparent;
+}
+
+.column {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--mo-reading-width);
+  margin: 0 auto;
+  padding: var(--mo-space-4) var(--mo-space-4) var(--mo-space-6);
+}

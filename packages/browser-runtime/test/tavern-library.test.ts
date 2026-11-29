@@ -1,0 +1,268 @@
+import { describe, expect, it } from 'vitest'
+import type { RegexScriptView, WorldEntry } from '@dsc/contracts'
+import { DEFAULT_PRESET_NAME } from '../src/tavern/default-preset.js'
+import { CARD, createHarness } from './tavern-harness.js'
+
+/** A world entry with every declared field, in the ST defaults; `patch` overrides what a test cares about. */
+const worldEntry = (patch: Partial<WorldEntry> = {}): WorldEntry => ({
+  uid: 0,
+  key: [],
+  keysecondary: [],
+  comment: '',
+  content: '',
+  constant: false,
+  vectorized: false,
+  selective: false,
+  selectiveLogic: 0,
+  addMemo: true,
+  order: 100,
+  position: 0,
+  disable: false,
+  ignoreBudget: false,
+  excludeRecursion: false,
+  preventRecursion: false,
+  delayUntilRecursion: 0,
+  probability: 100,
+  useProbability: true,
+  depth: 4,
+  outletName: '',
+  group: '',
+  groupOverride: false,
+  groupWeight: 100,
+  scanDepth: null,
+  caseSensitive: null,
+  matchWholeWords: null,
+  useGroupScoring: null,
+  automationId: '',
+  role: 0,
+  sticky: null,
+  cooldown: null,
+  delay: null,
+  triggers: [],
+  matchPersonaDescription: false,
+  matchCharacterDescription: false,
+  matchCharacterPersonality: false,
+  matchCharacterDepthPrompt: false,
+  matchScenario: false,
+  matchCreatorNotes: false,
+  extra: {},
+  ...patch,
+})
+
+const regexScript = (patch: Partial<RegexScriptView> = {}): RegexScriptView => ({
+  id: 'regex-1',
+  scriptName: 'Strip stage directions',
+  findRegex: '\\*[^*\\n]+\\*',
+  replaceString: '',
+  trimStrings: [],
+  placement: [2],
+  disabled: false,
+  markdownOnly: true,
+  promptOnly: false,
+  runOnEdit: true,
+  substituteRegex: false,
+  minDepth: null,
+  maxDepth: null,
+  extra: {},
+  ...patch,
+})
+
+/** A fresh harness whose workspace went through `bootstrap`, as the page always does before anything else. */
+const bootstrapped = async () => {
+  const harness = await createHarness()
+  await harness.rpc('bootstrap', null)
+  return harness
+}
+
+describe('library assets over RPC', () => {
+  it('creates, updates, renames and deletes a world, keeping entry uids stable', async () => {
+    const { rpc } = await createHarness()
+
+    const created = await rpc('world.create', { name: 'Harbor' })
+    expect(created.entries).toEqual([])
+
+    const updated = await rpc('world.update', {
+      name: 'Harbor',
+      entries: [worldEntry({ key: ['dock'], content: 'The dock is empty at night.' })],
+    })
+    const first = updated.entries[0]
+    if (first === undefined) {
+      throw new Error('world.update returned no entry')
+    }
+    expect(first.content).toBe('The dock is empty at night.')
+    expect(first.uid).toBeTypeOf('number')
+
+    const kept = await rpc('world.update', {
+      name: 'Harbor',
+      entries: [
+        worldEntry({ uid: first.uid, key: ['dock'], content: 'The dock is empty at night.' }),
+        worldEntry({ key: ['tavern'], content: 'The tavern never closes.' }),
+      ],
+    })
+    // A stored entry keeps its uid; a new one receives the next free uid.
+    expect(kept.entries.map((entry) => entry.uid)).toEqual([first.uid, first.uid + 1])
+
+    expect(await rpc('world.list', null)).toEqual([expect.objectContaining({ name: 'Harbor', entryCount: 2 })])
+
+    const renamed = await rpc('world.rename', { name: 'Harbor', next: 'Night Harbor' })
+    expect(renamed.name).toBe('Night Harbor')
+    expect((await rpc('world.list', null)).map((world) => world.name)).toEqual(['Night Harbor'])
+    expect((await rpc('world.read', { name: 'Night Harbor' })).entries).toHaveLength(2)
+
+    await rpc('world.delete', { name: 'Night Harbor' })
+    expect(await rpc('world.list', null)).toEqual([])
+  })
+
+  it('refuses a duplicate world name instead of overwriting', async () => {
+    const { rpc } = await createHarness()
+    await rpc('world.create', { name: 'Harbor' })
+    await expect(rpc('world.create', { name: 'Harbor' })).rejects.toThrow(/already exists/)
+  })
+
+  it('imports an ST world file and exports it back in the ST shape', async () => {
+    const { rpc } = await createHarness()
+    const imported = await rpc('world.import', {
+      name: 'Imported',
+      json: {
+        entries: {
+          0: {
+            uid: 0,
+            key: ['harbor'],
+            keysecondary: [],
+            comment: 'Harbor',
+            content: 'Fog rolls in from the sea.',
+            constant: false,
+            selective: true,
+            order: 100,
+            position: 0,
+            disable: false,
+            probability: 100,
+            useProbability: true,
+            depth: 4,
+          },
+        },
+      },
+    })
+    expect(imported.entries.map((entry) => entry.content)).toEqual(['Fog rolls in from the sea.'])
+
+    const exported = await rpc('world.export', { name: 'Imported' })
+    expect(exported.fileName).toBe('Imported.json')
+    const entries = exported.json['entries']
+    if (typeof entries !== 'object' || entries === null) {
+      throw new Error('world.export returned no entries object')
+    }
+    expect(entries).toHaveProperty(['0', 'content'], 'Fog rolls in from the sea.')
+  })
+
+  it('round-trips a preset through update and duplicate, and renames it without breaking the active setting', async () => {
+    const { rpc } = await bootstrapped()
+    expect((await rpc('preset.list', null)).map((preset) => preset.name)).toContain(DEFAULT_PRESET_NAME)
+
+    const detail = await rpc('preset.read', { name: DEFAULT_PRESET_NAME })
+    const updated = await rpc('preset.update', {
+      name: DEFAULT_PRESET_NAME,
+      body: {
+        prompts: detail.prompts,
+        promptOrder: detail.promptOrder,
+        sampler: { ...detail.sampler, temperature: 0.35, maxResponseTokens: 222 },
+      },
+    })
+    expect(updated.sampler.temperature).toBe(0.35)
+    expect(updated.sampler.maxResponseTokens).toBe(222)
+
+    const copy = await rpc('preset.duplicate', { name: DEFAULT_PRESET_NAME })
+    expect(copy.name).not.toBe(DEFAULT_PRESET_NAME)
+    expect((await rpc('preset.list', null)).map((preset) => preset.name)).toContain(copy.name)
+
+    await rpc('settings.update', { patch: { activePreset: copy.name } })
+    const renamedTo = `${copy.name} renamed`
+    await rpc('preset.rename', { name: copy.name, next: renamedTo })
+    // Renaming follows the active setting so no chat is left pointing at a preset that no longer exists.
+    expect((await rpc('settings.read', null)).activePreset).toBe(renamedTo)
+
+    const exported = await rpc('preset.export', { name: renamedTo })
+    expect(exported.json).toHaveProperty('temperature', 0.35)
+
+    await rpc('preset.delete', { name: renamedTo })
+    expect((await rpc('settings.read', null)).activePreset).toBe('')
+  })
+
+  it('manages personas and reports the active one in the settings', async () => {
+    const { rpc } = await createHarness()
+    const created = await rpc('persona.create', {
+      input: { name: 'Wanderer', description: 'A traveller with a worn coat.', position: 0, depth: null, role: 0, title: null },
+    })
+    expect(created.name).toBe('Wanderer')
+
+    const updated = await rpc('persona.update', {
+      name: 'Wanderer',
+      input: { name: 'Wanderer', description: 'A traveller with a red coat.', position: 4, depth: 2, role: 0, title: null },
+    })
+    expect(updated.description).toBe('A traveller with a red coat.')
+    expect(updated.position).toBe(4)
+
+    await rpc('persona.activate', { name: 'Wanderer' })
+    expect((await rpc('settings.read', null)).activePersona).toBe('Wanderer')
+
+    expect((await rpc('persona.list', null)).map((persona) => persona.name)).toEqual(['Wanderer'])
+
+    await rpc('persona.delete', { name: 'Wanderer' })
+    expect(await rpc('persona.list', null)).toEqual([])
+    expect((await rpc('settings.read', null)).activePersona).toBe('')
+  })
+
+  it('saves, lists and exports global regex scripts', async () => {
+    const { rpc } = await createHarness()
+    const saved = await rpc('regex.save', { scripts: [regexScript()] })
+    expect(saved.map((entry) => entry.script.scriptName)).toEqual(['Strip stage directions'])
+
+    const listed = await rpc('regex.list', { character: null })
+    expect(listed[0]?.script.findRegex).toBe('\\*[^*\\n]+\\*')
+    expect(listed[0]?.sourceName).toBeNull()
+
+    const exported = await rpc('regex.export', null)
+    expect(exported.json).toHaveLength(1)
+  })
+
+  it('rejects a world entry that is missing a required field', async () => {
+    const { rpc } = await createHarness()
+    await rpc('world.create', { name: 'Broken' })
+    const { content: _dropped, ...incomplete } = worldEntry({ key: ['dock'] })
+    await expect(
+      rpc('world.update', { name: 'Broken', entries: [incomplete as unknown as WorldEntry] })
+    ).rejects.toThrow(/entries\[0\]\.content/)
+  })
+
+  it('rejects a settings patch that is out of range', async () => {
+    const { rpc } = await createHarness()
+    await expect(rpc('settings.update', { patch: { defaultContextTokens: 4 } })).rejects.toThrow(
+      /defaultContextTokens/
+    )
+    expect((await rpc('settings.read', null)).defaultContextTokens).toBeGreaterThan(4)
+  })
+
+  it('imports a character, keeps its original snapshot and follows favorites into the settings', async () => {
+    const { rpc } = await createHarness()
+    await rpc('character.import', { bytes: new TextEncoder().encode(JSON.stringify(CARD)) })
+    expect((await rpc('character.list', null)).map((character) => character.name)).toEqual([CARD.data.name])
+
+    const view = await rpc('character.read', { name: CARD.data.name })
+    expect(view.card.alternateGreetings).toEqual(['Second opening.'])
+    // The imported bytes are kept as they arrived, so the card can be restored after edits.
+    expect(view.hasOriginal).toBe(true)
+
+    const favorited = await rpc('character.favorite', { name: CARD.data.name, favorite: true })
+    expect(favorited.favorite).toBe(true)
+    expect((await rpc('settings.read', null)).characterFavorites).toEqual([CARD.data.name])
+  })
+
+  it('saves quick reply sets into the settings file and reads them back', async () => {
+    const { rpc } = await createHarness()
+    await rpc('quickReplies.save', {
+      sets: [{ id: 'set-1', name: 'Dice', enabled: true, isGlobal: true, automationId: '', commands: ['/echo 4'] }],
+    })
+    expect(await rpc('quickReplies.list', null)).toEqual([
+      { id: 'set-1', name: 'Dice', enabled: true, isGlobal: true, automationId: '', commands: ['/echo 4'] },
+    ])
+  })
+})

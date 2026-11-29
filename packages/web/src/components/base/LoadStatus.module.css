@@ -1,0 +1,13 @@
+.failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mo-space-2);
+  padding: var(--mo-space-3) var(--mo-space-4);
+  border-left: 3px solid var(--mo-rum);
+  border-radius: 0 var(--mo-r-md) var(--mo-r-md) 0;
+  background-color: var(--mo-rum-soft);
+  color: var(--mo-ink);
+  font-size: var(--mo-text-md);
+  line-height: var(--mo-leading);
+}

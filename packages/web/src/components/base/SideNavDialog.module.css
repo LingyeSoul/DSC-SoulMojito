@@ -1,0 +1,137 @@
+/* The dialog overrides the shared Modal box: the SoulMojito surface, line and radius. */
+.dialog {
+  --modal-header-gap: 0px;
+  width: 760px;
+  max-width: calc(100vw - 32px);
+  height: min(560px, calc(100dvh - 32px));
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--mo-line);
+  border-radius: var(--mo-r-lg);
+  background-color: var(--mo-surface);
+  box-shadow: var(--mo-shadow-pop);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Navigation column: sections as a quiet vertical list with a lime "you are here" bar. */
+.navigation {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 2px;
+  width: 184px;
+  padding: var(--mo-space-2);
+  border-right: 1px solid var(--mo-line);
+  background-color: var(--mo-sunken);
+}
+
+.navItem {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--mo-space-2);
+  min-height: 36px;
+  padding: 0 var(--mo-space-3);
+  border: none;
+  border-radius: var(--mo-r-md);
+  background-color: transparent;
+  color: var(--mo-ink-2);
+  font: inherit;
+  font-size: var(--mo-text-md);
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--mo-dur) ease,
+    color var(--mo-dur) ease;
+
+  &:hover:not(.navItemActive) {
+    color: var(--mo-ink);
+    background-color: var(--mo-raised);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mo-focus-ring);
+    outline-offset: -2px;
+  }
+}
+
+.navItemActive {
+  color: var(--mo-ink);
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 10px;
+    bottom: 10px;
+    left: 0;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background-color: var(--mo-lime);
+  }
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+  padding: var(--mo-space-5) var(--mo-space-6);
+  overflow-y: auto;
+  color: var(--mo-ink);
+}
+
+@media not all and (min-width: 768px) {
+  .dialog {
+    width: calc(100vw - 16px);
+    max-width: none;
+    height: calc(100dvh - 16px);
+  }
+
+  .body {
+    flex-direction: column;
+  }
+
+  .navigation {
+    flex-direction: row;
+    width: auto;
+    padding: var(--mo-space-2) var(--mo-space-3);
+    border-right: none;
+    border-bottom: 1px solid var(--mo-line);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .navigation::-webkit-scrollbar {
+    display: none;
+  }
+
+  .navItem {
+    flex: 0 0 auto;
+    min-height: 44px;
+  }
+
+  .navItemActive::before {
+    top: auto;
+    right: 10px;
+    bottom: 0;
+    left: 10px;
+    width: auto;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+  }
+
+  .content {
+    padding: var(--mo-space-4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .navItem {
+    transition: none;
+  }
+}

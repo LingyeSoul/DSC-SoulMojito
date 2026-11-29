@@ -1,20 +1,27 @@
+/**
+ * Tavern RPC contract between the shell and the browser runtime worker.
+ *
+ * Method maps are split by domain (`tavern-assets`, `tavern-chat`,
+ * `tavern-settings`) and composed here into the single `TavernMethodMap` both
+ * sides type against. Bump `PROTOCOL_VERSION` in `index.js` when a message shape
+ * changes incompatibly.
+ */
+
 import type { AgentProvider } from './index.js'
 import type { PROTOCOL_VERSION } from './index.js'
+import type {
+  CharacterSummary,
+  PersonaView,
+  PresetView,
+  TavernAssetMethodMap,
+  WorldView,
+} from './tavern-assets.js'
+import type { ScriptResultView, TavernChatMethodMap } from './tavern-chat.js'
+import type { StorageInfo, TavernSettings, TavernSettingsMethodMap } from './tavern-settings.js'
 
-export interface CharacterView {
-  readonly name: string
-  readonly fileName: string
-  readonly spec: string
-  readonly creator: string
-  readonly tags: readonly string[]
-  readonly description: string
-  readonly personality: string
-  readonly scenario: string
-  readonly firstMes: string
-  readonly alternateGreetings: readonly string[]
-  readonly systemPrompt: string
-  readonly postHistoryInstructions: string
-}
+export * from './tavern-assets.js'
+export * from './tavern-chat.js'
+export * from './tavern-settings.js'
 
 export interface CharacterScriptView {
   readonly id: string
@@ -29,76 +36,18 @@ export interface CharacterScriptsView {
   readonly scripts: readonly CharacterScriptView[]
 }
 
-export interface BackupArchiveView {
-  readonly fileName: string
-  readonly bytes: Uint8Array
-}
-
-export interface WorldView {
-  readonly name: string
-  readonly fileName: string
-  readonly entryCount: number
-}
-
-export interface PresetView {
-  readonly name: string
-  readonly fileName: string
-  readonly promptCount: number
-}
-
-export interface ChatMessageView {
-  readonly index: number
-  readonly name: string
-  readonly isUser: boolean
-  readonly isSystem: boolean
-  readonly sendDate: string
-  readonly text: string
-  readonly swipes: readonly string[]
-  readonly swipeId: number
-}
-
-export interface ChatView {
-  readonly character: string
-  readonly chatId: string
-  readonly userName: string
-  readonly messages: readonly ChatMessageView[]
-}
-
+/** Everything the shell needs to render the first frame. */
 export interface TavernBootstrap {
-  readonly userName: string
-  readonly persona: string
-  readonly characters: readonly CharacterView[]
+  readonly settings: TavernSettings
+  readonly characters: readonly CharacterSummary[]
   readonly worlds: readonly WorldView[]
   readonly presets: readonly PresetView[]
-  readonly activeCharacter: string
-  readonly activeWorld: string
-  readonly activePreset: string
-  readonly activeChat: string
-  readonly storage: {
-    readonly usage: number | null
-    readonly quota: number | null
-    readonly persisted: boolean
-  }
+  readonly personas: readonly PersonaView[]
+  readonly storage: StorageInfo
 }
 
-export interface TavernMethodMap {
+export interface TavernScriptMethodMap {
   readonly bootstrap: { readonly params: null; readonly result: TavernBootstrap }
-  readonly 'character.import': {
-    readonly params: { readonly bytes: Uint8Array }
-    readonly result: CharacterView
-  }
-  readonly 'character.read': {
-    readonly params: { readonly name: string }
-    readonly result: CharacterView
-  }
-  readonly 'character.export': {
-    readonly params: { readonly name: string }
-    readonly result: { readonly fileName: string; readonly bytes: Uint8Array }
-  }
-  readonly 'character.raw': {
-    readonly params: { readonly name: string }
-    readonly result: { readonly fileName: string; readonly json: Readonly<Record<string, unknown>> }
-  }
   readonly 'character.scripts': {
     readonly params: { readonly name: string }
     readonly result: CharacterScriptsView
@@ -130,129 +79,121 @@ export interface TavernMethodMap {
     readonly params: { readonly generationId: string }
     readonly result: { readonly stopped: boolean }
   }
+  /** Runs one STscript line; chat actions are applied and reported in the result. */
   readonly 'script.slash': {
-    readonly params: {
-      readonly command: string
-      readonly character: string
-      readonly chatId: string
-    }
-    readonly result: { readonly output: string }
-  }
-  readonly 'world.import': {
-    readonly params: { readonly name: string; readonly json: Readonly<Record<string, unknown>> }
-    readonly result: WorldView
-  }
-  readonly 'world.export': {
-    readonly params: { readonly name: string }
-    readonly result: { readonly fileName: string; readonly json: Readonly<Record<string, unknown>> }
-  }
-  readonly 'preset.import': {
-    readonly params: { readonly name: string; readonly json: Readonly<Record<string, unknown>> }
-    readonly result: PresetView
-  }
-  readonly 'preset.export': {
-    readonly params: { readonly name: string }
-    readonly result: { readonly fileName: string; readonly json: Readonly<Record<string, unknown>> }
-  }
-  readonly 'chat.create': {
-    readonly params: {
-      readonly character: string
-      readonly chatId: string
-      readonly greetingIndex: number
-      readonly preset: string
-      readonly world: string
-    }
-    readonly result: ChatView
-  }
-  readonly 'chat.list': {
-    readonly params: { readonly character: string }
-    readonly result: readonly ChatView[]
-  }
-  readonly 'chat.read': {
-    readonly params: { readonly character: string; readonly chatId: string }
-    readonly result: ChatView
-  }
-  readonly 'chat.send': {
-    readonly params: {
-      readonly runId: string
-      readonly character: string
-      readonly chatId: string
-      readonly text: string
-      readonly provider: AgentProvider
-      readonly maxContextTokens: number
-      readonly maxResponseTokens: number
-    }
-    readonly result: null
-  }
-  readonly 'chat.abort': {
-    readonly params: { readonly runId: string }
-    readonly result: null
-  }
-  readonly 'chat.regenerate': {
-    readonly params: {
-      readonly runId: string
-      readonly character: string
-      readonly chatId: string
-      readonly provider: AgentProvider
-      readonly maxContextTokens: number
-      readonly maxResponseTokens: number
-    }
-    readonly result: null
-  }
-  readonly 'chat.swipe': {
-    readonly params: {
-      readonly character: string
-      readonly chatId: string
-      readonly messageIndex: number
-      readonly swipeIndex: number
-    }
-    readonly result: ChatView
-  }
-  readonly 'chat.continue': {
-    readonly params: {
-      readonly runId: string
-      readonly character: string
-      readonly chatId: string
-      readonly provider: AgentProvider
-      readonly maxContextTokens: number
-      readonly maxResponseTokens: number
-    }
-    readonly result: null
-  }
-  readonly 'chat.impersonate': {
-    readonly params: {
-      readonly runId: string
-      readonly character: string
-      readonly chatId: string
-      readonly provider: AgentProvider
-      readonly maxContextTokens: number
-      readonly maxResponseTokens: number
-    }
-    readonly result: null
-  }
-  readonly 'chat.compact': {
-    readonly params: {
-      readonly character: string
-      readonly chatId: string
-      readonly provider: AgentProvider
-      readonly keepRecent: number
-      readonly maxTokens: number
-    }
-    readonly result: { readonly summary: string; readonly dropped: number; readonly chat: ChatView }
-  }
-  readonly 'backup.export': {
-    readonly params: null
-    readonly result: BackupArchiveView
-  }
-  readonly 'backup.import': {
-    readonly params: { readonly bytes: Uint8Array; readonly replace: boolean }
-    readonly result: { readonly imported: number }
+    readonly params: { readonly command: string; readonly character: string; readonly chatId: string }
+    readonly result: ScriptResultView
   }
 }
+
+export type TavernMethodMap = TavernAssetMethodMap &
+  TavernChatMethodMap &
+  TavernSettingsMethodMap &
+  TavernScriptMethodMap
 
 export type TavernMethod = keyof TavernMethodMap
 export type TavernParams<M extends TavernMethod> = TavernMethodMap[M]['params']
 export type TavernResult<M extends TavernMethod> = TavernMethodMap[M]['result']
+
+/** Every method name, kept in lockstep with `TavernMethodMap` by the type below. */
+export const TAVERN_METHOD_NAMES = [
+  'bootstrap',
+  'character.list',
+  'character.read',
+  'character.import',
+  'character.create',
+  'character.update',
+  'character.avatar',
+  'character.avatar.set',
+  'character.duplicate',
+  'character.favorite',
+  'character.export',
+  'character.raw',
+  'character.original',
+  'character.restore',
+  'character.delete',
+  'character.scripts',
+  'character.scriptDocument',
+  'world.list',
+  'world.create',
+  'world.import',
+  'world.read',
+  'world.update',
+  'world.rename',
+  'world.delete',
+  'world.export',
+  'preset.list',
+  'preset.import',
+  'preset.read',
+  'preset.update',
+  'preset.rename',
+  'preset.duplicate',
+  'preset.delete',
+  'preset.export',
+  'persona.list',
+  'persona.create',
+  'persona.update',
+  'persona.delete',
+  'persona.activate',
+  'persona.avatar',
+  'persona.avatar.set',
+  'persona.import',
+  'regex.list',
+  'regex.save',
+  'regex.import',
+  'regex.export',
+  'quickReplies.list',
+  'quickReplies.save',
+  'chat.create',
+  'chat.list',
+  'chat.read',
+  'chat.rename',
+  'chat.delete',
+  'chat.duplicate',
+  'chat.branch',
+  'chat.checkpoint',
+  'chat.export',
+  'chat.import',
+  'chat.greeting',
+  'chat.notes',
+  'chat.worlds',
+  'chat.preset',
+  'chat.compact',
+  'chat.swipe',
+  'chat.send',
+  'chat.regenerate',
+  'chat.continue',
+  'chat.impersonate',
+  'chat.trigger',
+  'chat.abort',
+  'message.edit',
+  'message.delete',
+  'message.setHidden',
+  'message.move',
+  'message.add',
+  'settings.read',
+  'settings.update',
+  'storage.info',
+  'storage.persist',
+  'provider.models',
+  'promptView.list',
+  'promptView.read',
+  'backup.export',
+  'backup.import',
+  'template.render',
+  'script.generate',
+  'script.abort',
+  'script.slash',
+] as const
+
+type DeclaredMethod = (typeof TAVERN_METHOD_NAMES)[number]
+type MethodMissingFromList = Exclude<TavernMethod, DeclaredMethod>
+type NameMissingFromMap = Exclude<DeclaredMethod, TavernMethod>
+
+/** Fails to compile when `TAVERN_METHOD_NAMES` and `TavernMethodMap` drift apart. */
+export type TavernMethodNamesMatchMap = [MethodMissingFromList, NameMissingFromMap] extends [never, never]
+  ? true
+  : never
 
 export interface TavernRpcRequest {
   readonly type: 'tavern.rpc'
@@ -279,49 +220,3 @@ export interface TavernRpcError {
 }
 
 export type TavernRpcResult = TavernRpcOk | TavernRpcError
-
-export interface TavernChatDelta {
-  readonly type: 'tavern.chat.delta'
-  readonly protocol: typeof PROTOCOL_VERSION
-  readonly runId: string
-  readonly chatId: string
-  readonly delta: string
-}
-
-export interface TokenUsage {
-  readonly input: number
-  readonly output: number
-  readonly total: number
-}
-
-export interface TavernChatFinished {
-  readonly type: 'tavern.chat.finished'
-  readonly protocol: typeof PROTOCOL_VERSION
-  readonly runId: string
-  readonly chatId: string
-  readonly text: string
-  readonly usage: TokenUsage | null
-  readonly chat: ChatView
-}
-
-export interface TavernChatAborted {
-  readonly type: 'tavern.chat.aborted'
-  readonly protocol: typeof PROTOCOL_VERSION
-  readonly runId: string
-  readonly chatId: string
-  readonly reason: string
-}
-
-export interface TavernChatFailed {
-  readonly type: 'tavern.chat.failed'
-  readonly protocol: typeof PROTOCOL_VERSION
-  readonly runId: string
-  readonly chatId: string
-  readonly message: string
-}
-
-export type TavernChatEvent =
-  | TavernChatDelta
-  | TavernChatFinished
-  | TavernChatAborted
-  | TavernChatFailed

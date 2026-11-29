@@ -12,14 +12,20 @@ export const Toast = () => {
   }
   if (typeof message === 'string') {
     return (
-      <div key={id} className={styles.toast} role="status">
+      <div key={id} className={styles.toast} role="status" data-testid="toast" data-type="info">
         {message}
       </div>
     )
   }
   const error = message.type === 'error'
   return (
-    <div key={id} className={clsx(styles.toast, error && styles.error)} role="status">
+    <div
+      key={id}
+      className={clsx(styles.toast, error && styles.error)}
+      role="status"
+      data-testid="toast"
+      data-type={error ? 'error' : 'info'}
+    >
       {error ? (
         <span className={styles.icon}>
           <IconToastError16 />

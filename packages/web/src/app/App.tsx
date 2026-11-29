@@ -1,47 +1,60 @@
 import { useEffect } from 'react'
-import { useTranslate } from '../i18n/index.js'
 import { useSettings } from '../services/settings.js'
 import { useIsMobile, useMobileViewport, usePreventPageScroll } from './viewport.js'
 import {
   initChat,
-  retrySessionLoad,
+  reloadActiveChat,
+  selectActiveChat,
   useChatStore,
 } from '../services/chat/store.js'
-import { SearchPanel } from '../components/search/SearchPanel.js'
-import { closeSearchPanel } from '../components/search/searchPanelState.js'
-import { SessionView } from '../components/session/SessionView.js'
-import { MobileHeader } from '../components/session/MobileHeader.js'
-import { Welcome } from '../components/session/Welcome.js'
+import { ChatScreen } from '../components/session/ChatScreen.js'
+import { EmptyWorkspace } from '../components/session/EmptyWorkspace.js'
+import { LoadScreen } from '../components/session/LoadScreen.js'
+import { StartScreen } from '../components/session/StartScreen.js'
 import { SettingsDialog } from '../components/settings/SettingsDialog.js'
+import { LibraryDialog } from '../components/library/LibraryDialog.js'
 import { Toast } from '../components/base/Toast.js'
-import { Button } from '../components/base/Button.js'
-import { stopReadAloud } from '../services/speech/readAloud.js'
-import { CollapsedSider } from '../components/sider/CollapsedSider.js'
 import { closeMobileSider } from '../components/sider/mobileSiderState.js'
 import { MobileSider, Sider } from '../components/sider/Sider.js'
+import { CollapsedSider } from '../components/sider/CollapsedSider.js'
 import styles from './App.module.css'
 
-export const App = () => {
-  const t = useTranslate()
-  const isMobile = useIsMobile()
-  const locale = useSettings((state) => state.locale)
-  // 移动端侧边栏以独立抽屉管理开合状态
-  const siderCollapsed = useSettings((state) => state.siderCollapsed) && !isMobile
+/** Chooses the screen the main area shows: the open chat, the character's start screen, or a status. */
+const MainStage = () => {
   const ready = useChatStore((state) => state.ready)
   const initError = useChatStore((state) => state.initError)
-  const session = useChatStore((state) =>
-    state.activeId !== null && Object.hasOwn(state.sessionCache, state.activeId)
-      ? state.sessionCache[state.activeId]
-      : undefined
-  )
-  const sessionLoadError = useChatStore((state) =>
-    state.activeId === null ? false : state.sessionLoadErrors[state.activeId] === true
-  )
-  const frameRef = useMobileViewport(isMobile)
-  const streaming = useChatStore((state) =>
-    state.activeId === null ? false : Object.hasOwn(state.streaming, state.activeId)
-  )
+  const characters = useChatStore((state) => state.characters)
+  const activeCharacter = useChatStore((state) => state.activeCharacter)
   const activeId = useChatStore((state) => state.activeId)
+  const chat = useChatStore(selectActiveChat)
+  const chatError = useChatStore((state) =>
+    state.activeId === null ? null : (state.chatErrors[state.activeId] ?? null)
+  )
+
+  if (!ready || initError !== null) {
+    return <LoadScreen error={initError} onRetry={() => void initChat()} />
+  }
+  if (characters.length === 0) {
+    return <EmptyWorkspace />
+  }
+  if (activeCharacter === null) {
+    return <LoadScreen error={null} onRetry={() => undefined} />
+  }
+  if (activeId === null) {
+    return <StartScreen />
+  }
+  if (chat === undefined) {
+    return <LoadScreen error={chatError} onRetry={() => void reloadActiveChat()} />
+  }
+  return <ChatScreen />
+}
+
+/** The application frame: the navigation rail and the main stage, with the dialogs above them. */
+export const App = () => {
+  const locale = useSettings((state) => state.locale)
+  const isMobile = useIsMobile()
+  const siderCollapsed = useSettings((state) => state.siderCollapsed) && !isMobile
+  const frameRef = useMobileViewport(isMobile)
 
   usePreventPageScroll(isMobile)
 
@@ -49,12 +62,10 @@ export const App = () => {
     document.documentElement.lang = locale
   }, [locale])
 
-  // 搜索结果面板只属于当前会话
-  useEffect(closeSearchPanel, [activeId])
-  // 切换会话时停止朗读
-  useEffect(stopReadAloud, [activeId])
-  // 移动端选中会话、切换布局后收起抽屉
-  useEffect(closeMobileSider, [activeId, isMobile])
+  // Selecting a chat, switching character or leaving the mobile layout closes the drawer.
+  const activeId = useChatStore((state) => state.activeId)
+  const activeCharacter = useChatStore((state) => state.activeCharacter)
+  useEffect(closeMobileSider, [activeId, activeCharacter, isMobile])
 
   useEffect(() => {
     void initChat()
@@ -63,50 +74,16 @@ export const App = () => {
   return (
     <>
       <div ref={frameRef} className={styles.frame}>
-        {isMobile ? <MobileSider /> : siderCollapsed ? null : <Sider />}
+        {isMobile ? <MobileSider /> : siderCollapsed ? null : <Sider mobile={false} />}
         <main className={styles.main}>
           <div className={styles.content}>
             {siderCollapsed ? <CollapsedSider /> : null}
-            {!ready || (activeId !== null && !session) ? (
-              <div className={styles.loadingView}>
-                {isMobile ? <MobileHeader /> : null}
-                <div className={styles.loadingState} role="status" aria-live="polite">
-                  <span>
-                    {(!ready ? initError : sessionLoadError)
-                      ? t(!ready ? 'sessionListLoadFailed' : 'sessionLoadFailed')
-                      : t('sessionLoading')}
-                  </span>
-                  {(!ready ? initError : sessionLoadError) ? (
-                    <Button
-                      variant="outlined"
-                      size="m"
-                      onClick={() => {
-                        if (!ready) {
-                          void initChat()
-                        } else if (activeId !== null) {
-                          retrySessionLoad(activeId)
-                        }
-                      }}
-                    >
-                      {t('retry')}
-                    </Button>
-                  ) : null}
-                </div>
-              </div>
-            ) : session ? (
-              <SessionView
-                session={session}
-                streaming={streaming}
-                siderCollapsed={siderCollapsed}
-              />
-            ) : (
-              <Welcome />
-            )}
+            <MainStage />
           </div>
         </main>
-        <SearchPanel />
       </div>
       <SettingsDialog />
+      <LibraryDialog />
       <Toast />
     </>
   )

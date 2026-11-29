@@ -90,6 +90,8 @@ flowchart LR
 
 **禁止**把聊天消息再写进 IndexedDB；**禁止**让 pi 的消息数组成为可恢复数据的来源。
 
+实现现状与本表的偏离（设置与密钥实际存在 localStorage）记录在[执行状态](07-execution-status.md)第 4 节。
+
 ### 4.2 目录布局
 
 ```text
@@ -398,6 +400,8 @@ OPFS 不保证 POSIX 的“rename 覆盖已存在文件”是原子的。策略�
 - 构建可复现：锁定依赖；产物带版本与提交戳。
 
 ## 13. 安全与隐私
+
+> 本节是安全目标。实现与它的偏离（密钥存储位置、模板在 v1 执行、尚无 CSP）记录在[执行状态](07-execution-status.md)第 4 节；已知但未修复的限制记录在[能力矩阵](05-capability-matrix.md)第 5 节。
 
 - **密钥**：IndexedDB；不入 OPFS、不入备份、不入日志；导出明确排除。
 - **XSS**：Markdown 渲染不经原始 HTML；美化前端、卡脚本、Mods 面板全部在 sandbox iframe，无 `allow-same-origin`。

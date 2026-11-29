@@ -1,11 +1,13 @@
-import { IconPanelLeftOutline16, NewChatIcon } from '../base/icons.js'
 import { useTranslate } from '../../i18n/index.js'
+import { closeChat } from '../../services/chat/store.js'
 import { setSiderCollapsed } from '../../services/settings.js'
-import { newChat } from '../../services/chat/store.js'
 import { IconButton } from '../base/IconButton.js'
+import { IconPanelLeftOutline16 } from '../base/icons.js'
+import { IconBook16, IconPlus16 } from '../base/icons-extra.js'
+import { openLibrary } from '../library/libraryState.js'
 import styles from './Sider.module.css'
 
-/** 收起后左上角的按钮组 */
+/** The floating control group shown in place of the collapsed rail. */
 export const CollapsedSider = () => {
   const t = useTranslate()
   return (
@@ -15,15 +17,23 @@ export const CollapsedSider = () => {
           size="m"
           tone="primary"
           icon={<IconPanelLeftOutline16 />}
-          tooltip={t('expandSiderbarButton')}
+          tooltip={t('expandSidebar')}
           onClick={() => setSiderCollapsed(false)}
         />
         <IconButton
           size="m"
           tone="primary"
-          icon={<NewChatIcon />}
+          icon={<IconPlus16 />}
           tooltip={t('newChat')}
-          onClick={newChat}
+          onClick={closeChat}
+        />
+        <IconButton
+          size="m"
+          tone="primary"
+          icon={<IconBook16 />}
+          tooltip={t('library')}
+          data-testid="open-library"
+          onClick={() => openLibrary('characters')}
         />
       </div>
     </div>

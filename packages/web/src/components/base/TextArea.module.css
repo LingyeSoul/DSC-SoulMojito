@@ -1,0 +1,94 @@
+.wrap {
+  --line: 22px;
+  --pad-y: var(--mo-space-2);
+  position: relative;
+  width: 100%;
+  font-size: var(--mo-text-md);
+}
+
+/* The textarea and its mirror must share every metric so the mirror sizes the box exactly. */
+.textarea,
+.mirror {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: var(--pad-y) var(--mo-space-3);
+  border: 1px solid var(--mo-line-strong);
+  border-radius: var(--mo-r-md);
+  font: inherit;
+  font-size: inherit;
+  line-height: var(--line);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.monospace .textarea,
+.monospace .mirror {
+  font-family: var(--mo-font-code);
+}
+
+.mirror {
+  visibility: hidden;
+  overflow: hidden;
+  pointer-events: none;
+  min-height: calc(var(--line) * var(--min-rows) + 2 * var(--pad-y) + 2px);
+  max-height: var(--max-height);
+}
+
+.textarea {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  background-color: var(--mo-surface);
+  color: var(--mo-ink);
+  caret-color: var(--mo-mint);
+  resize: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+  transition:
+    border-color var(--mo-dur) ease,
+    background-color var(--mo-dur) ease;
+
+  &::placeholder {
+    color: var(--mo-ink-3);
+    opacity: 1;
+  }
+
+  &:hover:not(:disabled) {
+    border-color: var(--mo-ink-3);
+  }
+
+  &:focus-visible {
+    border-color: var(--mo-mint);
+  }
+
+  &:disabled {
+    color: var(--mo-ink-3);
+    background-color: var(--mo-sunken);
+    border-color: var(--mo-line);
+    cursor: not-allowed;
+  }
+}
+
+.invalid .textarea {
+  border-color: var(--mo-danger);
+
+  &:hover:not(:disabled),
+  &:focus-visible {
+    border-color: var(--mo-danger);
+  }
+}
+
+@media not all and (min-width: 768px) {
+  .wrap {
+    --line: 24px;
+    font-size: var(--mo-text-lg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .textarea {
+    transition: none;
+  }
+}

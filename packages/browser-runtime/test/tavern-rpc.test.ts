@@ -103,21 +103,22 @@ describe('tavern RPC', () => {
 
     const created = (await rpc('chat.create', {
       character: 'Rpc Hero',
-      chatId: 'rpc-chat.jsonl',
       greetingIndex: 0,
       preset: DEFAULT_PRESET_NAME,
-      world: '',
+      worlds: [],
     })) as ChatView
     expect(created.messages[0]?.text).toBe('Hello from the card.')
+    const chatId = created.chatId
 
     await rpc('chat.send', {
       runId: 'run-1',
       character: 'Rpc Hero',
-      chatId: 'rpc-chat.jsonl',
+      chatId,
       text: 'hello rpc',
       provider: { kind: 'faux', scenario: 'chat' },
       maxContextTokens: 8192,
       maxResponseTokens: 256,
+      stream: true,
     })
 
     const result = await finished.promise
@@ -130,7 +131,7 @@ describe('tavern RPC', () => {
 
     const reread = (await rpc('chat.read', {
       character: 'Rpc Hero',
-      chatId: 'rpc-chat.jsonl',
+      chatId,
     })) as ChatView
     expect(reread.messages.map((message) => message.text)).toEqual([
       'Hello from the card.',
@@ -141,19 +142,19 @@ describe('tavern RPC', () => {
     const echo = (await rpc('script.slash', {
       command: '/echo hi',
       character: 'Rpc Hero',
-      chatId: 'rpc-chat.jsonl',
+      chatId,
     })) as { output: string }
     expect(echo.output).toBe('hi')
 
     await rpc('script.slash', {
       command: '/setvar mood=calm',
       character: 'Rpc Hero',
-      chatId: 'rpc-chat.jsonl',
+      chatId,
     })
     const mood = (await rpc('script.slash', {
       command: '/getvar mood',
       character: 'Rpc Hero',
-      chatId: 'rpc-chat.jsonl',
+      chatId,
     })) as { output: string }
     expect(mood.output).toBe('"calm"')
 
@@ -161,7 +162,7 @@ describe('tavern RPC', () => {
       code: '<%= await getvar("mood") %>',
       context: {},
       character: 'Rpc Hero',
-      chatId: 'rpc-chat.jsonl',
+      chatId,
     })) as { text: string }
     expect(template.text).toBe('calm')
 
@@ -170,7 +171,7 @@ describe('tavern RPC', () => {
       provider: { kind: 'faux', scenario: 'chat' },
       config: { prompt: 'scripted prompt' },
       character: 'Rpc Hero',
-      chatId: 'rpc-chat.jsonl',
+      chatId,
     })) as { text: string }
     expect(scripted.text).toBe('Hello from faux chat.')
   })

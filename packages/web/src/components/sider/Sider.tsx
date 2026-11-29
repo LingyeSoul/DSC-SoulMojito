@@ -1,137 +1,123 @@
 import clsx from 'clsx'
-import { useEffect, useMemo, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslate } from '../../i18n/index.js'
-import {
-  IconPanelLeftOutline16,
-  IconSettingsOutline16,
-  NewChatIcon,
-} from '../base/icons.js'
+import { closeChat, importCharacterCard, useChatStore } from '../../services/chat/store.js'
 import { setSiderCollapsed } from '../../services/settings.js'
-import { groupSessions } from '../../services/chat/sessionGroups.js'
-import { newChat, selectCharacter, useChatStore } from '../../services/chat/store.js'
 import { IconButton } from '../base/IconButton.js'
-import { CharacterImport } from '../characters/CharacterImport.js'
+import { Logo } from '../base/Logo.js'
+import { IconPanelLeftOutline16, IconSettingsOutline16 } from '../base/icons.js'
+import { IconBook16, IconPlus16, IconUpload16 } from '../base/icons-extra.js'
+import { openLibrary } from '../library/libraryState.js'
 import { openSettings } from '../settings/settingsDialogState.js'
+import { ChatList } from './ChatList.js'
+import { CharacterList } from './CharacterList.js'
 import { closeMobileSider, useMobileSider } from './mobileSiderState.js'
-import { SessionItem } from './SessionItem.js'
 import styles from './Sider.module.css'
 
-/** 展开的侧边栏：角色与导入、开启新对话、按时间分组的会话列表、底部设置；移动端放在抽屉里 */
-export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
+/**
+ * Navigation rail: characters on top, the chats of the active character below,
+ * and the library and settings at the bottom. On mobile it lives in a drawer.
+ */
+export const Sider = ({ mobile }: { mobile: boolean }) => {
   const t = useTranslate()
-  const sessions = useChatStore((state) => state.sessions)
-  const activeId = useChatStore((state) => state.activeId)
-  const characters = useChatStore((state) => state.characters)
-  const activeCharacter = useChatStore((state) => state.activeCharacter)
-  const [now, setNow] = useState(Date.now)
-  const groups = useMemo(() => groupSessions(sessions, now, t), [sessions, now, t])
+  const inputRef = useRef<HTMLInputElement>(null)
+  const [importing, setImporting] = useState(false)
+  const hasCharacter = useChatStore((state) => state.activeCharacter !== null)
 
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>
-    const refresh = () => {
-      clearTimeout(timer)
-      const time = Date.now()
-      setNow(time)
-      const midnight = new Date(time).setHours(24, 0, 0, 0)
-      timer = setTimeout(refresh, midnight - time)
+  const onFile = async (file: File): Promise<void> => {
+    setImporting(true)
+    try {
+      await importCharacterCard(file)
+    } finally {
+      setImporting(false)
     }
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        refresh()
-      }
-    }
-    refresh()
-    document.addEventListener('visibilitychange', onVisibilityChange)
-    window.addEventListener('focus', refresh)
-    return () => {
-      clearTimeout(timer)
-      document.removeEventListener('visibilitychange', onVisibilityChange)
-      window.removeEventListener('focus', refresh)
-    }
-  }, [])
+  }
 
   return (
     <div className={clsx(styles.sider, mobile && styles.mobile)}>
-      <div className={styles.top}>
-        <div className={styles.appName}>{t('appName')}</div>
+      <div className={styles.brand}>
+        <Logo size={22} />
+        <span className={styles.wordmark}>{t('appName')}</span>
         <IconButton
           size="m"
+          tone="primary"
           icon={<IconPanelLeftOutline16 />}
-          tooltip={t('collapseSiderbarButton')}
-          tooltipPlacement="bottom"
+          tooltip={mobile ? t('close') : t('collapseSidebar')}
           onClick={() => (mobile ? closeMobileSider() : setSiderCollapsed(true))}
         />
       </div>
-      <div className={styles.characterRow}>
-        {characters.length > 0 ? (
-          <select
-            className={styles.characterSelect}
-            data-testid="character-select"
-            aria-label={t('tavernCharacters')}
-            value={activeCharacter ?? ''}
-            onChange={(event) => {
-              selectCharacter(event.target.value)
-              closeMobileSider()
-            }}
-          >
-            {characters.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <span className={styles.characterEmpty}>{t('tavernNoCharacter')}</span>
-        )}
-        <CharacterImport />
-      </div>
-      <button
-        type="button"
-        className={styles.newChat}
-        onClick={() => {
-          newChat()
-          closeMobileSider()
-        }}
-      >
-        <span className={styles.newChatIcon}>
-          <NewChatIcon />
-        </span>
-        {t('newChat')}
-      </button>
-      <div className={styles.listWrap}>
-        <div className={styles.list}>
-          {groups.map((group) => (
-            <div key={group.key} className={styles.section}>
-              <div className={styles.sectionHeader}>{group.label}</div>
-              {group.sessions.map((session) => (
-                <SessionItem
-                  key={session.id}
-                  session={session}
-                  active={session.id === activeId}
-                />
-              ))}
-            </div>
-          ))}
-        </div>
-      </div>
-      <div className={styles.bottom}>
+      <div className={styles.actions}>
         <button
           type="button"
-          className={styles.settings}
-          data-testid="open-settings"
-          onClick={() => openSettings('general')}
+          className={styles.newChat}
+          disabled={!hasCharacter}
+          onClick={() => {
+            closeChat()
+            closeMobileSider()
+          }}
         >
-          <span className={styles.settingsIcon}>
-            <IconSettingsOutline16 />
-          </span>
-          <span className={styles.settingsLabel}>{t('settings')}</span>
+          <IconPlus16 />
+          <span>{t('newChat')}</span>
+        </button>
+        <button
+          type="button"
+          className={styles.importButton}
+          aria-label={t('importCharacter')}
+          title={t('importCharacterHint')}
+          disabled={importing}
+          data-testid="import-character-button"
+          onClick={() => inputRef.current?.click()}
+        >
+          <IconUpload16 />
+        </button>
+        <input
+          ref={inputRef}
+          type="file"
+          hidden
+          accept=".png,.charx,.zip,.json,application/json,image/png"
+          data-testid="import-character"
+          onChange={(event) => {
+            const file = event.target.files?.[0]
+            event.target.value = ''
+            if (file) {
+              void onFile(file)
+            }
+          }}
+        />
+      </div>
+      <CharacterList />
+      <ChatList />
+      <div className={styles.footer}>
+        <button
+          type="button"
+          className={styles.footerButton}
+          data-testid="open-library"
+          onClick={() => {
+            openLibrary('characters')
+            closeMobileSider()
+          }}
+        >
+          <IconBook16 />
+          <span>{t('library')}</span>
+        </button>
+        <button
+          type="button"
+          className={styles.footerButton}
+          data-testid="open-settings"
+          onClick={() => {
+            openSettings('general')
+            closeMobileSider()
+          }}
+        >
+          <IconSettingsOutline16 />
+          <span>{t('settings')}</span>
         </button>
       </div>
     </div>
   )
 }
 
-/** 移动端抽屉：浮在页面上方，点空白区域关闭。 */
+/** Mobile drawer: the rail floats above the page and closes on the mask. */
 export const MobileSider = () => {
   const open = useMobileSider((state) => state.open)
   if (!open) {

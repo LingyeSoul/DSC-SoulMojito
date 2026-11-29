@@ -1,17 +1,28 @@
 import {
   PROTOCOL_VERSION,
-  type ChatView,
   type TavernBootstrap,
   type TavernChatEvent,
   type TavernMethod,
   type TavernParams,
   type TavernResult,
   type TavernRpcRequest,
+  type TavernRpcResult,
   type WorkerToMain,
 } from '@dsc/contracts'
 
-/** One in-flight RPC call: resolved by the matching `tavern.rpc.result` message. */
+/** An RPC the worker answered with an error; `message` is the worker's own explanation. */
+export class TavernRpcError extends Error {
+  readonly method: TavernMethod
+
+  constructor(method: TavernMethod, detail: string) {
+    super(detail)
+    this.name = 'TavernRpcError'
+    this.method = method
+  }
+}
+
 interface PendingRequest {
+  readonly method: TavernMethod
   readonly resolve: (value: unknown) => void
   readonly reject: (reason: Error) => void
 }
@@ -23,6 +34,13 @@ let requestCounter = 0
 const pending = new Map<string, PendingRequest>()
 const chatListeners = new Set<ChatEventListener>()
 
+const failPending = (detail: string): void => {
+  for (const [id, entry] of pending) {
+    pending.delete(id)
+    entry.reject(new TavernRpcError(entry.method, detail))
+  }
+}
+
 const settle = (message: WorkerToMain): void => {
   if (message.type !== 'tavern.rpc.result') {
     return
@@ -33,24 +51,22 @@ const settle = (message: WorkerToMain): void => {
   }
   pending.delete(message.id)
   if (message.ok) {
-    entry.resolve(message.value as unknown)
+    entry.resolve(message.value)
     return
   }
-  entry.reject(new Error(message.error))
+  entry.reject(new TavernRpcError(entry.method, message.error))
 }
 
 const dispatchChatEvent = (message: WorkerToMain): void => {
-  switch (message.type) {
-    case 'tavern.chat.delta':
-    case 'tavern.chat.finished':
-    case 'tavern.chat.aborted':
-    case 'tavern.chat.failed':
-      for (const listener of [...chatListeners]) {
-        listener(message)
-      }
-      return
-    default:
-      return
+  if (
+    message.type === 'tavern.chat.delta' ||
+    message.type === 'tavern.chat.finished' ||
+    message.type === 'tavern.chat.aborted' ||
+    message.type === 'tavern.chat.failed'
+  ) {
+    for (const listener of [...chatListeners]) {
+      listener(message)
+    }
   }
 }
 
@@ -59,34 +75,51 @@ const handleMessage = (event: MessageEvent<WorkerToMain>): void => {
   dispatchChatEvent(event.data)
 }
 
-/** Lazily creates the single Tavern worker; the page never talks to it directly. */
+/** Lazily creates the single runtime worker; the page never talks to it directly. */
 const getWorker = (): Worker => {
   if (workerInstance === null) {
-    workerInstance = new Worker(new URL('./tavernWorker.ts', import.meta.url), { type: 'module' })
-    workerInstance.addEventListener('message', handleMessage)
+    const worker = new Worker(new URL('./tavernWorker.ts', import.meta.url), { type: 'module' })
+    worker.addEventListener('message', handleMessage)
+    // An uncaught error inside the worker never produces an RPC result; fail the
+    // waiting calls instead of leaving them pending forever.
+    worker.addEventListener('error', (event) => {
+      failPending(`The runtime worker stopped: ${event.message}`)
+    })
+    worker.addEventListener('messageerror', () => {
+      failPending('The runtime worker sent a message the page could not read')
+    })
+    workerInstance = worker
   }
   return workerInstance
 }
 
 /**
- * Sends one typed request and resolves with the RPC value.
- * The worker's `value` is untyped on the wire, so the cast is the single place that
- * asserts the frozen `TavernMethodMap` result type.
+ * Sends one typed request and resolves with the RPC value. The worker's `value`
+ * is untyped on the wire; the cast is the single place that asserts the
+ * `TavernMethodMap` result type.
  */
-const request = <M extends TavernMethod>(
+const call = <M extends TavernMethod>(
   method: M,
   params: TavernParams<M>
 ): Promise<TavernResult<M>> => {
   requestCounter += 1
   const id = `rpc-${String(requestCounter)}`
   const { promise, resolve, reject } = Promise.withResolvers<TavernResult<M>>()
-  const worker = getWorker()
   pending.set(id, {
+    method,
     resolve: (value) => {
       resolve(value as TavernResult<M>)
     },
     reject,
   })
+  let worker: Worker
+  try {
+    worker = getWorker()
+  } catch (cause) {
+    pending.delete(id)
+    reject(cause instanceof Error ? cause : new Error(String(cause)))
+    return promise
+  }
   const message: TavernRpcRequest = {
     type: 'tavern.rpc',
     protocol: PROTOCOL_VERSION,
@@ -111,33 +144,14 @@ const subscribeChatEvents = (listener: ChatEventListener): (() => void) => {
   }
 }
 
+/** Typed client of the browser runtime. `call` is the only entry for Tavern methods. */
 export const tavernRpc = {
-  bootstrap: (): Promise<TavernBootstrap> => request('bootstrap', null),
-
-  importCharacter: (bytes: Uint8Array): Promise<TavernResult<'character.import'>> =>
-    request('character.import', { bytes }),
-
-  createChat: (params: TavernParams<'chat.create'>): Promise<ChatView> =>
-    request('chat.create', params),
-
-  listChats: (character: string): Promise<readonly ChatView[]> =>
-    request('chat.list', { character }),
-
-  readChat: (character: string, chatId: string): Promise<ChatView> =>
-    request('chat.read', { character, chatId }),
-
-  sendChat: (params: TavernParams<'chat.send'>): Promise<null> => request('chat.send', params),
-
-  regenerateChat: (params: TavernParams<'chat.regenerate'>): Promise<null> =>
-    request('chat.regenerate', params),
-
-  continueChat: (params: TavernParams<'chat.continue'>): Promise<null> =>
-    request('chat.continue', params),
-
-  swipeChat: (params: TavernParams<'chat.swipe'>): Promise<ChatView> =>
-    request('chat.swipe', params),
-
-  abortChat: (runId: string): Promise<null> => request('chat.abort', { runId }),
-
+  call,
+  bootstrap: (): Promise<TavernBootstrap> => call('bootstrap', null),
   subscribeChatEvents,
 }
+
+/** True when the error came back from a Tavern RPC rather than from the page itself. */
+export const isTavernRpcError = (error: unknown): error is TavernRpcError => error instanceof TavernRpcError
+
+export type { TavernRpcResult }

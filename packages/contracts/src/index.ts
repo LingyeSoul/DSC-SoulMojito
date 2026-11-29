@@ -22,6 +22,13 @@ export interface FauxProvider {
 
 export type AgentProvider = OpenAiCompatibleProvider | FauxProvider
 
+/** Token usage of one generation as reported by the provider. */
+export interface TokenUsage {
+  readonly input: number
+  readonly output: number
+  readonly total: number
+}
+
 export interface CanonicalContextInput {
   readonly characterName: string
   readonly persona: string

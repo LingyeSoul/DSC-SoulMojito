@@ -1,8 +1,21 @@
+/**
+ * One non-tool ST completion through a provider runtime: maps the assembled
+ * messages onto the provider's message shape, streams, and reports text and
+ * reasoning as they arrive.
+ */
+
 import type { AgentProvider, TokenUsage } from '@dsc/contracts'
 import type { LlmMessage } from '@dsh-soulmojito/pipeline'
-import type { AssistantMessage, Message, SimpleStreamOptions, TextContent } from '@earendil-works/pi-ai'
+import type {
+  AssistantMessage,
+  Message,
+  SimpleStreamOptions,
+  TextContent,
+  ThinkingContent,
+} from '@earendil-works/pi-ai'
 import { normalizeContext } from '@earendil-works/pi-ai'
 import { createProviderRuntime } from '../agent/providers.js'
+import type { ProviderRuntime } from '../agent/providers.js'
 import type { SamplingConfig } from './prompt.js'
 
 const EMPTY_USAGE: AssistantMessage['usage'] = {
@@ -47,24 +60,44 @@ const textOf = (message: AssistantMessage): string =>
     .map((block) => block.text)
     .join('')
 
-export interface StreamChatOptions {
-  readonly provider: AgentProvider
+const reasoningOf = (message: AssistantMessage): string =>
+  message.content
+    .filter((block): block is ThinkingContent => block.type === 'thinking')
+    .map((block) => block.thinking)
+    .join('')
+
+export interface StreamRuntimeOptions {
   readonly messages: readonly LlmMessage[]
   readonly sampling: SamplingConfig
   readonly signal: AbortSignal
   readonly onDelta: (delta: string) => void
+  /** Receives the reasoning text as the provider streams it. */
+  readonly onReasoning: (delta: string) => void
+}
+
+export interface StreamChatOptions extends StreamRuntimeOptions {
+  readonly provider: AgentProvider
 }
 
 export interface StreamChatResult {
   readonly text: string
+  /** The reasoning the provider streamed; empty when it sent none. */
+  readonly reasoning: string
+  /** Model id the request was streamed with. */
+  readonly model: string
   readonly usage: TokenUsage | null
 }
 
-/** Streams one non-tool ST completion and returns the final assistant text. */
-export const streamChatCompletion = async (
-  options: StreamChatOptions
+/**
+ * Streams one completion through a prepared runtime. The OpenAI-compatible
+ * adapter of pi-ai surfaces `reasoning_content` deltas as `thinking_delta`
+ * events and keeps the text in the `thinking` blocks of the final message.
+ */
+export const streamRuntime = async (
+  runtime: ProviderRuntime,
+  options: StreamRuntimeOptions
 ): Promise<StreamChatResult> => {
-  const { model, streamFn } = createProviderRuntime(options.provider)
+  const model = runtime.model
   const context = normalizeContext({
     messages: options.messages.map((message) => toPiMessage(message, model.id)),
   })
@@ -81,7 +114,7 @@ export const streamChatCompletion = async (
     ...(options.sampling.maxTokens === null ? {} : { maxTokens: options.sampling.maxTokens }),
     ...(Object.keys(samplingParams).length === 0 ? {} : { samplingParams }),
   }
-  const stream = await streamFn(model, context, streamOptions)
+  const stream = await runtime.streamFn(model, context, streamOptions)
   let streamed = ''
   for await (const event of stream) {
     if (options.signal.aborted) {
@@ -92,6 +125,10 @@ export const streamChatCompletion = async (
       options.onDelta(event.delta)
       continue
     }
+    if (event.type === 'thinking_delta') {
+      options.onReasoning(event.delta)
+      continue
+    }
     if (event.type === 'error') {
       throw new Error(event.error.errorMessage ?? 'Provider returned an error')
     }
@@ -99,6 +136,8 @@ export const streamChatCompletion = async (
       const usage = event.message.usage
       return {
         text: textOf(event.message),
+        reasoning: reasoningOf(event.message),
+        model: model.id,
         usage: {
           input: usage.input,
           output: usage.output,
@@ -110,5 +149,9 @@ export const streamChatCompletion = async (
   if (options.signal.aborted) {
     throw new ChatGenerationAborted()
   }
-  return { text: streamed, usage: null }
+  return { text: streamed, reasoning: '', model: model.id, usage: null }
 }
+
+/** Streams one non-tool ST completion with the runtime of `provider` and returns the final assistant text. */
+export const streamChatCompletion = async (options: StreamChatOptions): Promise<StreamChatResult> =>
+  streamRuntime(createProviderRuntime(options.provider), options)

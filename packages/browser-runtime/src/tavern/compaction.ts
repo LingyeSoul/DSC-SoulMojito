@@ -59,6 +59,7 @@ export const compactChat = async (options: CompactionOptions): Promise<Compactio
     },
     signal: controller.signal,
     onDelta: () => undefined,
+    onReasoning: () => undefined,
   })
   const summary = generated.text.trim()
   if (summary === '') {

@@ -3,7 +3,9 @@ import type { CardDataIR, ChatMessage } from '@dsh-soulmojito/format'
 import { isRecord } from '@dsc/contracts'
 import type { TavernContext } from './store.js'
 import { readCharacter, readChat, readWorld } from './store.js'
+import { resolveChatWorlds } from './chat-worlds.js'
 import { mutateChatMetadata } from './metadata.js'
+import { readTavernState } from './state.js'
 
 interface ToolDetails {
   readonly kind: string
@@ -104,12 +106,9 @@ export const createTavernTools = (
       const query = requireString(params, 'query', 'tavern_lore_search').toLocaleLowerCase()
       const limit = optionalLimit(params, 8)
       const log = await readChat(ctx, character, chatId)
-      const worldName =
-        typeof log.header.chat_metadata['world'] === 'string'
-          ? (log.header.chat_metadata['world'] as string)
-          : ''
+      const worldNames = resolveChatWorlds(await readTavernState(ctx), log.header.chat_metadata)
       const results: Record<string, unknown>[] = []
-      if (worldName !== '') {
+      for (const worldName of worldNames) {
         const world = await readWorld(ctx, worldName)
         for (const entry of world.entries) {
           if (results.length >= limit) break

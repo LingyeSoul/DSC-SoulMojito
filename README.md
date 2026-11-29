@@ -2,7 +2,7 @@
 
 浏览器内运行的角色扮演工作台：以 `chat-demo` 为唯一前端壳，以 `pi` 的 Agent 循环为内核，复用 `DSH-SoulMojito` 的角色卡、世界书、预设、聊天与工具逻辑。独立 `/workspace.html` 已删除；根路径 `/` 的 chat-demo 已接上 Tavern worker / typed RPC / OPFS。
 
-> 状态（2026-11-28）：`/` 支持角色卡 JSON/PNG 导入、创建 Tavern 聊天、OpenAI 兼容流式回复、中止、重新生成、续写、滑动切换、刷新恢复；Provider 入口在设置。尚未接回：世界书/预设编辑、多 Provider 档案、EJS/JSR UI、ZIP 备份入口、消息重命名/删除。真机 Safari/WebKit OPFS 仍是上游阻塞。能力边界见[能力矩阵](docs/05-capability-matrix.md)。
+> 状态（2026-11-29）：根路径 `/` 是完整的本地优先酒馆。角色卡（JSON / PNG / CHARX）、世界书、预设、正则、用户人设、快捷回复都能导入、编辑、导出；可保存多份模型服务档案并拉取模型列表；聊天支持流式、中止、swipe、重新生成、续写、代写、编辑 / 隐藏 / 移动消息、分支与检查点、STscript（如 `/trigger`）、作者注释、提示词查看器；整库 ZIP 备份可合并或替换恢复。界面有简体中文 / English、浅色 / 深色 / 跟随系统，桌面与移动两套布局。尚未接线到界面：上下文压缩、切换开场白、EJS 模板与 JSR 脚本的编辑。能力边界与已知安全限制见[能力矩阵](docs/05-capability-matrix.md)。
 
 ## 目标
 
@@ -54,7 +54,7 @@ node tests/openai-compatible-server.ts
 3. **界面**：`packages/web` 的 chat-demo fork 是唯一前端壳；根路径 `/` 已通过 `services/tavern/rpc.ts` 与 Tavern worker 接上 OPFS/流式链路，独立 workspace 已删除。
 4. **复用**：vendor `tavern-format/macros/lore/pipeline/script/jsr` 纯核心（哈希清单）；浏览器宿主使用 typed RPC + OPFS，不搬 31 个 Node HTTP 路由。
 5. **对照**：DSH 插件保留为 parity oracle；同一夹具的提示词与行为对齐是发布门禁。
-6. **供应商**：OpenAI 兼容端点为一等公民，用户自填 Base URL、API key 与模型；浏览器直连，密钥只进 IndexedDB，CORS 被拒时明确报错，不做隐藏中继。
+6. **供应商**：OpenAI 兼容端点为一等公民，用户自填 Base URL、API key 与模型；浏览器直连，密钥只存 localStorage 并绑定端点的 origin（换主机必须重新输入），CORS 被拒时明确报错，不做隐藏中继。
 
 ## 计划结构
 
@@ -71,7 +71,7 @@ docs/
 
 ## 下一步
 
-按[能力矩阵](docs/05-capability-matrix.md)继续收口：世界书/预设编辑与导出、多 Provider 档案、EJS/JSR UI、ZIP 入口、消息重命名/删除，以及真机 Safari/WebKit OPFS。NDJSON 不再保留第二套传输。
+按[能力矩阵](docs/05-capability-matrix.md)第 2、5 节收口：未接线的界面（上下文压缩、切换开场白、EJS / JSR 编辑），需要决策的安全项（vendor 内的正则 ReDoS、EJS 模板沙箱、worker → 主线程消息校验、CSP），以及真机 Safari / WebKit 的 OPFS。NDJSON 不再保留第二套传输。
 
 ## 许可证
 

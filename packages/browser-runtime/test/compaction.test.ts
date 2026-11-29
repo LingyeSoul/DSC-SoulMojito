@@ -45,7 +45,7 @@ describe('compaction', () => {
       chatId: 'compact.jsonl',
       userName: 'Tester',
       preset: DEFAULT_PRESET_NAME,
-      world: '',
+      worlds: [],
       greetingIndex: 0,
     })
     await appendMessage(ctx, {

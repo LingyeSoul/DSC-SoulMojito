@@ -46,7 +46,7 @@ describe('tavern backup', () => {
       chatId: 'backup-chat',
       userName: 'User',
       preset: 'Default',
-      world: '',
+      worlds: [],
       greetingIndex: 0,
     })
 

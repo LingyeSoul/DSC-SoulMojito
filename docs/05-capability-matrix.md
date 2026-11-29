@@ -1,37 +1,51 @@
 # 能力矩阵与已知限制
 
-> 快照：2026-11-28。独立 `/workspace.html` 已删除；根路径 `/` 的 chat-demo 已接入 Tavern worker。下表区分 **runtime 已实现** 与 **UI 已接线**，不把未接线写成可用。
+> 快照：2026-11-29。根路径 `/` 的 chat-demo 壳经 `services/tavern/rpc.ts` 连接 Tavern worker。下表区分 **runtime 已实现** 与 **UI 已接线**，不把未接线写成可用；证据列只列真实存在的测试或文件。
 
 ## 1. 能力矩阵
 
 | 能力 | Runtime | UI | 证据 |
 | --- | --- | --- | --- |
-| 角色卡 V2/V3 JSON / PNG 导入 | ✅ | ✅ 导入；编辑/导出 ❌ | `tavern/store.ts`、`components/characters`、`tavern-chat.spec.ts` |
-| 世界书解析、关键词激活、导出 | ✅ | ❌ | vendor `tavern-lore`、`tavern-format` |
-| Chat Completion 预设导入、prompt_order/marker 装配、导出 | ✅ | ❌ | vendor `tavern-pipeline`；默认合成预设 |
-| JSONL 聊天创建、读写、CAS 保存、刷新恢复 | ✅ | ✅ | `tavern/store.ts`、`tavern-chat.spec.ts` |
-| 流式正文、中止、错误映射、usage | ✅ | ✅ 流式/中止；usage 展示 ❌ | `tavern/generate.ts`、`rpc.ts`、`store.ts` |
-| OpenAI 兼容端点（自定义 Base URL/model/key） | ✅ | ✅ 设置中的 Provider 面板 | `services/tavern/provider.ts`、`ProviderSettings.tsx` |
-| 多 provider 档案（名称/Base URL/model/key/温度/上限） | ✅ | ❌ | `spike/settings.ts` 保留；chat-demo 只有单组设置 |
-| 采样：temperature/top_p/top_k/min_p/repetition_penalty | ✅ | ❌ | `tavern/prompt.ts`、`tavern/generate.ts`；UI 用固定默认 |
-| swipe / regenerate / continue / impersonate | ✅ | ✅ swipe/regenerate/continue；impersonate ❌ | `tavern/chat-actions.ts`、`store.ts`、`AssistantMessage.tsx` |
-| 聊天作用域变量与记忆工具 | ✅ | ❌ | `tavern/tools.ts` + unit tests |
+| 角色卡 V2/V3 JSON / PNG / CHARX 导入 | ✅ | ✅ 导入、新建、编辑、复制、重命名、收藏、头像、还原原始卡、导出 | `tavern/store.ts`、`components/library/CharactersSection.tsx`、`tavern-chat.spec.ts` |
+| 世界书解析、关键词激活、导出 | ✅ | ✅ 新建、导入、条目编辑、重命名、删除、导出；在聊天侧栏绑定 | vendor `tavern-lore`、`components/library/WorldsSection.tsx`、`panel/BindingsTab.tsx`、`tavern-chat.spec.ts` |
+| Chat Completion 预设导入、prompt_order / marker 装配、导出 | ✅ | ✅ 导入、编辑（含采样参数）、重命名、复制、删除、导出；按聊天固定预设 | vendor `tavern-pipeline`、`components/library/PresetsSection.tsx`、`panel/BindingsTab.tsx`、`tavern-library.test.ts` |
+| 正则脚本 | ✅ | ✅ 列表编辑、导入、导出 | `components/library/RegexSection.tsx`、`tavern-library.test.ts` |
+| 用户人设 | ✅ | ✅ 新建、编辑、删除、启用、导入 | `components/library/PersonasSection.tsx`、`tavern-library.test.ts` |
+| 快捷回复 | ✅ | ✅ 集合编辑 | `components/library/QuickRepliesSection.tsx`、`tavern-library.test.ts` |
+| JSONL 聊天创建、读写、CAS 保存、刷新恢复 | ✅ | ✅ 新建、重命名、复制、删除、导入、导出 | `tavern/store.ts`、`tavern-chat-actions.test.ts`、`tavern-chat.spec.ts` |
+| 分支与检查点 | ✅ | ✅ 从某条消息分支；整聊天检查点 | `tavern/chat-actions.ts`、`chat/MessageActions.tsx`、`tavern-chat-actions.test.ts` |
+| 消息编辑、隐藏、移动、删除 | ✅ | ✅ | `chat/MessageItem.tsx`、`chat/MessageActions.tsx`、`tavern-chat-actions.test.ts` |
+| 流式正文、中止、错误映射、usage | ✅ | ✅ 流式 / 中止；每条回复显示 token 数 | `tavern/generate.ts`、`services/chat/runs.ts`、`chat/MessageActions.tsx` |
+| swipe / regenerate / continue / impersonate / trigger | ✅ | ✅ 全部（代写在输入框） | `tavern/chat-actions.ts`、`handlers/generation.ts`、`chat/SwipeBar.tsx`、`chatInput/Composer.tsx` |
+| STscript | ✅ | ✅ 输入框中以 `/` 开头的命令 | `tavern/stscript.ts`、`chatInput/Composer.tsx`、`tavern-chat.spec.ts` |
+| 切换开场白 | ✅ | ❌ | `handlers/chat.ts`（`chat.greeting`） |
+| 上下文压缩 | ✅ | ❌ `services/chat/actions.ts` 的 `compactChat` 没有界面调用 | `tavern/compaction.ts`、`compaction.test.ts` |
+| 作者注释与行为指南 | ✅ | ✅ 侧栏「注释」页 | `tavern/notes.ts`、`panel/NotesTab.tsx`、`tavern-chat-actions.test.ts` |
+| 提示词查看器（最终消息、参数、世界书命中轨迹） | ✅ | ✅ 侧栏「提示词」页 | `tavern/prompt-views.ts`、`panel/PromptsTab.tsx`、`tavern-chat-actions.test.ts` |
+| OpenAI 兼容端点（自定义 Base URL / model / key） | ✅ | ✅ 设置中的「模型服务」；可拉取模型列表 | `services/provider.ts`、`tavern/provider-probe.ts`、`provider-key.spec.ts` |
+| 多 provider 档案 | ✅ | ✅ 名称 / Base URL / 模型 / 密钥 / 温度 / 最大回复长度，启用与删除；其他标签页的改动即时跟上 | `components/settings/ModelsSection.tsx`、`provider-key.spec.ts` |
+| 聊天作用域变量与记忆工具 | ✅ | ❌ | `tavern/tools.ts`、unit tests |
 | 角色 / 世界书 / 历史 / 变量 / 记忆 Agent 工具 | ✅ | ❌ | `createTavernTools`，经 `agent.run.tavernSession` 注入 |
-| OPFS 原子写、journal 恢复、CAS、分支复制 | ✅ | ✅ 聊天持久化 | `fs/atomic.ts`、`tavern-chat.spec.ts`、Chromium/Firefox |
-| EJS Prompt Template（preset + JSR EjsTemplate） | ✅ | ❌ | `template/runtime.ts`、`template/prompt.ts`；Worker `Function`，仅信任用户卡片 |
-| JSR generate / stop / slash / template.render | ✅ | ❌ | `script.generate`/`script.abort`/`script.slash`/`template.render` |
-| 卡脚本 JSR 沙箱 | ✅ | ❌ | `tavern/scripts.ts`；UI 随 workspace 删除，未接回 |
-| 整库 ZIP 备份/恢复 | ✅ | ❌ | `tavern/backup.ts`；20k 条目/64 MiB/文件/512 MiB |
-| 面板宿主垫片（ModuleLoader/slots/6 primitives/29 `--dsw-*` 映射） | ✅ | ❌ | `packages/panel`，28 tests |
+| OPFS 原子写、journal 恢复、CAS、分支复制 | ✅ | ✅ 聊天持久化 | `fs/atomic.ts`、`core.test.ts`、`tavern-chat.spec.ts`、`startup-recovery.spec.ts` |
+| EJS Prompt Template（preset + JSR EjsTemplate） | ✅ | ❌ 没有编辑界面；预设里的模板照常执行（限制见第 5 节） | `template/runtime.ts`、`template/prompt.ts` |
+| JSR generate / stop / slash / template.render | ✅ | 部分：`script.slash` 已接，其余没有界面 | `handlers/script.ts` |
+| 卡脚本 JSR 沙箱 | ✅ | ❌ 脚本会运行，没有编辑界面 | `tavern/scripts.ts` |
+| 整库 ZIP 备份 / 恢复 | ✅ | ✅ 资料库「备份」页；合并或替换 | `tavern/backup.ts`、`components/library/BackupSection.tsx` |
+| 导入大小上限 | — | ✅ 读入前拒绝：单个文件 64 MiB、备份 1 GiB | `utils/files.ts`、`import-limits.spec.ts` |
+| 渲染错误边界 | — | ✅ 根与聊天记录区各一层；可重新加载，或不再自动打开当前聊天 | `components/base/ErrorBoundary.tsx`、`session/RenderFailed.tsx` |
+| 设置：外观、语言、发送键、我的名字、默认上下文与回复长度、流式、世界书扫描、存储用量与持久化 | ✅ | ✅ | `components/settings/*.tsx` |
+| 简体中文 / English，浅色 / 深色 / 跟随系统，桌面 / 移动布局 | — | ✅ | `i18n/`、`app/theme.ts`、`app/viewport.ts` |
+| 面板宿主垫片（ModuleLoader / slots / primitives / `--dsw-*` 映射） | ✅ | ❌ | `packages/panel`，28 tests |
 | parity CLI 与合成夹具 | ✅ | — | `scripts/compare-prompts.mjs`、`tests/parity` |
 
 ## 2. 未完成 / 推迟
 
 | 能力 | 状态 | 原因 |
 | --- | --- | --- |
-| 世界书 / 预设编辑与资产导出 UI | 未接线 | chat-demo 目前只接角色卡导入与聊天 |
-| 多 Provider 档案、EJS/JSR UI、ZIP 入口 | 未接线 | runtime 已有，UI 待接回 |
-| 消息重命名 / 删除、附件、语音、思考/搜索开关 | 移除 | chat-demo 原功能与 Tavern 模型不匹配；显式禁用或隐藏 |
+| 上下文压缩、切换开场白的界面 | 未接线 | runtime 已有，界面待接 |
+| EJS 模板与 JSR 脚本的编辑界面 | 未接线 | runtime 会执行它们，没有编辑入口；启用前先解决第 5 节的模板沙箱问题 |
+| 附件、语音、搜索开关 | 移除 | chat-demo 原功能与 Tavern 模型不匹配 |
+| 美化前端（卡内 HTML / CSS） | 未实现 | 设计要求全部在 sandbox iframe，见 `02-implementation-spec.md` §13 |
 | 组聊 / 群组资产 | 推迟 | 单角色主链路优先 |
 | 小说 / 写卡工作台 / 数据银行 | 推迟 v1.1 | 计划非 v1 主链 |
 | Mods / IM / 自更新 / 云同步 | 裁剪 | 计划非目标 |
@@ -42,20 +56,40 @@
 
 | 引擎 | OPFS / 根路径聊天 | 说明 |
 | --- | --- | --- |
-| Chromium | ✅ | root e2e、spike、存储探测通过 |
-| Firefox | ✅ | 同上；CORS 预检需允许 `x-stainless-*` 头 |
-| WebKit (Playwright) | ❌ | `navigator.storage.getDirectory()` 抛 `UnknownError`（microsoft/playwright#18235）；跳过不等于通过 |
+| Chromium | ✅ | 全部 Playwright 用例通过 |
+| Firefox | ✅ | 全部 Playwright 用例通过；CORS 预检需允许 `x-stainless-*` 头 |
+| WebKit (Playwright) | ❌ | `navigator.storage.getDirectory()` 抛 `UnknownError`（microsoft/playwright#18235）。界面显式报「工作区无法加载」并给出重试，不会把读不出的工作区当成空的；依赖 OPFS 的用例跳过，跳过不等于通过 |
 
-真机 Safari 仍需单独验证；当前证据不能外推。
+具体跑过的用例数见[执行状态](07-execution-status.md)。真机 Safari 仍需单独验证；当前证据不能外推。
 
 ## 4. 数据与隐私
 
-- 密钥只存 localStorage/内存，不写 OPFS、不写日志、不进导出。
-- OPFS 根为 `/dsc`；schema/state/characters/worlds/presets/chats 等布局保留。
-- 备份 ZIP 的 runtime 已实现，UI 入口待接回 chat-demo。
+- 密钥只存 localStorage（`soulmojito:provider-key:*`），不写 OPFS、不写日志、不进导出与备份。
+- 密钥绑定端点的 origin（协议 + 主机 + 端口）：把 Base URL 改到另一个 origin 时，保存和拉取模型列表都会被拒绝，直到重新输入密钥（`services/provider.ts`、`provider-key.spec.ts`）。
+- 生成与拉取模型列表只用 worker 启动时捕获的 `fetch`（`browser-runtime/src/trustedFetch.ts`），预设模板替换 `globalThis.fetch` 也截不到密钥（`trusted-fetch.test.ts`）。
+- Markdown 里的原始 HTML 只按文本显示（`<br>` 除外），图片渲染为链接、不自动请求外部资源；Mermaid 用 `securityLevel: 'strict'`，KaTeX 用默认的 `trust: false`。
+- 导入在读入前拒绝过大的文件：单个文件 64 MiB、备份 1 GiB（`utils/files.ts`）；worker 在解压前校验归档：备份 20k 条目 / 单文件 64 MiB / 总量 512 MiB，CHARX 用 vendor 的默认上限（`tavern/backup.ts`、vendor `tavern-format/src/charx.ts`）。
+- 一次写入没写完就断了（刷新、关闭页面、崩溃），下次启动会按日志续写或清理；只留下空日志的写入直接清理（`fs/atomic.ts`）。
+- OPFS 根为 `/dsc`；角色、世界书、预设、人设、聊天与 DSH 数据根同构。
 - 仓库不包含第三方角色卡、世界书、聊天或密钥；测试只用合成夹具。
 
-## 5. 运行
+## 5. 已知安全限制（未修复）
+
+这些都知道在哪、为什么没修，修之前需要先做一个决定：
+
+| 限制 | 位置 | 没修的原因 |
+| --- | --- | --- |
+| 世界书关键词的正则可以卡死 worker（ReDoS） | vendor `tavern-lore/src/buffer.ts` | 在 vendor 内，禁止手改 |
+| 正则安全检查可被多项式复杂度的模式绕过 | vendor `tavern-script/src/regex-safety.ts` | 在 vendor 内；彻底解决要换正则引擎 |
+| 打开聊天就会执行卡里的展示层脚本 | `tavern/handlers/project.ts` | 脚本在 JSR sandbox iframe 内，但「打开即执行」是 SillyTavern 兼容行为 |
+| 预设的 EJS 模板经 `new Function` 在 worker 内执行，不在 JSR iframe 沙箱内 | `template/runtime.ts:49` | 模板代码可以发网络请求、读写 OPFS；要迁进沙箱得改 vendor 的宿主契约 |
+| 主线程不校验 worker 发来的消息 | `services/tavern/rpc.ts` | 被攻破的 worker 本就握着密钥和 OPFS，伪造消息只会让界面出错；错误边界能兜住白屏，但不构成隔离 |
+| 没有 CSP | `packages/web/src/index.html` | 设计要求见 `02-implementation-spec.md` §13；加之前要逐项核对 worker、字体与 Mermaid 的来源 |
+| 头像等图片只限文件大小，不限像素尺寸 | `character.avatar.set`、角色卡 PNG | 解码炸弹由浏览器的图片上限兜底 |
+| 保存进行中（点下保存后约 20 毫秒内）刷新或关闭页面，会丢掉这一次保存 | 各编辑器、`services/library.ts` | 没有离开确认；已完成的保存和被中断的写入本身都能恢复 |
+| 开始界面（没有打开聊天）出错时只有「重新加载」一个出口 | `session/RenderFailed.tsx` | 不丢数据的出口只对「当前聊天」有意义 |
+
+## 6. 运行
 
 ```sh
 pnpm install
@@ -68,4 +102,4 @@ pnpm check:bundle
 pnpm exec playwright test
 ```
 
-`pnpm dev` 打开 chat-demo 根路径；`/workspace.html` 已删除。Playwright 需要浏览器缓存；`PLAYWRIGHT_CHROMIUM_EXECUTABLE` 可覆盖 Chromium 可执行文件，仓库不写绝对路径。
+`pnpm dev` 打开根路径的酒馆界面；`/spike.html` 只留给存储与启动恢复的端到端用例。Playwright 需要浏览器缓存；`PLAYWRIGHT_CHROMIUM_EXECUTABLE` 可覆盖 Chromium 可执行文件，仓库不写绝对路径。改过 `rspack.config.ts` 之后要重启 dev server：运行中的实例不会重新读取配置。

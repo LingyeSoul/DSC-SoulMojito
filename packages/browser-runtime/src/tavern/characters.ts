@@ -1,0 +1,487 @@
+/**
+ * Character card management on top of the file store: import with its side
+ * effects (embedded world info, embedded regex scripts, the original snapshot),
+ * edits and copies that keep the container, renames that move the chats,
+ * avatars, restore and deletion.
+ */
+
+import type { AvatarBytes, CharacterCardInput } from '@dsc/contracts'
+import type { CardDataIR, CharacterCardIR } from '@dsh-soulmojito/format'
+import {
+  decodeCharacterCard,
+  decodeCharx,
+  decodeCharxAsset,
+  encodeCharacterCardJson,
+  encodeCharacterCardPng,
+  encodeCharx,
+  isPng,
+  parseCharacterBook,
+} from '@dsh-soulmojito/format'
+import { hashBytes } from '../fs/atomic.js'
+import type { Decoder } from '../protocol/decode.js'
+import { array, boolean, nonEmptyString, object, string } from '../protocol/decode.js'
+import type { HostLogger } from './host-context.js'
+import { freeNumberedName } from './naming.js'
+import { deleteOriginalSnapshot, moveOriginalSnapshot, readOriginalSnapshot, saveOriginalSnapshot } from './originals.js'
+import {
+  mergeRegexScriptsByName,
+  parseEmbeddedRegexScripts,
+  readGlobalRegexScripts,
+  writeGlobalRegexScripts,
+} from './regex.js'
+import { readTavernState, updateTavernState } from './state.js'
+import {
+  CHARACTER_CONTAINERS,
+  chatDirectoryPath,
+  decodeCharacterSource,
+  ensureDir,
+  findCharacterFile,
+  jsonBytes,
+  listCharacterStems,
+  listChatFiles,
+  readCharacterFile,
+  removeCharacterFiles,
+  removeDirectory,
+  safeSegment,
+  worldExists,
+  writeCharacterFile,
+  writeWorld,
+} from './store.js'
+import type { CharacterContainer, CharacterFile, TavernContext } from './store.js'
+
+type EditableData = Pick<
+  CardDataIR,
+  | 'name'
+  | 'description'
+  | 'personality'
+  | 'scenario'
+  | 'firstMes'
+  | 'mesExample'
+  | 'creatorNotes'
+  | 'systemPrompt'
+  | 'postHistoryInstructions'
+  | 'alternateGreetings'
+  | 'tags'
+  | 'creator'
+  | 'characterVersion'
+>
+
+/** The editable card fields; every declared field is required. */
+export const characterCardInputSchema: Decoder<CharacterCardInput> = object({
+  name: nonEmptyString,
+  description: string,
+  personality: string,
+  scenario: string,
+  firstMes: string,
+  alternateGreetings: array(string),
+  mesExample: string,
+  creatorNotes: string,
+  systemPrompt: string,
+  postHistoryInstructions: string,
+  tags: array(string),
+  creator: string,
+  characterVersion: string,
+  nickname: string,
+})
+
+const editableDataOf = (input: CharacterCardInput): EditableData => ({
+  name: input.name,
+  description: input.description,
+  personality: input.personality,
+  scenario: input.scenario,
+  firstMes: input.firstMes,
+  mesExample: input.mesExample,
+  creatorNotes: input.creatorNotes,
+  systemPrompt: input.systemPrompt,
+  postHistoryInstructions: input.postHistoryInstructions,
+  alternateGreetings: [...input.alternateGreetings],
+  tags: [...input.tags],
+  creator: input.creator,
+  characterVersion: input.characterVersion,
+})
+
+/** Re-reads a card through its canonical JSON form, so only a card that parses back is ever stored. */
+export const validateCard = (card: CharacterCardIR): CharacterCardIR =>
+  decodeCharacterCard(encodeCharacterCardJson(card))
+
+/** Shallow-merges the editable fields into the stored data; every unknown field and the `raw` bag are kept. */
+export const mergeCardInput = (current: CharacterCardIR, input: CharacterCardInput): CharacterCardIR => ({
+  ...current,
+  data: {
+    ...current.data,
+    ...editableDataOf(input),
+    // An empty nickname means "no nickname": it only clears a nickname the card already has.
+    ...(input.nickname === '' && current.data.nickname === undefined ? {} : { nickname: input.nickname }),
+  },
+})
+
+/** The same card under a new name; the top-level V1 `name` mirror follows when the card carries one. */
+export const renameCard = (card: CharacterCardIR, name: string): CharacterCardIR => ({
+  ...card,
+  data: { ...card.data, name },
+  raw: Object.hasOwn(card.raw, 'name') ? { ...card.raw, name } : card.raw,
+})
+
+/** Every asset of a stored CHARX container, read through the vendored decoder. */
+const charxAssetsOf = (bytes: Uint8Array): Array<{ path: string; data: Uint8Array }> =>
+  decodeCharx(bytes).assetPaths.map((path) => ({ path, data: decodeCharxAsset(bytes, path) }))
+
+/** Writes `card` into the container `containerBytes` currently holds, keeping its image or assets. */
+export const encodeCharacterContainer = (
+  card: CharacterCardIR,
+  container: CharacterContainer,
+  containerBytes: Uint8Array
+): Uint8Array => {
+  if (container === 'png') {
+    return encodeCharacterCardPng(card, containerBytes)
+  }
+  if (container === 'charx') {
+    return encodeCharx(card, charxAssetsOf(containerBytes))
+  }
+  return jsonBytes(encodeCharacterCardJson(card))
+}
+
+/* ------------------------------- import ------------------------------- */
+
+const withWorldLink = (card: CharacterCardIR, worldName: string): CharacterCardIR => ({
+  ...card,
+  data: { ...card.data, extensions: { ...card.data.extensions, world: worldName } },
+})
+
+/** Points every card that links the world `from` at `to` instead, re-encoding each container. */
+export const relinkCharacterWorlds = async (
+  ctx: TavernContext,
+  from: string,
+  to: string
+): Promise<readonly string[]> => {
+  const relinked: string[] = []
+  for (const stem of await listCharacterStems(ctx)) {
+    const file = await readCharacterFile(ctx, stem)
+    const link = file.card.data.extensions['world']
+    if (typeof link !== 'string' || link.trim() !== from) {
+      continue
+    }
+    const card = withWorldLink(file.card, to)
+    await writeCharacterFile(
+      ctx,
+      stem,
+      file.container,
+      encodeCharacterContainer(card, file.container, file.bytes)
+    )
+    relinked.push(file.card.data.name)
+  }
+  return relinked
+}
+
+/**
+ * Materializes the card's embedded character book into `worlds/`. The book is
+ * named after an existing `extensions.world` link, else after its own name,
+ * else after the character. A world file of that name is never overwritten;
+ * the link is written back whenever the card had none.
+ */
+const materializeEmbeddedBook = async (
+  ctx: TavernContext,
+  card: CharacterCardIR,
+  logger: HostLogger
+): Promise<{ readonly card: CharacterCardIR; readonly worldName: string | null }> => {
+  const book = card.data.characterBook
+  if (book === undefined) {
+    return { card, worldName: null }
+  }
+  const rawLink = card.data.extensions['world']
+  const link = typeof rawLink === 'string' ? rawLink.trim() : ''
+  const ownName = typeof book.name === 'string' ? book.name.trim() : ''
+  const worldName = safeSegment(link !== '' ? link : ownName !== '' ? ownName : card.data.name, 'world name')
+  if (await worldExists(ctx, worldName)) {
+    logger.info('character.import.embeddedWorldKept', { character: card.data.name, world: worldName })
+  } else {
+    await writeWorld(ctx, { ...parseCharacterBook(book), name: worldName })
+  }
+  return { card: link === '' ? withWorldLink(card, worldName) : card, worldName }
+}
+
+/** Merges the card's embedded regex scripts into the global table by script name. */
+const materializeEmbeddedRegex = async (ctx: TavernContext, card: CharacterCardIR, logger: HostLogger): Promise<void> => {
+  const embedded = card.data.extensions['regex_scripts']
+  if (embedded === undefined || embedded === null) {
+    return
+  }
+  const parsed = parseEmbeddedRegexScripts(embedded)
+  for (const rejected of parsed.rejected) {
+    logger.warn('character.import.regexScriptSkipped', {
+      character: card.data.name,
+      index: rejected.index,
+      scriptName: rejected.scriptName,
+      message: rejected.message,
+    })
+  }
+  if (parsed.scripts.length === 0) {
+    return
+  }
+  await writeGlobalRegexScripts(
+    ctx,
+    mergeRegexScriptsByName(await readGlobalRegexScripts(ctx), parsed.scripts)
+  )
+}
+
+export interface CharacterImport {
+  readonly name: string
+  readonly fileName: string
+  /** The world the embedded character book was materialized as; null when the card has none. */
+  readonly worldName: string | null
+}
+
+/**
+ * Imports a card as PNG, CHARX or JSON. Its embedded world info and regex
+ * scripts are materialized, the write-once original snapshot is saved, and the
+ * first character of a workspace becomes the active one.
+ */
+export const importCharacterCard = async (
+  ctx: TavernContext,
+  input: Uint8Array | Record<string, unknown>,
+  logger: HostLogger
+): Promise<CharacterImport> => {
+  const source = decodeCharacterSource(input)
+  const name = safeSegment(source.card.data.name, 'character name')
+  const book = await materializeEmbeddedBook(ctx, source.card, logger)
+  await materializeEmbeddedRegex(ctx, book.card, logger)
+  const bytes =
+    book.card === source.card
+      ? source.bytes
+      : encodeCharacterContainer(book.card, source.container, source.bytes)
+  const fileName = await writeCharacterFile(ctx, name, source.container, bytes)
+  await saveOriginalSnapshot(ctx, name, book.card)
+  if ((await readTavernState(ctx)).activeCharacter === '') {
+    await updateTavernState(ctx, (current) =>
+      current.activeCharacter === '' ? { ...current, activeCharacter: book.card.data.name } : current
+    )
+  }
+  return { name: book.card.data.name, fileName, worldName: book.worldName }
+}
+
+/* --------------------------- create and edit --------------------------- */
+
+const newCard = (input: CharacterCardInput): CharacterCardIR => ({
+  spec: 'chara_card_v2',
+  specVersion: '2.0',
+  data: { ...editableDataOf(input), extensions: {}, ...(input.nickname === '' ? {} : { nickname: input.nickname }) },
+  raw: {},
+})
+
+/** Creates a card stored as JSON; the name must be free. Returns the card's name. */
+export const createCharacterCard = async (ctx: TavernContext, input: CharacterCardInput): Promise<string> => {
+  const name = safeSegment(input.name, 'character name')
+  if ((await findCharacterFile(ctx, name)) !== null) {
+    throw new Error(`Character "${input.name}" already exists`)
+  }
+  const card = validateCard(newCard(input))
+  await writeCharacterFile(ctx, name, 'json', jsonBytes(encodeCharacterCardJson(card)))
+  return card.data.name
+}
+
+/**
+ * The chat files of a character must all fit under `to`; an existing file of
+ * the same name is an error, raised before anything is written.
+ */
+const assertChatMoveFree = async (ctx: TavernContext, from: string, to: string): Promise<void> => {
+  const files = await listChatFiles(ctx, from)
+  const existing = new Set(await listChatFiles(ctx, to))
+  const clash = files.find((fileName) => existing.has(fileName))
+  if (clash !== undefined) {
+    throw new Error(`Cannot move the chats of "${from}" to "${to}": a chat named "${clash}" already exists there`)
+  }
+}
+
+/** Moves every chat file of a character: copied first, the source removed only after every copy succeeded. */
+const moveChatDirectory = async (ctx: TavernContext, from: string, to: string): Promise<void> => {
+  const source = chatDirectoryPath(ctx, from)
+  const files = await listChatFiles(ctx, from)
+  if (files.length > 0) {
+    const target = chatDirectoryPath(ctx, to)
+    await ensureDir(ctx.fs, target)
+    for (const fileName of files) {
+      const bytes = await ctx.fs.readFile(`${source}/${fileName}`)
+      await ctx.writer.write(`${target}/${fileName}`, bytes)
+    }
+  }
+  await removeDirectory(ctx.fs, source)
+}
+
+/** After a rename the workspace keeps pointing at the card under its new name. */
+const renameStateReferences = async (
+  ctx: TavernContext,
+  previous: readonly string[],
+  next: string
+): Promise<void> => {
+  await updateTavernState(ctx, (state) => {
+    const isPrevious = (value: string): boolean => previous.includes(value)
+    return {
+      ...state,
+      activeCharacter: isPrevious(state.activeCharacter) ? next : state.activeCharacter,
+      characterFavorites: state.characterFavorites.map((entry) => (isPrevious(entry) ? next : entry)),
+    }
+  })
+}
+
+/**
+ * Stores `card` over the card stored as `name`, in that card's container. A
+ * different name renames the card: the target must be free, and the chats and
+ * the original snapshot move with it. Returns the card's name.
+ */
+const storeCardOver = async (ctx: TavernContext, name: string, card: CharacterCardIR): Promise<string> => {
+  const current = await readCharacterFile(ctx, name)
+  const currentName = safeSegment(name, 'character name')
+  const nextName = safeSegment(card.data.name, 'character name')
+  const renamed = nextName !== currentName
+  if (renamed) {
+    if ((await findCharacterFile(ctx, nextName)) !== null) {
+      throw new Error(
+        `Cannot rename character "${current.card.data.name}" to "${card.data.name}": a character named "${card.data.name}" already exists`
+      )
+    }
+    await assertChatMoveFree(ctx, currentName, nextName)
+  }
+  const bytes = encodeCharacterContainer(card, current.container, current.bytes)
+  await writeCharacterFile(ctx, nextName, current.container, bytes)
+  if (!renamed) {
+    return card.data.name
+  }
+  await removeCharacterFiles(ctx, currentName, CHARACTER_CONTAINERS)
+  await moveChatDirectory(ctx, currentName, nextName)
+  await moveOriginalSnapshot(ctx, currentName, nextName)
+  await renameStateReferences(ctx, [currentName, current.card.data.name], card.data.name)
+  return card.data.name
+}
+
+/** Saves the editable fields over the stored card and returns its (possibly new) name. */
+export const updateCharacterCard = async (
+  ctx: TavernContext,
+  name: string,
+  input: CharacterCardInput
+): Promise<string> => {
+  if (input.name.trim() === '') {
+    throw new Error('Character name cannot be empty')
+  }
+  const current = await readCharacterFile(ctx, name)
+  return storeCardOver(ctx, name, validateCard(mergeCardInput(current.card, input)))
+}
+
+/** Copies the card under a free "<name> copy" name in the same container; chats and snapshot are not copied. */
+export const duplicateCharacterCard = async (ctx: TavernContext, name: string): Promise<string> => {
+  const current = await readCharacterFile(ctx, name)
+  const taken = new Set(await listCharacterStems(ctx))
+  const copyName = freeNumberedName(`${current.card.data.name} copy`, (candidate) =>
+    taken.has(safeSegment(candidate, 'character name'))
+  )
+  const target = safeSegment(copyName, 'character name')
+  const card = validateCard(renameCard(current.card, copyName))
+  const bytes = encodeCharacterContainer(card, current.container, current.bytes)
+  await writeCharacterFile(ctx, target, current.container, bytes)
+  return target
+}
+
+/* -------------------------------- avatar -------------------------------- */
+
+const CHARX_EMBED_SCHEME = 'embeded://'
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** `data.avatar` of a card when it names an asset: the `embeded://` URI of a CHARX avatar. */
+const cardAvatarUri = (card: CharacterCardIR): string | null => {
+  const data = encodeCharacterCardJson(card).data
+  if (!isRecord(data)) {
+    return null
+  }
+  return typeof data['avatar'] === 'string' && data['avatar'] !== '' ? data['avatar'] : null
+}
+
+/**
+ * A revision of the card's avatar image: the hash of a PNG card's container,
+ * of a CHARX card's archive when it names an avatar, and null otherwise.
+ */
+export const characterAvatarRevision = (file: CharacterFile): string | null => {
+  if (file.container === 'png') {
+    return hashBytes(file.bytes)
+  }
+  return file.container === 'charx' && cardAvatarUri(file.card) !== null ? hashBytes(file.bytes) : null
+}
+
+/** The avatar image: the PNG of a PNG card, or the asset a CHARX card points at. */
+export const readCharacterAvatar = async (ctx: TavernContext, name: string): Promise<AvatarBytes> => {
+  const file = await readCharacterFile(ctx, name)
+  if (file.container === 'charx') {
+    const uri = cardAvatarUri(file.card)
+    if (uri === null) {
+      throw new Error(`${name} has no avatar`)
+    }
+    const path = uri.startsWith(CHARX_EMBED_SCHEME) ? uri.slice(CHARX_EMBED_SCHEME.length) : uri
+    let bytes: Uint8Array
+    try {
+      bytes = decodeCharxAsset(file.bytes, path)
+    } catch (cause) {
+      throw new Error(`Character "${name}" references an avatar asset that its CHARX container lacks: ${path}`, {
+        cause,
+      })
+    }
+    return { revision: hashBytes(bytes), bytes }
+  }
+  if (file.container === 'png') {
+    return { revision: hashBytes(file.bytes), bytes: file.bytes }
+  }
+  throw new Error(`${name} has no avatar`)
+}
+
+/** A PNG becomes the new image template of the card; null drops the avatar and stores the card as JSON. */
+export const setCharacterAvatar = async (
+  ctx: TavernContext,
+  name: string,
+  bytes: Uint8Array | null
+): Promise<string> => {
+  const current = await readCharacterFile(ctx, name)
+  const target = safeSegment(name, 'character name')
+  if (bytes === null) {
+    await writeCharacterFile(ctx, target, 'json', jsonBytes(encodeCharacterCardJson(current.card)))
+    return current.card.data.name
+  }
+  if (!isPng(bytes)) {
+    throw new Error(`The avatar for character "${name}" must be a PNG image`)
+  }
+  await writeCharacterFile(ctx, target, 'png', encodeCharacterCardPng(current.card, bytes))
+  return current.card.data.name
+}
+
+/* --------------------------- restore and delete --------------------------- */
+
+/** Writes the original snapshot back over the card, keeping the card's container. */
+export const restoreCharacterOriginal = async (ctx: TavernContext, name: string): Promise<string> => {
+  await readCharacterFile(ctx, name)
+  const snapshot = await readOriginalSnapshot(ctx, name)
+  if (snapshot === null) {
+    throw new Error(`Character "${name}" has no original snapshot`)
+  }
+  let original: CharacterCardIR
+  try {
+    original = decodeCharacterCard(snapshot.json)
+  } catch (cause) {
+    throw new Error(`The original snapshot of character "${name}" is not a valid card`, { cause })
+  }
+  return storeCardOver(ctx, name, original)
+}
+
+/** Removes the card files, its original snapshot and every chat stored under it. */
+export const deleteCharacterCard = async (ctx: TavernContext, name: string): Promise<void> => {
+  const file = await readCharacterFile(ctx, name)
+  const target = safeSegment(name, 'character name')
+  await removeCharacterFiles(ctx, target, CHARACTER_CONTAINERS)
+  await deleteOriginalSnapshot(ctx, target)
+  await removeDirectory(ctx.fs, chatDirectoryPath(ctx, target))
+  await updateTavernState(ctx, (state) => {
+    const isDeleted = (value: string): boolean => value === file.card.data.name || value === target
+    return {
+      ...state,
+      activeCharacter: isDeleted(state.activeCharacter) ? '' : state.activeCharacter,
+      characterFavorites: state.characterFavorites.filter((entry) => !isDeleted(entry)),
+    }
+  })
+}

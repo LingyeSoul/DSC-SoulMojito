@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from '@rspack/cli'
-import type { Configuration } from '@rspack/core'
+import { rspack, type Configuration } from '@rspack/core'
 
 const root = path.dirname(fileURLToPath(import.meta.url))
 
@@ -45,6 +45,13 @@ const config: Configuration = {
       },
     ],
   },
+  plugins: [
+    // The vendored tavern-format PNG helpers use Node's Buffer for base64/utf8.
+    // The vendor copy is never edited; its two calls resolve to the browser shim instead.
+    new rspack.ProvidePlugin({
+      Buffer: [path.resolve(root, 'src/shims/buffer.ts'), 'BrowserBuffer'],
+    }),
+  ],
   performance: { hints: false },
 }
 

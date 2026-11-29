@@ -1,3 +1,5 @@
+// First on purpose: it captures the worker's own `fetch` before any imported content can run.
+import './trustedFetch.js'
 import { isRecord } from '@dsc/contracts'
 import type { MainToWorker, StorageProbeResult, WorkerToMain } from '@dsc/contracts'
 import { startAgentRun } from './agent/runner.js'

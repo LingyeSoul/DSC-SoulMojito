@@ -1,0 +1,188 @@
+.screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  background-color: var(--mo-canvas);
+}
+
+.screenCenter {
+  align-items: center;
+  justify-content: center;
+}
+
+.stage {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 640px;
+  margin: auto;
+  padding: var(--mo-space-6) var(--mo-space-5) var(--mo-space-8);
+}
+
+.stageStart {
+  padding-top: var(--mo-space-8);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--mo-space-2);
+}
+
+/* The character leads: portrait, name, the words they go by. */
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--mo-space-3);
+  margin-bottom: var(--mo-space-6);
+  text-align: center;
+}
+
+.name {
+  margin: var(--mo-space-1) 0 0;
+  font-family: var(--mo-font-display);
+  font-size: var(--mo-text-4xl);
+  font-weight: 600;
+  line-height: var(--mo-leading-tight);
+  color: var(--mo-ink);
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--mo-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.description {
+  max-width: 46ch;
+  margin: 0;
+  font-size: var(--mo-text-md);
+  line-height: var(--mo-leading);
+  color: var(--mo-ink-2);
+}
+
+/* A rum note: something has to be set up before the story can start. */
+.notice {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-space-4);
+  box-sizing: border-box;
+  margin-bottom: var(--mo-space-6);
+  padding: var(--mo-space-3) var(--mo-space-4);
+  border-left: 3px solid var(--mo-rum);
+  border-radius: 0 var(--mo-r-md) var(--mo-r-md) 0;
+  background-color: var(--mo-rum-soft);
+}
+
+.noticeSpaced {
+  margin-top: var(--mo-space-6);
+  margin-bottom: 0;
+}
+
+.noticeText {
+  flex: 1;
+  min-width: 0;
+}
+
+.noticeTitle {
+  display: block;
+  font-size: var(--mo-text-md);
+  font-weight: 600;
+  line-height: 22px;
+  color: var(--mo-ink);
+}
+
+.noticeBody {
+  margin: 2px 0 0;
+  font-size: var(--mo-text-sm);
+  line-height: var(--mo-leading);
+  color: var(--mo-ink-2);
+}
+
+.openingsTitle {
+  margin: 0 0 var(--mo-space-3);
+  font-size: var(--mo-text-sm);
+  font-weight: 500;
+  line-height: var(--mo-leading);
+  color: var(--mo-ink-3);
+}
+
+.greetings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.greeting {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-space-3);
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--mo-space-3) var(--mo-space-4);
+  border: 1px solid var(--mo-line);
+  border-radius: var(--mo-r-lg);
+  background-color: var(--mo-surface);
+  color: var(--mo-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--mo-dur) ease,
+    background-color var(--mo-dur) ease;
+
+  &:hover:not(:disabled) {
+    border-color: var(--mo-mint);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mo-focus-ring);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: progress;
+  }
+}
+
+.greetingBusy {
+  border-color: var(--mo-mint);
+  background-color: var(--mo-mint-soft);
+}
+
+.greetingText {
+  display: -webkit-box;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: var(--mo-text-md);
+  line-height: 1.6;
+}
+
+.greetingIndex {
+  flex-shrink: 0;
+  width: 24px;
+  font-family: var(--mo-font-display);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--mo-text-md);
+  text-align: center;
+  color: var(--mo-ink-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .greeting {
+    transition: none;
+  }
+}

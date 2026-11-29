@@ -1,0 +1,26 @@
+.screen {
+  display: grid;
+  flex: 1 1 auto;
+  place-items: center;
+  min-width: 0;
+  min-height: 100%;
+  padding: var(--mo-space-6);
+  overflow: auto;
+  background-color: var(--mo-canvas);
+}
+
+.error {
+  display: block;
+  max-width: 48ch;
+  margin-top: var(--mo-space-3);
+  padding: var(--mo-space-2) var(--mo-space-3);
+  border: 1px solid var(--mo-line);
+  border-radius: var(--mo-r-md);
+  background-color: var(--mo-surface);
+  color: var(--mo-ink-2);
+  font-family: var(--mo-font-code);
+  font-size: var(--mo-text-sm);
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

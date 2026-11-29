@@ -1,7 +1,10 @@
-import type { ChatLogIR, ChatMessage, CharacterCardIR, PresetIR, WorldBookIR } from '@dsh-soulmojito/format'
+import type { ChatLogIR, ChatMessage, CharacterCardIR, PresetIR, PresetKind, WorldBookIR } from '@dsh-soulmojito/format'
 import {
   chatIdOf,
+  chatStem,
   decodeCharacterCard,
+  decodeCharx,
+  detectPresetKind,
   encodeCharacterCardJson,
   isPng,
   parseChatLog,
@@ -15,6 +18,7 @@ import type { AtomicWriter } from '../fs/atomic.js'
 import { RevisionConflictError, hashBytes } from '../fs/atomic.js'
 import type { TavernFs } from '../fs/types.js'
 import { splitPath } from '../fs/types.js'
+import { readRevision } from '../store/chat.js'
 
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
@@ -26,15 +30,12 @@ export interface TavernContext {
   readonly root: string
 }
 
-export interface TavernState {
-  readonly schemaVersion: 1
-  readonly userName: string
-  readonly persona: string
-  readonly activeCharacter: string
-  readonly activeWorld: string
-  readonly activePreset: string
-  readonly activeChat: string
-}
+export {
+  defaultTavernState,
+  readTavernState,
+  writeTavernState,
+} from './state.js'
+export type { TavernState } from './state.js'
 
 export interface CharacterSummary {
   readonly name: string
@@ -42,6 +43,25 @@ export interface CharacterSummary {
   readonly spec: string
   readonly creator: string
   readonly tags: readonly string[]
+}
+
+/** Containers a character card is stored as; the order is also the read priority. */
+export const CHARACTER_CONTAINERS = ['png', 'charx', 'json'] as const
+export type CharacterContainer = (typeof CHARACTER_CONTAINERS)[number]
+
+export interface CharacterSource {
+  readonly card: CharacterCardIR
+  readonly container: CharacterContainer
+  /** The container bytes to store: the PNG or CHARX archive itself, or the JSON text. */
+  readonly bytes: Uint8Array
+}
+
+export interface CharacterFile {
+  readonly card: CharacterCardIR
+  readonly fileName: string
+  readonly container: CharacterContainer
+  /** The stored container: the PNG or CHARX archive itself, or the JSON text. */
+  readonly bytes: Uint8Array
 }
 
 export interface WorldSummary {
@@ -53,7 +73,9 @@ export interface WorldSummary {
 export interface PresetSummary {
   readonly name: string
   readonly fileName: string
+  /** Prompts of a chat-completion preset; 0 for every other kind. */
   readonly promptCount: number
+  readonly kind: PresetKind
 }
 
 export interface ChatSummary {
@@ -64,23 +86,17 @@ export interface ChatSummary {
   readonly updatedAt: string
 }
 
-export const defaultTavernState = (): TavernState => ({
-  schemaVersion: 1,
-  userName: 'User',
-  persona: '',
-  activeCharacter: '',
-  activeWorld: '',
-  activePreset: '',
-  activeChat: '',
-})
-
-const isMissing = (error: unknown): boolean =>
+export const isMissing = (error: unknown): boolean =>
   error instanceof Error && (error.name === 'NotFoundError' || error.name === 'ENOENT')
 
-const joinPath = (...parts: readonly string[]): string =>
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+export const joinPath = (...parts: readonly string[]): string =>
   parts.filter((part) => part.length > 0).join('/')
 
-const safeSegment = (value: string, label: string): string => {
+/** A name used as a single path segment; unsafe names are rejected, never rewritten. */
+export const safeSegment = (value: string, label: string): string => {
   const trimmed = value.trim()
   if (trimmed.length === 0) {
     throw new Error(`${label} must not be empty`)
@@ -91,7 +107,7 @@ const safeSegment = (value: string, label: string): string => {
   return trimmed
 }
 
-const readOptional = async (fs: TavernFs, path: string): Promise<Uint8Array | null> => {
+export const readOptional = async (fs: TavernFs, path: string): Promise<Uint8Array | null> => {
   try {
     return await fs.readFile(path)
   } catch (error) {
@@ -102,7 +118,7 @@ const readOptional = async (fs: TavernFs, path: string): Promise<Uint8Array | nu
   }
 }
 
-const listNames = async (fs: TavernFs, path: string): Promise<string[]> => {
+export const listNames = async (fs: TavernFs, path: string): Promise<string[]> => {
   try {
     return await fs.readdir(path)
   } catch (error) {
@@ -113,7 +129,25 @@ const listNames = async (fs: TavernFs, path: string): Promise<string[]> => {
   }
 }
 
-const readJson = async (fs: TavernFs, path: string): Promise<unknown> => {
+/** Deletes one file; a file that is already gone is not an error. */
+export const removeFileIfPresent = async (fs: TavernFs, path: string): Promise<boolean> => {
+  try {
+    await fs.unlink(path)
+    return true
+  } catch (error) {
+    if (isMissing(error)) {
+      return false
+    }
+    throw error
+  }
+}
+
+/** Removes a directory with everything below it; a missing directory is not an error. */
+export const removeDirectory = async (fs: TavernFs, path: string): Promise<void> => {
+  await fs.rm(path, { recursive: true, force: true })
+}
+
+export const readJson = async (fs: TavernFs, path: string): Promise<unknown> => {
   const bytes = await fs.readFile(path)
   try {
     return JSON.parse(decoder.decode(bytes))
@@ -122,11 +156,11 @@ const readJson = async (fs: TavernFs, path: string): Promise<unknown> => {
   }
 }
 
-const writeJson = async (writer: AtomicWriter, path: string, value: unknown): Promise<void> => {
+export const writeJson = async (writer: AtomicWriter, path: string, value: unknown): Promise<void> => {
   await writer.write(path, encoder.encode(`${JSON.stringify(value)}\n`))
 }
 
-const ensureDir = async (fs: TavernFs, path: string): Promise<void> => {
+export const ensureDir = async (fs: TavernFs, path: string): Promise<void> => {
   const segments = splitPath(path)
   let current = ''
   for (const segment of segments) {
@@ -135,9 +169,9 @@ const ensureDir = async (fs: TavernFs, path: string): Promise<void> => {
   }
 }
 
-const characterPaths = (ctx: TavernContext, name: string): { png: string; json: string } => {
+const characterPaths = (ctx: TavernContext, name: string): Record<CharacterContainer, string> => {
   const base = joinPath(ctx.root, 'characters', safeSegment(name, 'character name'))
-  return { png: `${base}.png`, json: `${base}.json` }
+  return { png: `${base}.png`, charx: `${base}.charx`, json: `${base}.json` }
 }
 
 const worldPath = (ctx: TavernContext, name: string): string =>
@@ -146,12 +180,12 @@ const worldPath = (ctx: TavernContext, name: string): string =>
 const presetPath = (ctx: TavernContext, name: string): string =>
   joinPath(ctx.root, 'presets', `${safeSegment(name, 'preset name')}.json`)
 
-const chatDir = (ctx: TavernContext, character: string): string =>
+export const chatDirectoryPath = (ctx: TavernContext, character: string): string =>
   joinPath(ctx.root, 'chats', safeSegment(character, 'character name'))
 
 const chatPath = (ctx: TavernContext, character: string, chatId: string): string => {
   const valid = chatIdOf(chatId)
-  return joinPath(chatDir(ctx, character), valid)
+  return joinPath(chatDirectoryPath(ctx, character), valid)
 }
 
 export const chatStoragePath = (
@@ -162,41 +196,13 @@ export const chatStoragePath = (
 
 export const ensureTavernDirs = async (ctx: TavernContext): Promise<void> => {
   await ensureDir(ctx.fs, ctx.root)
-  for (const name of ['characters', 'worlds', 'presets', 'chats', 'backups']) {
+  for (const name of ['characters', 'worlds', 'presets', 'chats', 'backups', 'personas', 'personas/avatars']) {
     await ensureDir(ctx.fs, joinPath(ctx.root, name))
   }
   const schemaPath = joinPath(ctx.root, 'schema.json')
   if ((await readOptional(ctx.fs, schemaPath)) === null) {
     await writeJson(ctx.writer, schemaPath, { version: 1 })
   }
-}
-
-export const readTavernState = async (ctx: TavernContext): Promise<TavernState> => {
-  const bytes = await readOptional(ctx.fs, joinPath(ctx.root, 'state.json'))
-  if (bytes === null) {
-    return defaultTavernState()
-  }
-  const raw: unknown = JSON.parse(decoder.decode(bytes))
-  if (raw === null || typeof raw !== 'object') {
-    throw new Error('state.json must be an object')
-  }
-  const record = raw as Record<string, unknown>
-  const stringField = (field: string): string =>
-    typeof record[field] === 'string' ? (record[field] as string) : ''
-  return {
-    schemaVersion: 1,
-    userName: stringField('userName').length === 0 ? 'User' : stringField('userName'),
-    persona: stringField('persona'),
-    activeCharacter: stringField('activeCharacter'),
-    activeWorld: stringField('activeWorld'),
-    activePreset: stringField('activePreset'),
-    activeChat: stringField('activeChat'),
-  }
-}
-
-export const writeTavernState = async (ctx: TavernContext, state: TavernState): Promise<void> => {
-  await ensureTavernDirs(ctx)
-  await writeJson(ctx.writer, joinPath(ctx.root, 'state.json'), state)
 }
 
 const decodeCardInput = (input: Uint8Array | Record<string, unknown>): CharacterCardIR => {
@@ -210,6 +216,53 @@ const decodeCardInput = (input: Uint8Array | Record<string, unknown>): Character
   return decodeCharacterCard(input)
 }
 
+/** ZIP magic (`PK`), the signature of a CHARX container. */
+export const isZip = (bytes: Uint8Array): boolean => bytes.length >= 2 && bytes[0] === 0x50 && bytes[1] === 0x4b
+
+/** Compact JSON text followed by a newline, the shape every JSON file in the store is written in. */
+export const jsonBytes = (value: unknown): Uint8Array => encoder.encode(`${JSON.stringify(value)}\n`)
+
+/** Moves a file: the target is written atomically first, then the source is removed. */
+export const moveFile = async (ctx: TavernContext, from: string, to: string): Promise<boolean> => {
+  const bytes = await readOptional(ctx.fs, from)
+  if (bytes === null) {
+    return false
+  }
+  await ctx.writer.write(to, bytes)
+  await removeFileIfPresent(ctx.fs, from)
+  return true
+}
+
+/**
+ * Sniffs a character card source: PNG magic is read through its `chara`/`ccv3`
+ * chunks, ZIP magic as a CHARX container, anything else as JSON text.
+ */
+export const decodeCharacterSource = (
+  input: Uint8Array | Record<string, unknown>
+): CharacterSource => {
+  if (!(input instanceof Uint8Array)) {
+    const card = decodeCharacterCard(input)
+    return { card, container: 'json', bytes: jsonBytes(encodeCharacterCardJson(card)) }
+  }
+  if (isPng(input)) {
+    return { card: decodeCharacterCard(input), container: 'png', bytes: input }
+  }
+  if (isZip(input)) {
+    return { card: decodeCharx(input).card, container: 'charx', bytes: input }
+  }
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(decoder.decode(input))
+  } catch (cause) {
+    throw new Error('Character JSON is not valid JSON', { cause })
+  }
+  if (!isRecord(parsed)) {
+    throw new Error('Character JSON must be an object')
+  }
+  const card = decodeCharacterCard(parsed)
+  return { card, container: 'json', bytes: jsonBytes(encodeCharacterCardJson(card)) }
+}
+
 const toCharacterSummary = (card: CharacterCardIR, fileName: string): CharacterSummary => ({
   name: card.data.name,
   fileName,
@@ -218,85 +271,124 @@ const toCharacterSummary = (card: CharacterCardIR, fileName: string): CharacterS
   tags: card.data.tags,
 })
 
+/** Removes the character files of the given containers; missing files are not an error. */
+export const removeCharacterFiles = async (
+  ctx: TavernContext,
+  name: string,
+  containers: readonly CharacterContainer[]
+): Promise<void> => {
+  const paths = characterPaths(ctx, name)
+  for (const container of containers) {
+    await removeFileIfPresent(ctx.fs, paths[container])
+  }
+}
+
+/** Stores the card in its container and removes the same-name files of every other container. */
+export const writeCharacterFile = async (
+  ctx: TavernContext,
+  name: string,
+  container: CharacterContainer,
+  bytes: Uint8Array
+): Promise<string> => {
+  await ensureTavernDirs(ctx)
+  const paths = characterPaths(ctx, name)
+  await ctx.writer.write(paths[container], bytes)
+  await removeCharacterFiles(
+    ctx,
+    name,
+    CHARACTER_CONTAINERS.filter((other) => other !== container)
+  )
+  return `${name}.${container}`
+}
+
 export const importCharacter = async (
   ctx: TavernContext,
   input: Uint8Array | Record<string, unknown>
 ): Promise<CharacterSummary> => {
-  await ensureTavernDirs(ctx)
-  const card = decodeCardInput(input)
-  const name = safeSegment(card.data.name, 'character name')
-  const paths = characterPaths(ctx, name)
-  if (input instanceof Uint8Array && isPng(input)) {
-    await ctx.writer.write(paths.png, input)
-    try {
-      await ctx.fs.unlink(paths.json)
-    } catch (error) {
-      if (!isMissing(error)) {
-        throw error
-      }
-    }
-    return toCharacterSummary(card, `${name}.png`)
+  const source = decodeCharacterSource(input)
+  const name = safeSegment(source.card.data.name, 'character name')
+  return toCharacterSummary(source.card, await writeCharacterFile(ctx, name, source.container, source.bytes))
+}
+
+/** The stored card file of a name, png, then charx, then json; null when the name has none. */
+export const findCharacterFile = async (ctx: TavernContext, name: string): Promise<CharacterFile | null> => {
+  const safe = safeSegment(name, 'character name')
+  const paths = characterPaths(ctx, safe)
+  const png = await readOptional(ctx.fs, paths.png)
+  if (png !== null) {
+    return { card: decodeCharacterCard(png), fileName: `${safe}.png`, container: 'png', bytes: png }
   }
-  await writeJson(ctx.writer, paths.json, encodeCharacterCardJson(card))
-  try {
-    await ctx.fs.unlink(paths.png)
-  } catch (error) {
-    if (!isMissing(error)) {
-      throw error
-    }
+  const charx = await readOptional(ctx.fs, paths.charx)
+  if (charx !== null) {
+    return { card: decodeCharx(charx).card, fileName: `${safe}.charx`, container: 'charx', bytes: charx }
   }
-  return toCharacterSummary(card, `${name}.json`)
+  const json = await readOptional(ctx.fs, paths.json)
+  if (json === null) {
+    return null
+  }
+  return { card: decodeCardInput(json), fileName: `${safe}.json`, container: 'json', bytes: json }
+}
+
+export const readCharacterFile = async (ctx: TavernContext, name: string): Promise<CharacterFile> => {
+  const file = await findCharacterFile(ctx, name)
+  if (file === null) {
+    throw new Error(`Character not found: ${name}`)
+  }
+  return file
 }
 
 export const readCharacter = async (
   ctx: TavernContext,
   name: string
 ): Promise<{ card: CharacterCardIR; fileName: string }> => {
-  const paths = characterPaths(ctx, name)
-  const png = await readOptional(ctx.fs, paths.png)
-  if (png !== null) {
-    return { card: decodeCharacterCard(png), fileName: `${name}.png` }
-  }
-  const json = await readOptional(ctx.fs, paths.json)
-  if (json === null) {
-    throw new Error(`Character not found: ${name}`)
-  }
-  return { card: decodeCardInput(json), fileName: `${name}.json` }
+  const { card, fileName } = await readCharacterFile(ctx, name)
+  return { card, fileName }
 }
 
-export const listCharacters = async (ctx: TavernContext): Promise<CharacterSummary[]> => {
-  const names = await listNames(ctx.fs, joinPath(ctx.root, 'characters'))
-  const seen = new Set<string>()
-  const summaries: CharacterSummary[] = []
-  for (const fileName of [...names].sort()) {
-    const match = /^(.*)\.(png|json)$/.exec(fileName)
+const CHARACTER_FILE = /^(.+)\.(png|charx|json)$/
+
+const containerRank = (fileName: string): number =>
+  CHARACTER_CONTAINERS.indexOf(fileName.slice(fileName.lastIndexOf('.') + 1) as CharacterContainer)
+
+/** Character file stems mapped to the file that represents each, highest-priority container first. */
+const characterFileMap = async (ctx: TavernContext): Promise<Map<string, string>> => {
+  const files = new Map<string, string>()
+  for (const fileName of await listNames(ctx.fs, joinPath(ctx.root, 'characters'))) {
+    const match = CHARACTER_FILE.exec(fileName)
     if (match === null) {
       continue
     }
-    const name = match[1] as string
-    if (seen.has(name)) {
-      continue
+    const stem = match[1] as string
+    const known = files.get(stem)
+    if (known === undefined || containerRank(fileName) < containerRank(known)) {
+      files.set(stem, fileName)
     }
-    seen.add(name)
-    const card = decodeCardInput(
-      await ctx.fs.readFile(joinPath(ctx.root, 'characters', fileName))
-    )
-    summaries.push(toCharacterSummary(card, fileName))
   }
-  return summaries
+  return files
 }
 
-export const deleteCharacter = async (ctx: TavernContext, name: string): Promise<void> => {
-  const paths = characterPaths(ctx, name)
-  for (const path of [paths.png, paths.json]) {
-    try {
-      await ctx.fs.unlink(path)
-    } catch (error) {
-      if (!isMissing(error)) {
-        throw error
-      }
-    }
+/** The name part of every stored card file, sorted; the cards themselves are not read. */
+export const listCharacterStems = async (ctx: TavernContext): Promise<string[]> =>
+  [...(await characterFileMap(ctx)).keys()].sort()
+
+/** Every stored card file, one per name, sorted by name. */
+export const listCharacterFiles = async (ctx: TavernContext): Promise<CharacterFile[]> => {
+  const files = await characterFileMap(ctx)
+  const list: CharacterFile[] = []
+  for (const stem of [...files.keys()].sort()) {
+    const fileName = files.get(stem) as string
+    const container = fileName.slice(fileName.lastIndexOf('.') + 1) as CharacterContainer
+    const bytes = await ctx.fs.readFile(joinPath(ctx.root, 'characters', fileName))
+    list.push({ card: decodeCardInput(bytes), fileName, container, bytes })
   }
+  return list
+}
+
+export const listCharacters = async (ctx: TavernContext): Promise<CharacterSummary[]> =>
+  (await listCharacterFiles(ctx)).map((file) => toCharacterSummary(file.card, file.fileName))
+
+export const deleteCharacter = async (ctx: TavernContext, name: string): Promise<void> => {
+  await removeCharacterFiles(ctx, name, CHARACTER_CONTAINERS)
 }
 
 export interface CharacterExport {
@@ -308,16 +400,15 @@ export const exportCharacter = async (
   ctx: TavernContext,
   name: string
 ): Promise<CharacterExport> => {
-  const paths = characterPaths(ctx, name)
-  const png = await readOptional(ctx.fs, paths.png)
-  if (png !== null) {
-    return { fileName: `${name}.png`, bytes: png }
+  const safe = safeSegment(name, 'character name')
+  const paths = characterPaths(ctx, safe)
+  for (const container of CHARACTER_CONTAINERS) {
+    const bytes = await readOptional(ctx.fs, paths[container])
+    if (bytes !== null) {
+      return { fileName: `${safe}.${container}`, bytes }
+    }
   }
-  const json = await readOptional(ctx.fs, paths.json)
-  if (json === null) {
-    throw new Error(`Character not found: ${name}`)
-  }
-  return { fileName: `${name}.json`, bytes: json }
+  throw new Error(`Character not found: ${name}`)
 }
 
 export const readCharacterRaw = async (
@@ -339,28 +430,46 @@ export const exportWorld = async (
 export const exportPreset = async (
   ctx: TavernContext,
   name: string
-): Promise<{ fileName: string; json: Record<string, unknown> }> => {
-  const preset = await readPreset(ctx, name)
-  return { fileName: `${name}.json`, json: serializePreset(preset) }
-}
+): Promise<{ fileName: string; json: Record<string, unknown> }> => ({
+  fileName: `${name}.json`,
+  json: await readPresetRaw(ctx, name),
+})
 
 export const importWorld = async (
   ctx: TavernContext,
   name: string,
   raw: Record<string, unknown>
 ): Promise<WorldSummary> => {
-  await ensureTavernDirs(ctx)
-  const world = parseWorldInfoFile(name, raw)
-  await writeJson(ctx.writer, worldPath(ctx, name), serializeWorldInfoFile(world))
-  return { name: world.name, fileName: `${name}.json`, entryCount: world.entries.length }
+  const safe = safeSegment(name, 'world name')
+  const world = { ...parseWorldInfoFile(safe, raw), name: safe }
+  await writeWorld(ctx, world)
+  return { name: safe, fileName: `${safe}.json`, entryCount: world.entries.length }
 }
 
+/** Writes a world info file atomically in the ST file shape. */
+export const writeWorld = async (ctx: TavernContext, world: WorldBookIR): Promise<void> => {
+  await ensureTavernDirs(ctx)
+  await writeJson(ctx.writer, worldPath(ctx, world.name), serializeWorldInfoFile(world))
+}
+
+export const worldExists = async (ctx: TavernContext, name: string): Promise<boolean> =>
+  (await readOptional(ctx.fs, worldPath(ctx, name))) !== null
+
 export const readWorld = async (ctx: TavernContext, name: string): Promise<WorldBookIR> => {
-  const raw = await readJson(ctx.fs, worldPath(ctx, name))
-  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+  const path = worldPath(ctx, name)
+  let raw: unknown
+  try {
+    raw = await readJson(ctx.fs, path)
+  } catch (error) {
+    if (isMissing(error)) {
+      throw new Error(`World not found: ${name}`)
+    }
+    throw error
+  }
+  if (!isRecord(raw)) {
     throw new Error(`World book ${name} must be a JSON object`)
   }
-  return parseWorldInfoFile(name, raw as Record<string, unknown>)
+  return parseWorldInfoFile(name, raw)
 }
 
 export const listWorlds = async (ctx: TavernContext): Promise<WorldSummary[]> => {
@@ -378,27 +487,74 @@ export const listWorlds = async (ctx: TavernContext): Promise<WorldSummary[]> =>
 }
 
 export const deleteWorld = async (ctx: TavernContext, name: string): Promise<void> => {
-  await ctx.fs.unlink(worldPath(ctx, name))
+  if (!(await removeFileIfPresent(ctx.fs, worldPath(ctx, name)))) {
+    throw new Error(`World not found: ${name}`)
+  }
 }
 
+/** The stored preset object exactly as it is written on disk. */
+export const readPresetRaw = async (ctx: TavernContext, name: string): Promise<Record<string, unknown>> => {
+  let raw: unknown
+  try {
+    raw = await readJson(ctx.fs, presetPath(ctx, name))
+  } catch (error) {
+    if (isMissing(error)) {
+      throw new Error(`Preset not found: ${name}`)
+    }
+    throw error
+  }
+  if (!isRecord(raw)) {
+    throw new Error(`Preset ${name} must be a JSON object`)
+  }
+  return raw
+}
+
+export const presetExists = async (ctx: TavernContext, name: string): Promise<boolean> =>
+  (await readOptional(ctx.fs, presetPath(ctx, name))) !== null
+
+/** Writes a preset object exactly as given; validation is the caller's job. */
+export const writePresetRaw = async (
+  ctx: TavernContext,
+  name: string,
+  raw: Record<string, unknown>
+): Promise<void> => {
+  await ensureTavernDirs(ctx)
+  await writeJson(ctx.writer, presetPath(ctx, name), raw)
+}
+
+/** The listing row of a preset object: prompts are counted for chat-completion presets only. */
+export const toPresetSummary = (name: string, raw: Record<string, unknown>): PresetSummary => {
+  const kind = detectPresetKind(raw)
+  return {
+    name,
+    fileName: `${name}.json`,
+    promptCount: kind === 'chat-completion' ? parsePreset(raw).prompts.length : 0,
+    kind,
+  }
+}
+
+/** The object a preset is stored as: chat-completion presets are validated, other kinds stay verbatim. */
+const storedPresetObject = (raw: Record<string, unknown>): Record<string, unknown> =>
+  detectPresetKind(raw) === 'chat-completion' ? serializePreset(parsePreset(raw)) : raw
+
+/**
+ * Stores a preset under `presets/<name>.json`. A chat-completion preset is
+ * validated and written in the ST order; every other kind (context, instruct,
+ * sampler, sysprompt, reasoning, unknown) is kept verbatim for import and export.
+ */
 export const importPreset = async (
   ctx: TavernContext,
   name: string,
   raw: Record<string, unknown>
 ): Promise<PresetSummary> => {
-  await ensureTavernDirs(ctx)
-  const preset = parsePreset(raw)
-  await writeJson(ctx.writer, presetPath(ctx, name), serializePreset(preset))
-  return { name, fileName: `${name}.json`, promptCount: preset.prompts.length }
+  const safe = safeSegment(name, 'preset name')
+  const stored = storedPresetObject(raw)
+  await writePresetRaw(ctx, safe, stored)
+  return toPresetSummary(safe, stored)
 }
 
-export const readPreset = async (ctx: TavernContext, name: string): Promise<PresetIR> => {
-  const raw = await readJson(ctx.fs, presetPath(ctx, name))
-  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
-    throw new Error(`Preset ${name} must be a JSON object`)
-  }
-  return parsePreset(raw as Record<string, unknown>)
-}
+export const readPreset = async (ctx: TavernContext, name: string): Promise<PresetIR> =>
+  parsePreset(await readPresetRaw(ctx, name))
 
 export const listPresets = async (ctx: TavernContext): Promise<PresetSummary[]> => {
   const names = await listNames(ctx.fs, joinPath(ctx.root, 'presets'))
@@ -408,14 +564,15 @@ export const listPresets = async (ctx: TavernContext): Promise<PresetSummary[]> 
       continue
     }
     const stem = fileName.slice(0, -'.json'.length)
-    const preset = await readPreset(ctx, stem)
-    summaries.push({ name: stem, fileName, promptCount: preset.prompts.length })
+    summaries.push(toPresetSummary(stem, await readPresetRaw(ctx, stem)))
   }
   return summaries
 }
 
 export const deletePreset = async (ctx: TavernContext, name: string): Promise<void> => {
-  await ctx.fs.unlink(presetPath(ctx, name))
+  if (!(await removeFileIfPresent(ctx.fs, presetPath(ctx, name)))) {
+    throw new Error(`Preset not found: ${name}`)
+  }
 }
 
 export interface CreateChatOptions {
@@ -423,7 +580,8 @@ export interface CreateChatOptions {
   readonly chatId: string
   readonly userName: string
   readonly preset: string
-  readonly world: string
+  /** World files pinned to this chat; empty follows the workspace selection. */
+  readonly worlds: readonly string[]
   readonly greetingIndex: number
 }
 
@@ -437,6 +595,10 @@ const greetingOf = (card: CharacterCardIR, index: number): string => {
   }
   return greeting
 }
+
+/** A fresh chat id: the character name and the creation time, both safe for file names and URLs. */
+export const createChatId = (character: string, now: Date): string =>
+  `${chatStem(character)} ${now.toISOString().replace(/:/g, '-')}.jsonl`
 
 export const createChat = async (ctx: TavernContext, options: CreateChatOptions): Promise<ChatLogIR> => {
   await ensureTavernDirs(ctx)
@@ -461,13 +623,13 @@ export const createChat = async (ctx: TavernContext, options: CreateChatOptions)
       character_name: card.data.name,
       chat_metadata: {
         preset: options.preset,
-        world: options.world,
+        ...(options.worlds.length === 0 ? {} : { worlds: [...options.worlds] }),
         timedWorldInfo: {},
       },
     },
     messages: [message],
   }
-  await ensureDir(ctx.fs, chatDir(ctx, options.character))
+  await ensureDir(ctx.fs, chatDirectoryPath(ctx, options.character))
   await ctx.writer.writeConditional(path, encoder.encode(serializeChatLog(log)), '')
   return log
 }
@@ -535,13 +697,63 @@ export const appendMessage = async (
   throw new Error(`Could not append message after ${SAVE_ATTEMPTS} attempts`)
 }
 
-export const listChats = async (ctx: TavernContext, character: string): Promise<ChatSummary[]> => {
-  const names = await listNames(ctx.fs, chatDir(ctx, character))
-  const summaries: ChatSummary[] = []
-  for (const fileName of [...names].sort()) {
-    if (!fileName.endsWith('.jsonl')) {
-      continue
+/** Chat file names (`*.jsonl`) stored under one character, sorted; sidecar overlays are not listed. */
+export const listChatIds = async (ctx: TavernContext, character: string): Promise<string[]> => {
+  const names = await listNames(ctx.fs, chatDirectoryPath(ctx, character))
+  return names.filter((fileName) => fileName.endsWith('.jsonl')).sort()
+}
+
+/** Every file stored under one character, chats and sidecar overlays alike, sorted. */
+export const listChatFiles = async (ctx: TavernContext, character: string): Promise<string[]> =>
+  [...(await listNames(ctx.fs, chatDirectoryPath(ctx, character)))].sort()
+
+/** Character names that own a chat directory, i.e. the subdirectories of `chats/`. */
+export const listChatCharacters = async (ctx: TavernContext): Promise<string[]> =>
+  [...(await listNames(ctx.fs, joinPath(ctx.root, 'chats')))].sort()
+
+interface MetadataRewrite {
+  readonly character: string
+  readonly chatId: string
+  readonly bytes: Uint8Array
+  readonly revision: string
+}
+
+/**
+ * Rewrites `chat_metadata` of every stored chat with `mutate`, which returns the
+ * new metadata or null to leave a chat untouched. Every chat is read and planned
+ * before the first write, so an unreadable chat fails the whole rewrite with
+ * nothing changed. Returns the rewritten chats as `character/chatId`.
+ */
+export const rewriteAllChatMetadata = async (
+  ctx: TavernContext,
+  mutate: (metadata: Readonly<Record<string, unknown>>) => Record<string, unknown> | null
+): Promise<readonly string[]> => {
+  const plans: MetadataRewrite[] = []
+  for (const character of await listChatCharacters(ctx)) {
+    for (const chatId of await listChatIds(ctx, character)) {
+      const { bytes, revision } = await readRevision(ctx.fs, chatPath(ctx, character, chatId))
+      if (bytes === null) {
+        continue
+      }
+      const log = parseChatLog(decoder.decode(bytes))
+      const metadata = isRecord(log.header.chat_metadata) ? log.header.chat_metadata : {}
+      const next = mutate(metadata)
+      if (next === null) {
+        continue
+      }
+      const updated: ChatLogIR = { ...log, header: { ...log.header, chat_metadata: next } }
+      plans.push({ character, chatId, bytes: encoder.encode(serializeChatLog(updated)), revision })
     }
+  }
+  for (const plan of plans) {
+    await ctx.writer.writeConditional(chatPath(ctx, plan.character, plan.chatId), plan.bytes, plan.revision)
+  }
+  return plans.map((plan) => `${plan.character}/${plan.chatId}`)
+}
+
+export const listChats = async (ctx: TavernContext, character: string): Promise<ChatSummary[]> => {
+  const summaries: ChatSummary[] = []
+  for (const fileName of await listChatIds(ctx, character)) {
     const log = await readChat(ctx, character, fileName)
     const last = log.messages.at(-1)
     summaries.push({
@@ -558,13 +770,7 @@ export const listChats = async (ctx: TavernContext, character: string): Promise<
 export const deleteChat = async (ctx: TavernContext, character: string, chatId: string): Promise<void> => {
   const base = chatPath(ctx, character, chatId).replace(/\.jsonl$/, '')
   for (const path of [`${base}.jsonl`, `${base}.jsonl.worlds.json`, `${base}.jsonl.scripts.json`]) {
-    try {
-      await ctx.fs.unlink(path)
-    } catch (error) {
-      if (!isMissing(error)) {
-        throw error
-      }
-    }
+    await removeFileIfPresent(ctx.fs, path)
   }
 }
 

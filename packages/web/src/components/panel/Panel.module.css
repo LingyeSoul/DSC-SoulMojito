@@ -1,0 +1,194 @@
+/* The side panel: a column beside the transcript on desktop, a full-height sheet over it on phones. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: var(--mo-panel-width);
+  min-height: 0;
+  border-left: 1px solid var(--mo-line);
+  background-color: var(--mo-surface);
+}
+
+.head {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--mo-space-2);
+  height: 56px;
+  padding: 0 var(--mo-space-2) 0 var(--mo-space-4);
+  border-bottom: 1px solid var(--mo-line);
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  padding: var(--mo-space-4);
+  overflow-y: auto;
+}
+
+/* Sections stack as titled groups separated by hairlines. */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-4);
+}
+
+/* A section heading in the narrow panel: sans-serif and quiet, unlike the display headings of the main area. */
+.sectionTitle {
+  margin: 0;
+  font-size: var(--mo-text-md);
+  font-weight: 600;
+  line-height: var(--mo-leading);
+  color: var(--mo-ink);
+}
+
+.fieldLabel {
+  font-size: var(--mo-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: var(--mo-leading);
+  color: var(--mo-ink-3);
+}
+
+/* Card text as the reader sees it: prose with its line breaks kept. */
+.prose {
+  margin: 0;
+  font-size: var(--mo-text-md);
+  line-height: var(--mo-leading-reading);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--mo-ink);
+}
+
+.empty {
+  font-size: var(--mo-text-sm);
+  line-height: var(--mo-leading);
+  color: var(--mo-ink-3);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--mo-space-3);
+}
+
+.saveBar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--mo-space-2);
+  margin-top: var(--mo-space-2);
+  padding: var(--mo-space-3) 0;
+  border-top: 1px solid var(--mo-line);
+  background-color: var(--mo-surface);
+}
+
+/* One recorded request: its header line, then what it expanded to. */
+.record {
+  padding: var(--mo-space-3);
+  border: 1px solid var(--mo-line);
+  border-radius: var(--mo-r-lg);
+  background-color: var(--mo-raised);
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--mo-mint);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mo-focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+.recordActive {
+  border-color: var(--mo-mint);
+  background-color: var(--mo-mint-soft);
+}
+
+/* The record head has two lines: the number with the chevron, then mode and size, so neither wraps in the narrow panel. */
+.recordHead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px var(--mo-space-2);
+}
+
+.recordTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-space-2);
+  min-width: 0;
+  font-size: var(--mo-text-md);
+  font-weight: 600;
+  line-height: var(--mo-leading);
+  color: var(--mo-ink);
+}
+
+.recordMeta {
+  font-size: var(--mo-text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--mo-leading);
+  color: var(--mo-ink-3);
+  white-space: nowrap;
+}
+
+/* A message as the provider received it: the role names it, the text is monospaced and selectable. */
+.message {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-1);
+  padding: var(--mo-space-2) var(--mo-space-3);
+  border-left: 2px solid var(--mo-line-strong);
+  border-radius: 0 var(--mo-r-md) var(--mo-r-md) 0;
+  background-color: var(--mo-sunken);
+}
+
+.messageUser {
+  border-left-color: var(--mo-rum);
+}
+
+.messageAssistant {
+  border-left-color: var(--mo-mint);
+}
+
+.messageRole {
+  font-size: var(--mo-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--mo-ink-3);
+}
+
+.messageText {
+  margin: 0;
+  font-family: var(--mo-font-code);
+  font-size: var(--mo-text-xs);
+  line-height: var(--mo-leading);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--mo-ink);
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mo-space-1);
+}
+
+@media not all and (min-width: 768px) {
+  .panel {
+    position: absolute;
+    top: 56px;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 30;
+    width: auto;
+    border-left: none;
+    box-shadow: var(--mo-shadow-pop);
+  }
+}

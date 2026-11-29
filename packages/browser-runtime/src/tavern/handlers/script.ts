@@ -1,0 +1,125 @@
+/**
+ * Script handlers: STscript lines typed in the composer, card script generation
+ * requests proxied through the worker, and EJS template rendering.
+ */
+
+import type { AgentProvider, TavernParams } from '@dsc/contracts'
+import { isRecord } from '@dsc/contracts'
+import type { Decoder } from '../../protocol/decode.js'
+import { decode, nonEmptyString, object, rawObject, string } from '../../protocol/decode.js'
+import { renderChatTemplate } from '../../template/render.js'
+import { streamChatCompletion } from '../generate.js'
+import { abortScriptGeneration, registerScriptGeneration, releaseScriptGeneration } from '../script-generations.js'
+import { runTavernScript } from '../stscript.js'
+import type { TavernHandlerTable } from './context.js'
+import { providerSchema } from './schemas.js'
+
+const slashSchema: Decoder<TavernParams<'script.slash'>> = object({
+  command: nonEmptyString,
+  character: nonEmptyString,
+  chatId: nonEmptyString,
+})
+
+const templateSchema: Decoder<TavernParams<'template.render'>> = object({
+  code: string,
+  context: rawObject,
+  character: nonEmptyString,
+  chatId: nonEmptyString,
+})
+
+const generateSchema: Decoder<TavernParams<'script.generate'>> = object({
+  generationId: nonEmptyString,
+  provider: providerSchema,
+  config: rawObject,
+  character: nonEmptyString,
+  chatId: nonEmptyString,
+})
+
+const scriptAbortSchema: Decoder<TavernParams<'script.abort'>> = object({
+  generationId: nonEmptyString,
+})
+
+interface ScriptMessage {
+  readonly role: 'system' | 'user' | 'assistant'
+  readonly content: string
+}
+
+/** Chat messages of a card script generation: an explicit `messages` array, or a system prompt plus one user turn. */
+const parseScriptMessages = (config: Readonly<Record<string, unknown>>): readonly ScriptMessage[] => {
+  const rawMessages = config.messages
+  if (Array.isArray(rawMessages)) {
+    return rawMessages.map((entry, index) => {
+      if (!isRecord(entry) || typeof entry.content !== 'string') {
+        throw new Error(`script.generate: messages[${String(index)}] must be an object with a string "content"`)
+      }
+      const role = entry.role
+      if (role !== 'system' && role !== 'user' && role !== 'assistant') {
+        throw new Error(
+          `script.generate: messages[${String(index)}].role "${String(role)}" is not system, user or assistant`
+        )
+      }
+      return { role, content: entry.content }
+    })
+  }
+  const system = typeof config.system_prompt === 'string' ? config.system_prompt.trim() : ''
+  const prompt =
+    typeof config.prompt === 'string'
+      ? config.prompt
+      : typeof config.user_input === 'string'
+        ? config.user_input
+        : ''
+  if (prompt.trim() === '') {
+    throw new Error('script.generate requires "messages" or a non-empty "prompt" / "user_input"')
+  }
+  return [
+    ...(system === '' ? [] : [{ role: 'system' as const, content: system }]),
+    { role: 'user', content: prompt },
+  ]
+}
+
+/** One card script generation; the card only ever receives the final text, so the deltas are dropped. */
+const runScriptGenerate = async (
+  provider: AgentProvider,
+  config: Readonly<Record<string, unknown>>,
+  controller: AbortController
+): Promise<string> => {
+  const generated = await streamChatCompletion({
+    provider,
+    messages: parseScriptMessages(config),
+    sampling: {
+      temperature: provider.kind === 'openai-compatible' ? provider.temperature : null,
+      maxTokens: provider.kind === 'openai-compatible' ? provider.maxTokens : null,
+      topP: null,
+      topK: null,
+      minP: null,
+      repetitionPenalty: null,
+      warnings: [],
+    },
+    signal: controller.signal,
+    onDelta: () => undefined,
+    onReasoning: () => undefined,
+  })
+  return generated.text
+}
+
+export const scriptHandlers: TavernHandlerTable = {
+  'template.render': async (ctx, params) =>
+    renderChatTemplate(ctx, decode(params, templateSchema, 'template.render.params')),
+  'script.generate': async (_ctx, params) => {
+    const { generationId, provider, config } = decode(params, generateSchema, 'script.generate.params')
+    const controller = registerScriptGeneration(generationId)
+    try {
+      return { text: await runScriptGenerate(provider, config, controller) }
+    } finally {
+      releaseScriptGeneration(generationId)
+    }
+  },
+  'script.abort': async (_ctx, params) => {
+    const { generationId } = decode(params, scriptAbortSchema, 'script.abort.params')
+    return { stopped: abortScriptGeneration(generationId) }
+  },
+  'script.slash': async (ctx, params, deps) => {
+    const { command, character, chatId } = decode(params, slashSchema, 'script.slash.params')
+    return runTavernScript({ ctx, character, chatId, logger: deps.logger }, command)
+  },
+}

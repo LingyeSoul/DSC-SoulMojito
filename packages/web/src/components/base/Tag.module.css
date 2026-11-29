@@ -1,0 +1,80 @@
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mo-space-1);
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 24px;
+  padding: 0 var(--mo-space-2);
+  border-radius: var(--mo-r-sm);
+  font-size: var(--mo-text-sm);
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--mo-ink);
+  white-space: nowrap;
+}
+
+.label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.neutral {
+  background-color: var(--mo-sunken);
+  color: var(--mo-ink-2);
+}
+
+.mint {
+  background-color: var(--mo-mint-soft);
+}
+
+.lime {
+  background-color: var(--mo-lime);
+  color: var(--mo-on-lime);
+}
+
+.rum {
+  background-color: var(--mo-rum-soft);
+}
+
+.danger {
+  background-color: var(--mo-danger-soft);
+  color: var(--mo-danger);
+}
+
+.remove {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  margin-right: calc(var(--mo-space-1) * -1);
+  padding: 0;
+  border: none;
+  border-radius: var(--mo-r-pill);
+  background-color: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color var(--mo-dur) ease;
+
+  /* Pseudo-elements are part of the button's hit area: 18px visual, 32px target. */
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -7px;
+  }
+
+  &:hover {
+    background-color: var(--mo-line);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .remove {
+    transition: none;
+  }
+}
