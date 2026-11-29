@@ -1,46 +1,66 @@
 import { create } from 'zustand'
-import type { AgentProvider, ReasoningEffort } from '@dsc/contracts'
+import { REASONING_EFFORT_VALUES, type AgentProvider, type ReasoningEffort } from '@dsc/contracts'
 import { logWarn } from './log.js'
+
+/** One model offered by a service, with the capabilities the composer and settings need. */
+export interface ProviderModel {
+  readonly id: string
+  /** Display name from the catalog; a custom model keeps its id. */
+  readonly name: string
+  readonly supportsImages: boolean
+  readonly supportsReasoning: boolean
+  /** The levels this model's upstream exposes, in display order. */
+  readonly reasoningOptions: readonly ReasoningEffort[]
+  /** Sent with requests for this model only. */
+  readonly reasoningEffort: ReasoningEffort
+  readonly contextWindow: number | null
+  readonly maxOutputTokens: number | null
+  /** The models.dev entry the capabilities came from, if any. */
+  readonly catalogId: string | null
+}
 
 /** A saved OpenAI-compatible endpoint. The API key is stored apart from the profile record. */
 export interface ProviderProfile {
   readonly id: string
   readonly name: string
   readonly baseUrl: string
-  readonly model: string
   /** Fallback sampling values; a preset's own values take precedence. */
   readonly temperature: number
   readonly maxTokens: number
-  /** Reasoning level sent with this service's requests; `off` asks for none. */
-  readonly reasoningEffort: ReasoningEffort
+  readonly models: readonly ProviderModel[]
 }
 
 /** The fields the settings form edits. */
 export interface ProviderProfileInput {
   readonly name: string
   readonly baseUrl: string
-  readonly model: string
   readonly temperature: number
   readonly maxTokens: number
+  readonly models: readonly ProviderModel[]
 }
 
-/** A profile together with its key: everything a generation request needs. */
+/** A profile, one of its models and the key: everything a generation request needs. */
 export interface ActiveProvider {
   readonly profile: ProviderProfile
+  readonly model: ProviderModel
   readonly apiKey: string
 }
 
 export const DEFAULT_TEMPERATURE = 0.8
 export const DEFAULT_MAX_TOKENS = 1024
 export const DEFAULT_REASONING_EFFORT: ReasoningEffort = 'off'
-/** Ordered from quietest to deepest; the composer slider maps positions onto this list. */
-export const REASONING_EFFORTS = ['off', 'low', 'medium', 'high'] as const satisfies readonly ReasoningEffort[]
+/** Ordered from quietest to deepest; the UI maps a model's upstream options onto this scale. */
+export const REASONING_EFFORTS = REASONING_EFFORT_VALUES
+
+/** What a custom model without catalog data offers, matching the pre-catalog behaviour. */
+export const DEFAULT_REASONING_OPTIONS = ['off', 'low', 'medium', 'high'] as const satisfies readonly ReasoningEffort[]
 
 const isReasoningEffort = (value: unknown): value is ReasoningEffort =>
   typeof value === 'string' && (REASONING_EFFORTS as readonly string[]).includes(value)
 
 const PROFILES_KEY = 'soulmojito:providers'
 const ACTIVE_KEY = 'soulmojito:provider-active'
+const ACTIVE_MODEL_KEY = 'soulmojito:provider-active-model'
 const keyOf = (id: string): string => `soulmojito:provider-key:${id}`
 
 /** The single-provider settings written by the chat demo this app was forked from. */
@@ -53,6 +73,7 @@ const LEGACY_KEYS = {
 interface ProviderStore {
   readonly profiles: readonly ProviderProfile[]
   readonly activeId: string | null
+  readonly activeModelId: string | null
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -91,6 +112,78 @@ const writeStorage = (key: string, value: string | null): void => {
 
 const finiteNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
 
+const nullableNumber = (value: unknown): number | null => (finiteNumber(value) ? value : null)
+
+const normalizeReasoningOptions = (
+  options: readonly ReasoningEffort[]
+): readonly ReasoningEffort[] =>
+  REASONING_EFFORTS.filter((level) => level === 'off' || options.includes(level))
+
+const legacyModel = (model: string, reasoningEffort: ReasoningEffort): ProviderModel => ({
+  id: model,
+  name: model,
+  supportsImages: false,
+  supportsReasoning: true,
+  reasoningOptions: DEFAULT_REASONING_OPTIONS,
+  reasoningEffort,
+  contextWindow: null,
+  maxOutputTokens: null,
+  catalogId: null,
+})
+
+/** Validates one stored model; a malformed entry is reported and skipped. */
+const parseProviderModel = (value: unknown, index: number): ProviderModel | null => {
+  if (
+    !isRecord(value) ||
+    typeof value.id !== 'string' ||
+    value.id.trim() === '' ||
+    (typeof value.name !== 'string' && value.name !== undefined)
+  ) {
+    logWarn('providers.model_malformed', { index })
+    return null
+  }
+  const supportsReasoning = value.supportsReasoning !== false
+  const rawEffort = 'reasoningEffort' in value ? value.reasoningEffort : DEFAULT_REASONING_EFFORT
+  if (!isReasoningEffort(rawEffort)) {
+    logWarn('providers.model_malformed', { index })
+    return null
+  }
+  const storedOptions = Array.isArray(value.reasoningOptions)
+    ? value.reasoningOptions.filter(isReasoningEffort)
+    : []
+  const reasoningOptions = supportsReasoning
+    ? normalizeReasoningOptions(
+        storedOptions.length === 0 ? DEFAULT_REASONING_OPTIONS : storedOptions
+      )
+    : (['off'] as const)
+  const id = value.id.trim()
+  return {
+    id,
+    name: typeof value.name === 'string' && value.name.trim() !== '' ? value.name.trim() : id,
+    supportsImages: value.supportsImages === true,
+    supportsReasoning,
+    reasoningOptions,
+    reasoningEffort:
+      supportsReasoning && reasoningOptions.includes(rawEffort) ? rawEffort : DEFAULT_REASONING_EFFORT,
+    contextWindow: nullableNumber(value.contextWindow),
+    maxOutputTokens: nullableNumber(value.maxOutputTokens),
+    catalogId: typeof value.catalogId === 'string' && value.catalogId.trim() !== '' ? value.catalogId.trim() : null,
+  }
+}
+
+const dedupeModels = (models: readonly ProviderModel[]): readonly ProviderModel[] => {
+  const seen = new Set<string>()
+  const unique: ProviderModel[] = []
+  for (const model of models) {
+    if (seen.has(model.id)) {
+      continue
+    }
+    seen.add(model.id)
+    unique.push(model)
+  }
+  return unique
+}
+
 /** Validates one stored profile; a malformed entry is reported and skipped rather than crashing the app. */
 const parseProfile = (value: unknown, index: number): ProviderProfile | null => {
   if (
@@ -98,28 +191,35 @@ const parseProfile = (value: unknown, index: number): ProviderProfile | null => 
     typeof value.id !== 'string' ||
     typeof value.name !== 'string' ||
     typeof value.baseUrl !== 'string' ||
-    typeof value.model !== 'string' ||
     !finiteNumber(value.temperature) ||
     !finiteNumber(value.maxTokens)
   ) {
     logWarn('providers.profile_malformed', { index })
     return null
   }
-  // Profiles saved before reasoning effort existed carry no field; they start at `off`.
-  const reasoningEffort =
-    'reasoningEffort' in value ? value.reasoningEffort : DEFAULT_REASONING_EFFORT
-  if (!isReasoningEffort(reasoningEffort)) {
-    logWarn('providers.profile_malformed', { index })
-    return null
-  }
+  const rawModels = Array.isArray(value.models) ? value.models : []
+  const parsedModels = rawModels.flatMap((entry, modelIndex) => {
+    const model = parseProviderModel(entry, modelIndex)
+    return model === null ? [] : [model]
+  })
+  const legacyEffort =
+    'reasoningEffort' in value && isReasoningEffort(value.reasoningEffort)
+      ? value.reasoningEffort
+      : DEFAULT_REASONING_EFFORT
+  const legacyModelId = typeof value.model === 'string' ? value.model.trim() : ''
+  const models =
+    parsedModels.length > 0
+      ? dedupeModels(parsedModels)
+      : legacyModelId === ''
+        ? []
+        : [legacyModel(legacyModelId, legacyEffort)]
   return {
     id: value.id,
     name: value.name,
     baseUrl: value.baseUrl,
-    model: value.model,
     temperature: value.temperature,
     maxTokens: value.maxTokens,
-    reasoningEffort,
+    models,
   }
 }
 
@@ -151,19 +251,20 @@ const migrateLegacyProvider = (): readonly ProviderProfile[] => {
   if (profiles.length > 0 || baseUrl === '') {
     return profiles
   }
+  const modelId = readStorage(LEGACY_KEYS.model)?.trim() ?? ''
   const legacy: ProviderProfile = {
     id: 'default',
     name: 'Default',
     baseUrl,
-    model: readStorage(LEGACY_KEYS.model)?.trim() || '',
     temperature: DEFAULT_TEMPERATURE,
     maxTokens: DEFAULT_MAX_TOKENS,
-    reasoningEffort: DEFAULT_REASONING_EFFORT,
+    models: modelId === '' ? [] : [legacyModel(modelId, DEFAULT_REASONING_EFFORT)],
   }
   const apiKey = readStorage(LEGACY_KEYS.apiKey) ?? ''
   writeStorage(keyOf(legacy.id), apiKey)
   writeStorage(PROFILES_KEY, JSON.stringify([legacy]))
   writeStorage(ACTIVE_KEY, legacy.id)
+  writeStorage(ACTIVE_MODEL_KEY, legacy.models[0]?.id ?? null)
   // The move is complete only once the old entries are taken away: left in place they would
   // rebuild a profile the user has since deleted. They stay when the new entries did not
   // land (storage can be full or blocked), so the move is tried again next time.
@@ -177,23 +278,41 @@ const migrateLegacyProvider = (): readonly ProviderProfile[] => {
   return [legacy]
 }
 
-/** The profiles and the active one as storage holds them. */
+const activeModelOf = (
+  profile: ProviderProfile | null,
+  stored: string | null
+): string | null => {
+  if (profile === null) {
+    return null
+  }
+  return profile.models.some((model) => model.id === stored)
+    ? stored
+    : (profile.models[0]?.id ?? null)
+}
+
+/** The profiles, the active one and its model as storage holds them. */
 const readStore = (): ProviderStore => {
   const profiles = migrateLegacyProvider()
   const storedActive = readStorage(ACTIVE_KEY)
   const activeId = profiles.some((profile) => profile.id === storedActive) ? storedActive : (profiles[0]?.id ?? null)
-  return { profiles, activeId }
+  const profile = profiles.find((entry) => entry.id === activeId)
+  return { profiles, activeId, activeModelId: activeModelOf(profile ?? null, readStorage(ACTIVE_MODEL_KEY)) }
 }
 
 export const useProviders = create<ProviderStore>(readStore)
 
 /**
- * Another tab saving the profiles or the active one is followed at once. A key is read from
- * storage when a request is made; with the address it was saved for kept in step, the two
+ * Another tab saving the profiles or the active selection is followed at once. A key is read
+ * from storage when a request is made; with the address it was saved for kept in step, the two
  * never come from different saves.
  */
 const followOtherTab = (event: StorageEvent): void => {
-  if (event.key !== null && event.key !== PROFILES_KEY && event.key !== ACTIVE_KEY) {
+  if (
+    event.key !== null &&
+    event.key !== PROFILES_KEY &&
+    event.key !== ACTIVE_KEY &&
+    event.key !== ACTIVE_MODEL_KEY
+  ) {
     return
   }
   useProviders.setState(readStore())
@@ -204,6 +323,7 @@ window.addEventListener('storage', followOtherTab)
 const persist = (next: ProviderStore): void => {
   writeStorage(PROFILES_KEY, JSON.stringify(next.profiles))
   writeStorage(ACTIVE_KEY, next.activeId)
+  writeStorage(ACTIVE_MODEL_KEY, next.activeModelId)
 }
 
 const setStore = (next: ProviderStore): void => {
@@ -254,27 +374,35 @@ export const keyNeededForNewOrigin = (
   storedKey !== '' &&
   (endpointOrigin(current.baseUrl) === null || changesOrigin(current, baseUrl))
 
-/** The active profile with its key; null when no profile is active. */
+/** The active profile and model with the key; null when nothing complete is active. */
 export const getActiveProvider = (): ActiveProvider | null => {
-  const { profiles, activeId } = useProviders.getState()
+  const { profiles, activeId, activeModelId } = useProviders.getState()
   const profile = profiles.find((entry) => entry.id === activeId)
-  return profile === undefined ? null : { profile, apiKey: readStorage(keyOf(profile.id)) ?? '' }
+  if (profile === undefined) {
+    return null
+  }
+  const model =
+    profile.models.find((entry) => entry.id === activeModelId) ?? profile.models[0]
+  return model === undefined ? null : { profile, model, apiKey: readStorage(keyOf(profile.id)) ?? '' }
 }
 
 export const useActiveProvider = (): ActiveProvider | null => {
   const profiles = useProviders((state) => state.profiles)
   const activeId = useProviders((state) => state.activeId)
+  const activeModelId = useProviders((state) => state.activeModelId)
   const profile = profiles.find((entry) => entry.id === activeId)
   if (profile === undefined) {
     return null
   }
-  return { profile, apiKey: readStorage(keyOf(profile.id)) ?? '' }
+  const model =
+    profile.models.find((entry) => entry.id === activeModelId) ?? profile.models[0]
+  return model === undefined ? null : { profile, model, apiKey: readStorage(keyOf(profile.id)) ?? '' }
 }
 
-/** The provider a generation needs, or null while the active profile is incomplete. */
+/** The provider a generation needs, or null while the active profile or model is incomplete. */
 export const toAgentProvider = (active: ActiveProvider): AgentProvider | null => {
   const baseUrl = active.profile.baseUrl.trim()
-  const model = active.profile.model.trim()
+  const model = active.model.id.trim()
   if (!isHttpUrl(baseUrl) || model === '' || active.apiKey === '') {
     return null
   }
@@ -285,7 +413,7 @@ export const toAgentProvider = (active: ActiveProvider): AgentProvider | null =>
     model,
     temperature: active.profile.temperature,
     maxTokens: active.profile.maxTokens,
-    reasoningEffort: active.profile.reasoningEffort,
+    reasoningEffort: active.model.reasoningEffort,
   }
 }
 
@@ -294,12 +422,39 @@ export const getAgentProvider = (): AgentProvider | null => {
   return active === null ? null : toAgentProvider(active)
 }
 
+const normalizedModel = (model: ProviderModel): ProviderModel => {
+  const id = model.id.trim()
+  if (id === '') {
+    throw new Error('Provider model id cannot be empty')
+  }
+  const supportsReasoning = model.supportsReasoning
+  const reasoningOptions = supportsReasoning
+    ? normalizeReasoningOptions(
+        model.reasoningOptions.length === 0 ? DEFAULT_REASONING_OPTIONS : model.reasoningOptions
+      )
+    : (['off'] as const)
+  return {
+    id,
+    name: model.name.trim() === '' ? id : model.name.trim(),
+    supportsImages: model.supportsImages,
+    supportsReasoning,
+    reasoningOptions,
+    reasoningEffort:
+      supportsReasoning && reasoningOptions.includes(model.reasoningEffort)
+        ? model.reasoningEffort
+        : DEFAULT_REASONING_EFFORT,
+    contextWindow: model.contextWindow,
+    maxOutputTokens: model.maxOutputTokens,
+    catalogId: model.catalogId === null || model.catalogId.trim() === '' ? null : model.catalogId.trim(),
+  }
+}
+
 const trimmedInput = (input: ProviderProfileInput): ProviderProfileInput => ({
   name: input.name.trim(),
   baseUrl: input.baseUrl.trim(),
-  model: input.model.trim(),
   temperature: input.temperature,
   maxTokens: input.maxTokens,
+  models: dedupeModels(input.models.map(normalizedModel)),
 })
 
 /**
@@ -312,16 +467,23 @@ export const saveProfile = (
   input: ProviderProfileInput,
   apiKey: string
 ): ProviderProfile => {
-  const { profiles, activeId } = useProviders.getState()
+  const { profiles, activeId, activeModelId } = useProviders.getState()
   const fields = trimmedInput(input)
+  if (fields.models.length === 0) {
+    throw new Error('Provider profile needs at least one model')
+  }
   if (id === null) {
     const created: ProviderProfile = {
       id: crypto.randomUUID(),
       ...fields,
-      reasoningEffort: DEFAULT_REASONING_EFFORT,
     }
     writeStorage(keyOf(created.id), apiKey)
-    setStore({ profiles: [...profiles, created], activeId: activeId ?? created.id })
+    const shouldActivate = activeId === null
+    setStore({
+      profiles: [...profiles, created],
+      activeId: shouldActivate ? created.id : activeId,
+      activeModelId: shouldActivate ? created.models[0]?.id ?? null : activeModelId,
+    })
     return created
   }
   const current = profiles.find((entry) => entry.id === id)
@@ -336,41 +498,97 @@ export const saveProfile = (
   if (apiKey !== '') {
     writeStorage(keyOf(id), apiKey)
   }
-  // Editing endpoint or sampling values must not silently reset the composer's effort choice.
-  const updated: ProviderProfile = { id, ...fields, reasoningEffort: current.reasoningEffort }
-  setStore({ profiles: profiles.map((entry) => (entry.id === id ? updated : entry)), activeId })
+  const updated: ProviderProfile = { id, ...fields }
+  const nextActiveModelId =
+    activeId === id
+      ? updated.models.some((model) => model.id === activeModelId)
+        ? activeModelId
+        : (updated.models[0]?.id ?? null)
+      : activeModelId
+  setStore({
+    profiles: profiles.map((entry) => (entry.id === id ? updated : entry)),
+    activeId,
+    activeModelId: nextActiveModelId,
+  })
   return updated
 }
 
 export const deleteProfile = (id: string): void => {
-  const { profiles, activeId } = useProviders.getState()
+  const { profiles, activeId, activeModelId } = useProviders.getState()
   const remaining = profiles.filter((entry) => entry.id !== id)
   writeStorage(keyOf(id), null)
+  if (activeId === id) {
+    const next = remaining[0]
+    setStore({
+      profiles: remaining,
+      activeId: next?.id ?? null,
+      activeModelId: next?.models[0]?.id ?? null,
+    })
+    return
+  }
+  const activeProfile = profiles.find((entry) => entry.id === activeId)
   setStore({
     profiles: remaining,
-    activeId: activeId === id ? (remaining[0]?.id ?? null) : activeId,
+    activeId,
+    activeModelId: activeModelOf(activeProfile ?? null, activeModelId),
   })
 }
 
 export const activateProfile = (id: string): void => {
-  const { profiles } = useProviders.getState()
-  if (!profiles.some((profile) => profile.id === id)) {
+  const { profiles, activeModelId } = useProviders.getState()
+  const profile = profiles.find((entry) => entry.id === id)
+  if (profile === undefined) {
     throw new Error(`Provider profile "${id}" does not exist`)
   }
-  setStore({ profiles, activeId: id })
+  setStore({ profiles, activeId: id, activeModelId: activeModelOf(profile, activeModelId) })
 }
 
-/** Sets how much reasoning the named service may spend; the choice is per profile. */
-export const setProfileReasoningEffort = (id: string, reasoningEffort: ReasoningEffort): void => {
-  const { profiles, activeId } = useProviders.getState()
-  if (!profiles.some((profile) => profile.id === id)) {
-    throw new Error(`Provider profile "${id}" does not exist`)
+/** Chooses one model of a service; the profile becomes active with it. */
+export const activateModel = (profileId: string, modelId: string): void => {
+  const { profiles } = useProviders.getState()
+  const profile = profiles.find((entry) => entry.id === profileId)
+  if (profile === undefined) {
+    throw new Error(`Provider profile "${profileId}" does not exist`)
+  }
+  if (!profile.models.some((model) => model.id === modelId)) {
+    throw new Error(`Provider model "${modelId}" does not exist in profile "${profileId}"`)
+  }
+  setStore({ profiles, activeId: profileId, activeModelId: modelId })
+}
+
+/** Sets how much reasoning the named model may spend; the choice is per model. */
+export const setModelReasoningEffort = (
+  profileId: string,
+  modelId: string,
+  reasoningEffort: ReasoningEffort
+): void => {
+  const { profiles, activeId, activeModelId } = useProviders.getState()
+  const profile = profiles.find((entry) => entry.id === profileId)
+  const model = profile?.models.find((entry) => entry.id === modelId)
+  if (profile === undefined || model === undefined) {
+    throw new Error(`Provider model "${modelId}" does not exist in profile "${profileId}"`)
+  }
+  if (!model.supportsReasoning) {
+    throw new Error(`Provider model "${modelId}" does not support reasoning`)
+  }
+  if (!model.reasoningOptions.includes(reasoningEffort)) {
+    throw new Error(
+      `Provider model "${modelId}" does not accept reasoning effort "${reasoningEffort}"; it offers ${model.reasoningOptions.join(', ')}`
+    )
   }
   setStore({
-    profiles: profiles.map((profile) =>
-      profile.id === id ? { ...profile, reasoningEffort } : profile
+    profiles: profiles.map((entry) =>
+      entry.id === profileId
+        ? {
+            ...entry,
+            models: entry.models.map((item) =>
+              item.id === modelId ? { ...item, reasoningEffort } : item
+            ),
+          }
+        : entry
     ),
     activeId,
+    activeModelId,
   })
 }
 

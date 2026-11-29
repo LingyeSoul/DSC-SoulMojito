@@ -1,14 +1,15 @@
 import clsx from 'clsx'
 import { useState } from 'react'
-import type { ReasoningEffort } from '@dsc/contracts'
-import { useTranslate, type TranslationKey } from '../../i18n/index.js'
+import { useTranslate } from '../../i18n/index.js'
 import {
-  activateProfile,
+  activateModel,
   DEFAULT_REASONING_EFFORT,
-  REASONING_EFFORTS,
-  setProfileReasoningEffort,
+  DEFAULT_REASONING_OPTIONS,
+  setModelReasoningEffort,
   useProviders,
   type ActiveProvider,
+  type ProviderModel,
+  type ProviderProfile,
 } from '../../services/provider.js'
 import { openSettings } from '../settings/settingsDialogState.js'
 import {
@@ -22,19 +23,18 @@ import {
   IconSparkles16,
   IconX16,
 } from '../base/icons-extra.js'
+import { REASONING_LABEL } from '../base/reasoningLabels.js'
 import { Input } from '../ui/input.js'
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover.js'
 import { Slider } from '../ui/slider.js'
 import styles from './ModelPicker.module.css'
 
-const EFFORT_LABEL: Readonly<Record<ReasoningEffort, TranslationKey>> = {
-  off: 'reasoningEffortOff',
-  low: 'reasoningEffortLow',
-  medium: 'reasoningEffortMedium',
-  high: 'reasoningEffortHigh',
+interface ModelRow {
+  readonly profile: ProviderProfile
+  readonly model: ProviderModel
 }
 
-/** The model chip of the composer: saved services, their search, and the reasoning slider. */
+/** The model chip of the composer: every saved model, its service and its reasoning control. */
 export const ModelPicker = ({
   active,
   providerReady,
@@ -47,21 +47,37 @@ export const ModelPicker = ({
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
 
+  const rows: readonly ModelRow[] = profiles.flatMap((profile) =>
+    profile.models.map((model) => ({ profile, model }))
+  )
   const needle = query.trim().toLowerCase()
   const visible =
     needle === ''
-      ? profiles
-      : profiles.filter(
-          (profile) =>
+      ? rows
+      : rows.filter(
+          ({ profile, model }) =>
             profile.name.toLowerCase().includes(needle) ||
-            profile.model.toLowerCase().includes(needle)
+            profile.baseUrl.toLowerCase().includes(needle) ||
+            model.id.toLowerCase().includes(needle) ||
+            model.name.toLowerCase().includes(needle)
         )
-  const effort = active?.profile.reasoningEffort ?? DEFAULT_REASONING_EFFORT
-  const effortIndex = REASONING_EFFORTS.indexOf(effort)
+  const effort = active?.model.reasoningEffort ?? DEFAULT_REASONING_EFFORT
+  const reasoningOptions = active?.model.reasoningOptions ?? DEFAULT_REASONING_OPTIONS
+  const effortIndex = Math.max(0, reasoningOptions.indexOf(effort))
+  const reasoningEnabled = active?.model.supportsReasoning === true && reasoningOptions.length > 1
+  const reasoningHasNoLevels =
+    active?.model.supportsReasoning === true && reasoningOptions.length <= 1
   const triggerLabel =
-    active === null ? t('modelSelect') : providerReady ? active.profile.model : t('modelMissing')
+    active === null
+      ? t('modelSelect')
+      : providerReady
+        ? active.model.name === active.model.id
+          ? active.model.id
+          : active.model.name
+        : t('modelMissing')
 
   const manage = (): void => {
+    setQuery('')
     setOpen(false)
     openSettings('models')
   }
@@ -79,11 +95,11 @@ export const ModelPicker = ({
       <PopoverTrigger
         data-testid="model-picker"
         className={clsx(styles.trigger, !providerReady && styles.triggerMissing)}
-        title={active === null ? t('modelSelect') : active.profile.name}
+        title={active === null ? t('modelSelect') : `${active.profile.name} · ${active.model.id}`}
       >
         <span className={styles.triggerName}>{triggerLabel}</span>
-        {active === null || effort === 'off' ? null : (
-          <span className={styles.effortTag}>{t(EFFORT_LABEL[effort])}</span>
+        {active === null || effort === 'off' || !reasoningEnabled ? null : (
+          <span className={styles.effortTag}>{t(REASONING_LABEL[effort])}</span>
         )}
         <IconChevronDown16 />
       </PopoverTrigger>
@@ -92,7 +108,7 @@ export const ModelPicker = ({
         side="top"
         align="start"
         sideOffset={6}
-        className="glass-scope max-h-[min(70vh,520px)] w-[340px] max-w-[calc(100vw-1rem)] gap-0 overflow-hidden rounded-xl p-0"
+        className="glass-scope max-h-[min(70vh,560px)] w-[360px] max-w-[calc(100vw-1rem)] gap-0 overflow-hidden rounded-xl p-0"
       >
         <div className="flex items-center gap-2 border-b border-border px-4 py-2">
           <span className="flex text-brand" aria-hidden="true">
@@ -100,7 +116,7 @@ export const ModelPicker = ({
           </span>
           <span className="text-sm font-semibold text-foreground">{t('modelPickerTitle')}</span>
           <span className="rounded-full bg-muted px-1.5 text-xs leading-[18px] text-muted-foreground">
-            {profiles.length}
+            {rows.length}
           </span>
           <button
             type="button"
@@ -144,7 +160,7 @@ export const ModelPicker = ({
               )}
             </div>
           </div>
-          {profiles.length === 0 ? (
+          {rows.length === 0 ? (
             <div className="px-4 py-4 text-center">
               <p className="mb-2 text-sm text-muted-foreground">{t('modelPickerEmpty')}</p>
               <button
@@ -161,33 +177,41 @@ export const ModelPicker = ({
               {t('modelPickerNoResults')}
             </p>
           ) : (
-            <div className="max-h-56 overflow-y-auto px-2 pb-2">
-              {visible.map((profile) => {
-                const selected = profile.id === active?.profile.id
+            <div className="max-h-64 overflow-y-auto px-2 pb-2">
+              {visible.map(({ profile, model }) => {
+                const selected = model.id === active?.model.id && profile.id === active.profile.id
                 return (
                   <button
-                    key={profile.id}
+                    key={`${profile.id}\u0000${model.id}`}
                     type="button"
                     data-testid="model-picker-option"
                     data-profile-id={profile.id}
+                    data-model-id={model.id}
                     aria-pressed={selected}
                     className={clsx(
                       'flex w-full items-center gap-2 rounded-md px-2 py-2 text-left transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring',
                       selected && 'bg-accent'
                     )}
                     onClick={() => {
-                      activateProfile(profile.id)
+                      activateModel(profile.id, model.id)
+                      setQuery('')
                       setOpen(false)
                     }}
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold text-foreground">
-                        {profile.model === '' ? t('modelMissing') : profile.model}
+                        {model.name === model.id ? model.id : model.name}
                       </span>
                       <span className="block truncate text-xs text-muted-foreground">
-                        {profile.name}
+                        {model.name === model.id ? profile.name : `${model.id} · ${profile.name}`}
                       </span>
                     </span>
+                    {model.supportsImages ? (
+                      <span className={styles.capability}>{t('modelBadgeImages')}</span>
+                    ) : null}
+                    {model.supportsReasoning ? (
+                      <span className={styles.capability}>{t('modelBadgeReasoning')}</span>
+                    ) : null}
                     {selected ? (
                       <span className="flex text-brand" aria-hidden="true">
                         <IconCheckOutline16 />
@@ -207,35 +231,53 @@ export const ModelPicker = ({
                 {t('reasoningEffort')}
               </span>
               <span data-testid="reasoning-value" className="text-sm font-semibold text-foreground">
-                {t(EFFORT_LABEL[effort])}
+                {reasoningEnabled
+                  ? t(REASONING_LABEL[effort])
+                  : reasoningHasNoLevels
+                    ? t('modelsReasoningNoLevels')
+                    : t('modelPickerReasoningUnsupported')}
               </span>
             </div>
-            <div className={clsx(styles.effortSlider, 'mt-2')} data-active={effort !== 'off'}>
+            <div className={clsx(styles.effortSlider, 'mt-2')} data-active={reasoningEnabled && effort !== 'off'}>
               <Slider
                 data-testid="reasoning-slider"
                 value={[effortIndex]}
                 min={0}
-                max={REASONING_EFFORTS.length - 1}
+                max={Math.max(0, reasoningOptions.length - 1)}
                 step={1}
-                disabled={active === null}
+                disabled={active === null || !reasoningEnabled}
                 thumbLabel={t('reasoningEffort')}
                 valueText={(value) =>
-                  t(EFFORT_LABEL[REASONING_EFFORTS[value] ?? DEFAULT_REASONING_EFFORT])
+                  t(
+                    REASONING_LABEL[
+                      reasoningOptions[value] ?? DEFAULT_REASONING_EFFORT
+                    ]
+                  )
                 }
                 onValueChange={(next) => {
                   const value = Array.isArray(next) ? next[0] : next
-                  const level = value === undefined ? undefined : REASONING_EFFORTS[value]
-                  if (active !== null && level !== undefined) {
-                    setProfileReasoningEffort(active.profile.id, level)
+                  const level = value === undefined ? undefined : reasoningOptions[value]
+                  if (active !== null && level !== undefined && active.model.supportsReasoning) {
+                    setModelReasoningEffort(active.profile.id, active.model.id, level)
                   }
                 }}
               />
             </div>
             <div className="mt-1 flex justify-between text-xs text-muted-foreground" aria-hidden="true">
               <span>{t('reasoningEffortOff')}</span>
-              <span>{t('reasoningEffortHigh')}</span>
+              <span>
+                {reasoningOptions.length > 0
+                  ? t(REASONING_LABEL[reasoningOptions[reasoningOptions.length - 1] ?? 'high'])
+                  : t('reasoningEffortHigh')}
+              </span>
             </div>
-            <p className="mt-2 text-xs text-muted-foreground">{t('reasoningEffortHint')}</p>
+            <p className="mt-2 text-xs text-muted-foreground">
+              {reasoningEnabled
+                ? t('reasoningEffortHint')
+                : reasoningHasNoLevels
+                  ? t('modelsReasoningNoLevels')
+                  : t('modelsReasoningUnsupportedHint')}
+            </p>
           </div>
         </div>
       </PopoverContent>

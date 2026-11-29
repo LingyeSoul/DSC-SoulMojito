@@ -20,3 +20,18 @@ test('the shell mounts without runtime errors', async ({ page, browserName }) =>
   }
   await expect.poll(() => pageErrors).toEqual([])
 })
+
+test('a collapsed sider occupies a rail and never covers the stage', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('chat-demo:sider-collapsed', 'true'))
+  await page.goto('/')
+  const rail = page.getByTestId('collapsed-sider')
+  await expect(rail).toBeVisible()
+  const railBox = await rail.boundingBox()
+  const mainBox = await page.locator('main').boundingBox()
+  expect(railBox).not.toBeNull()
+  expect(mainBox).not.toBeNull()
+  if (railBox === null || mainBox === null) {
+    return
+  }
+  expect(mainBox.x).toBeGreaterThan(railBox.x + railBox.width)
+})

@@ -169,9 +169,9 @@ test('the model list can be fetched before a model or key is chosen', async ({ p
       { method: 'GET', path: '/v1/models', authorization: '', body: '' },
     ])
 
-    // Picking a fetched model fills the field that used to block the fetch.
+    // Picking a fetched model adds it to the multi-select list that blocks the save.
     await modelButton.click()
-    await expect(testId(page, 'model-model')).toHaveValue('model-at-the-other-host')
+    await expect(testId(page, 'model-selected-model-at-the-other-host')).toBeVisible()
   } finally {
     await endpoint.close()
   }

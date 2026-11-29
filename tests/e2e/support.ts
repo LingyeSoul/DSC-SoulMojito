@@ -135,10 +135,10 @@ const readRequestBody = async (request: IncomingMessage): Promise<string> => {
 }
 
 /**
- * A stand-in for an endpoint on another host. It answers the model list and chat completions,
- * streaming the reply slowly, and records every request with its key and body.
+ * A stand-in for an endpoint on another host. It answers the model list (exactly `modelIds`)
+ * and chat completions, streaming the reply slowly, and records every request.
  */
-export const startEndpoint = (): Promise<StandInEndpoint> => {
+export const startEndpointWithModels = (modelIds: readonly string[]): Promise<StandInEndpoint> => {
   const requests: SeenRequest[] = []
   const server: Server = createServer(async (request: IncomingMessage, response: ServerResponse) => {
     const path = request.url ?? ''
@@ -164,7 +164,10 @@ export const startEndpoint = (): Promise<StandInEndpoint> => {
     }
     response.writeHead(200, { ...ENDPOINT_CORS, 'Content-Type': 'application/json' })
     response.end(
-      JSON.stringify({ object: 'list', data: [{ id: 'model-at-the-other-host', object: 'model' }] })
+      JSON.stringify({
+        object: 'list',
+        data: modelIds.map((id) => ({ id, object: 'model' })),
+      })
     )
   })
   return new Promise((resolve, reject) => {
@@ -186,3 +189,7 @@ export const startEndpoint = (): Promise<StandInEndpoint> => {
     })
   })
 }
+
+/** The default stand-in endpoint: one model, enough to exercise the form. */
+export const startEndpoint = (): Promise<StandInEndpoint> =>
+  startEndpointWithModels(['model-at-the-other-host'])

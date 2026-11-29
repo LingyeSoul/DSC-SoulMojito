@@ -74,10 +74,9 @@ export const App = () => {
   return (
     <>
       <div ref={frameRef} className={styles.frame}>
-        {isMobile ? <MobileSider /> : siderCollapsed ? null : <Sider mobile={false} />}
+        {isMobile ? <MobileSider /> : siderCollapsed ? <CollapsedSider /> : <Sider mobile={false} />}
         <main className={styles.main}>
           <div className={styles.content}>
-            {siderCollapsed ? <CollapsedSider /> : null}
             <MainStage />
           </div>
         </main>

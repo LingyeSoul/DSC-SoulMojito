@@ -183,3 +183,14 @@
     transition: none;
   }
 }
+
+/* Capability pills in the model list: image input and thinking support. */
+.capability {
+  flex-shrink: 0;
+  padding: 0 6px;
+  border-radius: var(--mo-r-pill);
+  background-color: var(--mo-accent-soft);
+  color: var(--mo-accent-ink);
+  font-size: 11px;
+  line-height: 18px;
+}

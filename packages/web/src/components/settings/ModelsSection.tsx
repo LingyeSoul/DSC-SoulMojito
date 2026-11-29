@@ -66,9 +66,15 @@ export const ModelsSection = () => {
           return (
             <li key={profile.id} className={styles.row} data-testid="model-profile">
               <div className={styles.info}>
-                <span className={styles.name}>{profile.name}</span>
+                <span className={styles.name}>
+                  {profile.name}
+                  <span className={styles.count}>{t('modelsModelCount', { count: profile.models.length })}</span>
+                </span>
                 <span className={styles.detail}>
-                  {profile.model === '' ? t('modelMissing') : profile.model} · {profile.baseUrl}
+                  {profile.models.length === 0
+                    ? t('modelMissing')
+                    : profile.models.map((model) => model.id).join(', ')}{' '}
+                  · {profile.baseUrl}
                 </span>
               </div>
               <div className={styles.rowActions}>

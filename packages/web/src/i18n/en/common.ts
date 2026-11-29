@@ -64,6 +64,7 @@ export const commonEn: Record<keyof typeof commonZh, string> = {
   actionSaveSettings: 'Saving the settings',
   actionSaveModels: 'Saving the model service',
   actionFetchModels: 'Fetching the model list',
+  actionMatchModel: 'Matching model capabilities',
   actionLoadCharacter: 'Loading the character',
   actionCreateCharacter: 'Creating the character',
   actionExportCharacter: 'Exporting the character',

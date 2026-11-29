@@ -16,9 +16,14 @@ describe('parseAgentProvider', () => {
     expect(parseAgentProvider(provider('high'))).toMatchObject({ reasoningEffort: 'high' })
   })
 
+  it('accepts the upstream effort scale', () => {
+    expect(parseAgentProvider(provider('max'))).toMatchObject({ reasoningEffort: 'max' })
+    expect(parseAgentProvider(provider('minimal'))).toMatchObject({ reasoningEffort: 'minimal' })
+  })
+
   it('rejects an unknown reasoning effort', () => {
-    expect(() => parseAgentProvider(provider('max'))).toThrow(
-      'provider: unknown reasoningEffort "max"'
+    expect(() => parseAgentProvider(provider('turbo'))).toThrow(
+      'provider: unknown reasoningEffort "turbo"'
     )
   })
 

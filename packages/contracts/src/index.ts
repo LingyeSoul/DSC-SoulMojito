@@ -6,8 +6,11 @@
 
 export const PROTOCOL_VERSION = 1 as const
 
+/** The effort values a provider may accept; `off` asks for none. */
+export const REASONING_EFFORT_VALUES = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const
+
 /** How much reasoning a model may spend before it answers. `off` asks for none. */
-export type ReasoningEffort = 'off' | 'low' | 'medium' | 'high'
+export type ReasoningEffort = (typeof REASONING_EFFORT_VALUES)[number]
 
 export interface OpenAiCompatibleProvider {
   readonly kind: 'openai-compatible'

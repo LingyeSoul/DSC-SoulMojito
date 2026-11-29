@@ -1,8 +1,9 @@
 import type { AgentProvider, OpenAiCompatibleProvider, ReasoningEffort } from '@dsc/contracts'
+import { REASONING_EFFORT_VALUES } from '@dsc/contracts'
 import { isRecord } from '@dsc/contracts'
 
 const isReasoningEffort = (value: string): value is ReasoningEffort =>
-  value === 'off' || value === 'low' || value === 'medium' || value === 'high'
+  (REASONING_EFFORT_VALUES as readonly string[]).includes(value)
 
 const requireString = (record: Readonly<Record<string, unknown>>, field: string): string => {
   const value = record[field]

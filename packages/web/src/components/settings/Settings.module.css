@@ -189,3 +189,273 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ---- Models: catalog multi-select and per-model capabilities ---------------- */
+
+.modelSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-3);
+  box-sizing: border-box;
+  padding: var(--mo-space-4);
+  border-radius: var(--mo-r-lg);
+  background-color: var(--mo-glass-panel-bg);
+  box-shadow: var(--mo-glass-card-shadow);
+}
+
+.modelSectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--mo-space-3);
+}
+
+.modelSectionHead .inlineText {
+  flex: 1;
+  min-width: 0;
+}
+
+.modelHint {
+  margin: 0;
+  font-size: var(--mo-text-sm);
+  line-height: var(--mo-leading);
+  color: var(--mo-ink-3);
+}
+
+.modelCatalogBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-2);
+  min-height: 0;
+}
+
+.modelChoices {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 2px;
+  border-radius: var(--mo-r-md);
+  background-color: var(--mo-glass-well-bg);
+  box-shadow: var(--mo-glass-well-shadow);
+}
+
+.modelChoice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mo-space-2);
+  min-height: 32px;
+  padding: 0 var(--mo-space-3);
+  border: none;
+  border-radius: var(--mo-r-sm);
+  background-color: transparent;
+  color: var(--mo-ink-2);
+  font: inherit;
+  font-size: var(--mo-text-sm);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--mo-dur) ease,
+    color var(--mo-dur) ease;
+
+  &:hover {
+    background-color: var(--mo-glass-hover);
+    color: var(--mo-ink);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mo-focus-ring);
+    outline-offset: -2px;
+  }
+}
+
+.modelChoiceSelected {
+  background-color: var(--mo-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--mo-accent-edge);
+  color: var(--mo-accent-ink);
+}
+
+.modelChoiceMark {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--mo-line-strong);
+  color: var(--mo-on-accent);
+}
+
+.modelChoiceSelected .modelChoiceMark {
+  background-color: var(--mo-accent);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 24%);
+}
+
+.modelChoiceMark svg {
+  width: 12px;
+  height: 12px;
+}
+
+.modelChoiceId {
+  flex: 1;
+  overflow: hidden;
+  font-family: var(--mo-font-code);
+  font-size: var(--mo-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.customRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--mo-space-2);
+}
+
+/* The add button lines up with the input, not with the field's hint below it. */
+.customAdd {
+  margin-top: calc(var(--mo-text-md) * var(--mo-leading) + var(--mo-space-1));
+}
+
+.modelSelected {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-2);
+}
+
+.modelSelectedHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mo-space-2);
+}
+
+.modelSelectedSide {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mo-space-2);
+}
+
+.modelMatching {
+  font-size: var(--mo-text-xs);
+  color: var(--mo-ink-3);
+}
+
+.modelCount {
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--mo-r-pill);
+  background-color: var(--mo-accent-soft);
+  color: var(--mo-accent-ink);
+  font-size: var(--mo-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.modelCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-2);
+  padding: var(--mo-space-3);
+  border-radius: var(--mo-r-md);
+  background-color: var(--mo-glass-card-bg);
+  box-shadow: var(--mo-glass-card-shadow);
+}
+
+.modelCardHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--mo-space-2);
+}
+
+.modelCardTitle {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.modelName {
+  overflow: hidden;
+  font-size: var(--mo-text-md);
+  font-weight: 600;
+  line-height: var(--mo-leading);
+  color: var(--mo-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.modelId {
+  overflow: hidden;
+  font-family: var(--mo-font-code);
+  font-size: var(--mo-text-xs);
+  line-height: var(--mo-leading);
+  color: var(--mo-ink-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.modelBadges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mo-space-2);
+}
+
+.modelCatalog {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--mo-text-xs);
+  color: var(--mo-ink-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.modelParams {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  align-items: center;
+  gap: var(--mo-space-2);
+}
+
+.modelEffort {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.modelEffortLabel {
+  font-size: var(--mo-text-xs);
+  color: var(--mo-ink-3);
+}
+
+.modelMeta {
+  margin: 0;
+  font-size: var(--mo-text-xs);
+  line-height: var(--mo-leading);
+  color: var(--mo-ink-3);
+}
+
+@media not all and (min-width: 768px) {
+  .customRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .customAdd {
+    margin-top: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modelChoice {
+    transition: none;
+  }
+}
