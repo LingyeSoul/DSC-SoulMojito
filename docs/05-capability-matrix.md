@@ -24,24 +24,24 @@
 | 作者注释与行为指南 | ✅ | ✅ 侧栏「笔记」页 | `tavern/notes.ts`、`panel/NotesTab.tsx`、`tavern-chat-actions.test.ts` |
 | 提示词查看器（最终消息、参数、世界书命中轨迹） | ✅ | ✅ 侧栏「提示词」页 | `tavern/prompt-views.ts`、`panel/PromptsTab.tsx`、`tavern-chat-actions.test.ts` |
 | 聊天变量与记忆 | ✅ 工具读写、`chat.variables` / `chat.memories`、记忆进系统提示词 | ✅ 侧栏「上下文」页编辑变量与记忆 | `tavern/tools.ts`、`request/blocks.ts`、`panel/ContextTab.tsx`、`agent-observability.test.ts` |
-| MVU 变量结算（确定性补丁 + 回执） | ✅ `<UpdateVariable>` JSON Patch、宽松操作、CAS 写回、20 条回执环、失败回执；剥离展示块 | ✅ 侧栏「上下文」页显示回执/变更/失败 | `tavern/mvu.ts`、`handlers/generation.ts`、`panel/ContextTab.tsx`、`mvu.test.ts` |
-| Agent 托管模式（Managed） | ✅ 每聊天可切；每轮从已存聊天重建上下文；工具执行、工具步骤入 swipe | ✅ 侧栏「会话」开关；设置里可让新聊天默认开启 | `tavern/managed-agent.ts`、`handlers/generation.ts`、`panel/SessionTab.tsx`、`defaultsAgentMode`、`managed-agent.test.ts`、`agent-mode.spec.ts` |
+| MVU 变量结算（确定性补丁 + 守卫 + 规则 + 回执） | ✅ `<UpdateVariable>` JSON Patch、宽松操作、CAS 写回、20 条回执环；`$schema` 结构/类型/`$enum`/`$ro`/`$range`/`$step` 守卫（根或 `stat_data` 内声明）；`$rules` 链式条件规则与 3 轮不动点；回执撤销与重试 RPC | ✅ 侧栏「上下文」页显示回执/变更/失败/规则标注、撤销与重试按钮 | `tavern/mvu.ts`、`tavern/mvu-guard.ts`、`tavern/mvu-rules.ts`、`handlers/message.ts`、`panel/ContextTab.tsx`、`mvu.test.ts`、`mvu-guard.test.ts` |
+| Agent 托管模式（Managed） | ✅ 每聊天可切；每轮从已存聊天重建上下文；单轮工具调用上限、顺序/并行执行、工具白名单实际传入 Agent；工具执行、工具步骤入 swipe | ✅ 侧栏「会话」开关；设置里可让新聊天默认开启并配置上限、执行方式与工具白名单 | `tavern/managed-agent.ts`、`handlers/generation.ts`、`panel/SessionTab.tsx`、`settings/DefaultsSection.tsx`、`managed-agent.test.ts`、`agent-mode.spec.ts` |
 | Agent 工具（角色 / 世界书 / 历史 / 变量 / 记忆 / 数据银行） | ✅ 9 件，按聊天身份绑定 | ✅ 工具步骤在回复内可展开 | `tavern/tools.ts`、`data-bank-context.ts`、`chat/ToolActivity.tsx`、`agent-observability.test.ts` |
 | 数据银行（文本入库、分块、词法检索、聊天附件、提示词注入） | ✅ 无向量；同内容幂等；单文件 2 MiB | ✅ 资料库导入/删除/检索；侧栏按聊天附加与检索 | `tavern/data-bank-core.ts`、`data-bank-store.ts`、`handlers/data-bank.ts`、`library/DataBankSection.tsx`、`data-bank-rpc.test.ts`、`data-bank.spec.ts` |
 | OpenAI 兼容端点（自定义 Base URL / model / key） | ✅ | ✅ 设置中的「模型服务」；可拉取模型列表 | `services/provider.ts`、`tavern/provider-probe.ts`、`provider-key.spec.ts` |
 | 多 provider 档案 | ✅ | ✅ 名称 / Base URL / 模型 / 密钥 / 温度 / 最大回复长度，启用与删除；其他标签页的改动即时跟上 | `components/settings/ModelsSection.tsx`、`provider-key.spec.ts` |
 | 输入框模型选择与思考强度 | ✅ | ✅ Solid Glass / shadcn/ui 玻璃弹层搜索已保存的模型服务；滑杆切换 off / low / medium / high，带流动渐变与光点动画，按档案持久化并以 `reasoning_effort` 发送 | `chatInput/ModelPicker.tsx`、`components/ui/`、`app/ui.css`、`services/provider.ts`、`agent/providers.ts`、`model-picker.spec.ts` |
 | 美化前端（完整 HTML / 片段 / html 围栏） | — | ✅ 沙箱 iframe（无 `allow-same-origin`）、CSP、自动高度、源码切换 | `components/frontend/`、`chat/MessageItem.tsx`、`frontend-frame.spec.ts` |
-| 卡脚本 JSR 查看、运行与宿主桥 | ✅ 只读脚本树 + 沙箱 srcdoc + token 校验的 helper 应答 | ✅ 资料库角色行「脚本」；单脚本运行/停止；常见读取面可用，未实现的写/GM 面明确拒绝 | `tavern/scripts.ts`、`frontend/tavernHelperBridge.ts`、`library/CardScriptsDialog.tsx`、`card-scripts.spec.ts`、`card-scripts-bridge.spec.ts` |
+| 卡脚本 JSR 查看、运行与宿主桥 | ✅ 查看脚本树 + 沙箱 srcdoc + token 校验的 helper 应答；写面覆盖消息增删改/旋转、世界书读写、角色脚本树写与节点补丁、预设/人设写、全局正则、模型列表与生成/停止、MVU 直写（过守卫）、composer、iframe 广播；无法承载的作用域显式拒绝 | ✅ 资料库角色行「脚本」；单脚本运行/停止；读写与 GM 写面可用 | `tavern/scripts.ts`、`frontend/tavernHelperBridge.ts`、`library/CardScriptsDialog.tsx`、`card-scripts.spec.ts`、`card-scripts-bridge.spec.ts` |
 | EJS Prompt Template（preset + JSR EjsTemplate） | ✅ 预设模板照常执行；作者面是预设 prompt content / 世界书特殊条目 | ✅ 编辑 content；预设编辑器可对含 `<% %>` 的 prompt 做真实预览/错误展示 | `template/runtime.ts`、`template/prompt.ts`、`library/PresetsSection.tsx`、`preset-prompts.spec.ts` |
-| JSR generate / stop / slash / template.render | ✅ | 部分：`script.slash` 已接；其余没有界面 | `handlers/script.ts` |
+| JSR generate / stop / slash / template.render | ✅ | 卡脚本经 helper 桥可用；主界面没有直接入口 | `handlers/script.ts`、`frontend/tavernHelperBridge.ts` |
 | 整库 ZIP 备份 / 恢复 | ✅ | ✅ 资料库「备份」页；合并或替换 | `tavern/backup.ts`、`components/library/BackupSection.tsx` |
 | 导入大小上限 | — | ✅ 读入前拒绝：单个文件 64 MiB、备份 1 GiB、数据银行单文件 2 MiB | `utils/files.ts`、`import-limits.spec.ts`、`tavern/data-bank-core.ts` |
 | 渲染错误边界 | — | ✅ 根与聊天记录区各一层；可重新加载，或不再自动打开当前聊天 | `components/base/ErrorBoundary.tsx`、`session/RenderFailed.tsx` |
 | 设置：外观、语言、发送键、我的名字、默认上下文与回复长度、流式、默认 Agent 模式、世界书扫描、存储用量与持久化 | ✅ | ✅ | `components/settings/*.tsx` |
 | 聊天侧面板 | — | ✅ 桌面可拖拽/方向键调宽并持久化；窄宽页签换行；移动端全屏 sheet | `panel/SidePanel.tsx`、`panel/panelState.ts`、`panel-resize.spec.ts` |
 | 简体中文 / English，浅色 / 深色 / 跟随系统，桌面 / 移动布局 | — | ✅ | `i18n/`、`app/theme.ts`、`app/viewport.ts` |
-| 面板宿主垫片（ModuleLoader / slots / primitives / `--dsw-*` 映射） | ✅ | ❌ | `packages/panel`，28 tests |
+| 面板宿主垫片（ModuleLoader / slots / primitives / `--dsw-*` 映射） | ✅ `window.__ModuleLoader__`、`apply(ctx)` 挂载入口、槽位订阅、主题别名 | ✅ shell overlay、设置「扩展面板」、侧栏底部、聊天头部、输入框五个槽位已挂载；无 bundle 时不占位 | `packages/panel`、`services/panel/host.ts`、`components/panel/PanelSlot.tsx`、`panel-host.spec.ts` |
 | parity CLI 与合成夹具 | ✅ | — | `scripts/compare-prompts.mjs`、`tests/parity` |
 
 ## 2. 未完成 / 推迟
@@ -50,12 +50,10 @@
 | --- | --- | --- |
 | 小说 / 写卡工作台 / 剧本游玩 / 数据银行面板之外的内容生产面 | 未迁移 | 上游体量大，浏览器主链路先保证角色扮演与资产管理 |
 | 游戏桥与 Mods | 未迁移 | 需要新的宿主编排与能力声明；不属于本轮 RP 主链路 |
-| JSR TavernHelper 写面 / GM 面 | 部分 | 读取、聊天变量、slash、template.render 已接；消息写、脚本树写、预设/世界书写、模型与生成面明确拒绝 |
+| JSR 无可承载存储的作用域 | 明确拒绝 | 角色卡资产写、预设/全局脚本树、message/character 变量、非 global 正则没有宿主存储；拒绝而不是伪造成功 |
 | 美化前端的外部资源开关 | 固定白名单 | `FrontendFrame` 的 CSP 只放行固定 CDN / https 资源，没有设置项 |
 | 向量 / 本地 ONNX embedding | 推迟 | 用户明确暂缓；数据银行与记忆只走词法 |
 | IM（QQ / 微信 / OneBot） | 推迟 | 用户明确暂缓；浏览器静态站不接长连接 |
-| 面板垫片挂载 | 未接线 | `packages/panel` 实现并有测试，没有挂到界面 |
-| MVU 守卫 / 规则 | 未迁移 | `$schema` 类型/枚举/clamp/step 与 `$rules` 条件规则仍待独立切片；当前只做确定性补丁与回执 |
 | CSP / worker → 主线程消息校验 | 未做 | 需要逐项核对 worker、字体、iframe 与 Mermaid 来源 |
 | DSH HTTP 路由复用 | 未采用 | 浏览器宿主使用 typed RPC |
 
@@ -63,8 +61,8 @@
 
 | 引擎 | OPFS / 根路径聊天 | 说明 |
 | --- | --- | --- |
-| Chromium | ✅ | 全部 Playwright 用例通过 |
-| Firefox | ✅ | 全部 Playwright 用例通过；CORS 预检需允许 `x-stainless-*` 头 |
+| Chromium | ✅ | 43 条通过、1 条 WebKit-only 跳过 |
+| Firefox | ✅ | 产品用例通过；本轮完整套件有 2 条浏览器进程崩溃，两条单独重跑通过；CORS 预检需允许 `x-stainless-*` 头 |
 | WebKit (Playwright) | ❌ | `navigator.storage.getDirectory()` 抛 `UnknownError`（microsoft/playwright#18235）。界面显式报「工作区无法加载」并给出重试，不会把读不出的工作区当成空的；依赖 OPFS 的用例跳过，跳过不等于通过 |
 
 Solid Glass 玻璃层使用 `oklch()` / `color-mix()`；构建目标为 Chromium / Edge 111、Safari 16.2、Firefox 113。低于此版本的浏览器会丢失玻璃面板的颜色与阴影层。具体跑过的用例数见[执行状态](07-execution-status.md)。真机 Safari 仍需单独验证；当前证据不能外推。

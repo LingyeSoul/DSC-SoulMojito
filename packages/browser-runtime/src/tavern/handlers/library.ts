@@ -4,6 +4,7 @@
  */
 
 import { detectPresetKind, parsePreset } from '@dsh-soulmojito/format'
+import { AGENT_TOOL_NAMES } from '@dsc/contracts'
 import type { CharacterSummary, PresetView, TavernParams, WorldView } from '@dsc/contracts'
 import type { Decoder } from '../../protocol/decode.js'
 import {
@@ -12,6 +13,7 @@ import {
   bytes,
   decode,
   integer,
+  literal,
   nonEmptyString,
   nullable,
   numberBetween,
@@ -20,6 +22,7 @@ import {
   raw,
   rawObject,
   string,
+  union,
 } from '../../protocol/decode.js'
 import { renamePinnedWorld, renamePreset, replaceName } from '../asset-links.js'
 import {
@@ -29,8 +32,10 @@ import {
   deleteCharacterCard,
   duplicateCharacterCard,
   importCharacterCard,
+  patchCharacterScriptNode,
   readCharacterAvatar,
   relinkCharacterWorlds,
+  replaceCharacterScriptTrees,
   restoreCharacterOriginal,
   setCharacterAvatar,
   updateCharacterCard,
@@ -143,6 +148,17 @@ const worldInfoSchema = object({
   includeNames: boolean,
 })
 
+const agentToolNameSchema = union(
+  AGENT_TOOL_NAMES.map((name) => literal(name)),
+  `one of ${AGENT_TOOL_NAMES.join(', ')}`
+)
+
+const agentModeSchema = object({
+  maxToolCalls: integer(1, 64),
+  toolExecution: union([literal('sequential'), literal('parallel')], '"sequential" or "parallel"'),
+  tools: array(agentToolNameSchema),
+})
+
 const settingsPatchSchema: Decoder<TavernParams<'settings.update'>> = object({
   patch: partial({
     userName: nonEmptyString,
@@ -159,6 +175,7 @@ const settingsPatchSchema: Decoder<TavernParams<'settings.update'>> = object({
     defaultResponseTokens: integer(1, null),
     streamReplies: boolean,
     defaultAgentMode: boolean,
+    agentMode: agentModeSchema,
   }),
 })
 
@@ -298,6 +315,22 @@ export const libraryHandlers: TavernHandlerTable = {
     const { name } = decode(params, nameSchema, 'character.scripts.params')
     const { card } = await readCharacter(ctx, name)
     return collectCardScripts(card, true)
+  },
+  'character.scripts.put': async (ctx, params) => {
+    const { name, scripts } = decode(
+      params,
+      object({ name: nonEmptyString, scripts: array(rawObject) }),
+      'character.scripts.put.params'
+    )
+    return { scripts: await replaceCharacterScriptTrees(ctx, name, scripts) }
+  },
+  'character.scripts.patch': async (ctx, params) => {
+    const { name, scriptId, patch } = decode(
+      params,
+      object({ name: nonEmptyString, scriptId: nonEmptyString, patch: rawObject }),
+      'character.scripts.patch.params'
+    )
+    return { scripts: await patchCharacterScriptNode(ctx, name, scriptId, patch) }
   },
   'character.scriptDocument': async (ctx, params) => {
     const { name, scriptId, token } = decode(

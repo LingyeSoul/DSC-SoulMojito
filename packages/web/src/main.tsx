@@ -19,6 +19,11 @@ ensureKatex()
 setupTheme()
 setupAccent()
 loadDisplayFont()
+// The panel primitives are only needed when a panel bundle loads; keeping them
+// out of the first bundle protects the shell's initial payload.
+void import('./services/panel/host.js')
+  .then((module) => module.installPanelHost())
+  .catch((error: unknown) => console.error('[panel] host install failed', error))
 
 // A rendering error anywhere reaches this last boundary: the page shows a way back instead of going blank.
 createRoot(document.getElementById('root') as HTMLElement).render(

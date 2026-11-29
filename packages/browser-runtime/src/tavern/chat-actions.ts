@@ -32,6 +32,7 @@ export type ChatActionErrorCode =
   | 'delete-greeting'
   | 'move-out-of-range'
   | 'empty-range'
+  | 'rotate-out-of-range'
   | 'continue-target-missing'
 
 /** Invalid mutation input, raised before any bytes are written. */
@@ -554,6 +555,37 @@ export const moveMessageTo = async (
     const rawTarget = to < 0 ? total + to : to
     const target = Math.min(Math.max(rawTarget, 0), total - 1)
     return { header: log.header, messages: movedTo(log.messages, start, target) }
+  })
+
+/**
+ * Rotates the closed range `[begin, end]` around `middle`: the slice from
+ * `middle` to `end` comes first, then the slice from `begin` to before
+ * `middle`. Negative indices count from the end.
+ */
+export const rotateMessages = async (
+  ctx: TavernContext,
+  character: string,
+  chatId: string,
+  begin: number,
+  middle: number,
+  end: number
+): Promise<ChatLogIR> =>
+  mutateChatLog(ctx, character, chatId, (log) => {
+    const { start, end: stop } = messageRange(log.messages.length, begin, end)
+    const split = middle < 0 ? log.messages.length + middle : middle
+    if (!Number.isSafeInteger(split) || split < start || split > stop) {
+      throw new ChatActionError(
+        'rotate-out-of-range',
+        `rotation middle ${middle} must be inside the selected range ${begin}..${end}`
+      )
+    }
+    const range = log.messages.slice(start, stop)
+    const cut = split - start
+    const rotated = [...range.slice(cut), ...range.slice(0, cut)]
+    return {
+      header: log.header,
+      messages: [...log.messages.slice(0, start), ...rotated, ...log.messages.slice(stop)],
+    }
   })
 
 /** Removes the closed range `[from, to]`; negative indices count from the end. */

@@ -6,11 +6,18 @@
  */
 
 import type {
+  AgentModeSettings,
+  AgentToolExecution,
+  AgentToolName,
   TavernSettings,
   TavernSettingsPatch,
   WorldInfoSettings,
 } from '@dsc/contracts'
-import { DEFAULT_WORLD_INFO_SETTINGS } from '@dsc/contracts'
+import {
+  AGENT_TOOL_NAMES,
+  DEFAULT_AGENT_MODE_SETTINGS,
+  DEFAULT_WORLD_INFO_SETTINGS,
+} from '@dsc/contracts'
 import { RevisionConflictError } from '../fs/atomic.js'
 import { readRevision } from '../store/chat.js'
 import type { TavernContext } from './store.js'
@@ -21,6 +28,8 @@ export interface TavernState {
   readonly userName: string
   /** Global STscript variables, shared by every chat. */
   readonly scriptGlobals: Readonly<Record<string, StateVariable>>
+  /** Per-script STscript variables, keyed by script id; never sent to a prompt. */
+  readonly scriptLocals: Readonly<Record<string, Readonly<Record<string, StateVariable>>>>
   /** Inline persona text written by older builds; migrated into a persona file on first use. */
   readonly persona: string
   readonly activeCharacter: string
@@ -40,6 +49,8 @@ export interface TavernState {
   readonly streamReplies: boolean
   /** New chats start in the managed Agent mode. */
   readonly defaultAgentMode: boolean
+  /** Managed-turn parameters, applied on every managed generation. */
+  readonly agentMode: AgentModeSettings
   /** Regex script id → owning character name; unowned scripts are global. */
   readonly regexScriptOwners: Readonly<Record<string, string>>
   /** Regex script id → owning preset name; unowned scripts are global. */
@@ -71,6 +82,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 export const defaultTavernState = (): TavernState => ({
   userName: 'User',
   scriptGlobals: {},
+  scriptLocals: {},
   persona: '',
   activeCharacter: '',
   activeWorld: '',
@@ -87,6 +99,7 @@ export const defaultTavernState = (): TavernState => ({
   defaultResponseTokens: 1024,
   streamReplies: true,
   defaultAgentMode: false,
+  agentMode: DEFAULT_AGENT_MODE_SETTINGS,
   regexScriptOwners: {},
   regexScriptPresetOwners: {},
   regexOwnershipVersion: 0,
@@ -156,6 +169,34 @@ const readVariables = (
     variables[key] = entry
   }
   return variables
+}
+
+/** Per-script tables: script id → flat scalar map; a bad entry names its own path. */
+const readScriptLocals = (
+  record: Record<string, unknown>
+): Readonly<Record<string, Readonly<Record<string, StateVariable>>>> => {
+  const value = record.scriptLocals
+  if (value === undefined) {
+    return {}
+  }
+  if (!isRecord(value)) {
+    throw new StateFormatError('scriptLocals', 'an object of script id to variable tables')
+  }
+  const locals: Record<string, Readonly<Record<string, StateVariable>>> = {}
+  for (const [scriptId, table] of Object.entries(value)) {
+    if (!isRecord(table)) {
+      throw new StateFormatError(`scriptLocals.${scriptId}`, 'an object of strings, numbers and booleans')
+    }
+    const variables: Record<string, StateVariable> = {}
+    for (const [key, entry] of Object.entries(table)) {
+      if (typeof entry !== 'string' && typeof entry !== 'number' && typeof entry !== 'boolean') {
+        throw new StateFormatError(`scriptLocals.${scriptId}.${key}`, 'a string, number or boolean')
+      }
+      variables[key] = entry
+    }
+    locals[scriptId] = variables
+  }
+  return locals
 }
 
 /** A map of strings; a non-string entry names its key. */
@@ -228,6 +269,55 @@ const readWorldInfoFields = (value: Record<string, unknown>): WorldInfoSettings 
   includeNames: readBoolean(value, 'includeNames', DEFAULT_WORLD_INFO_SETTINGS.includeNames),
 })
 
+const AGENT_TOOL_EXECUTIONS: readonly AgentToolExecution[] = ['sequential', 'parallel']
+const AGENT_TOOL_NAME_SET: ReadonlySet<string> = new Set(AGENT_TOOL_NAMES)
+
+/** Validates `agentMode`; a malformed field names its own path instead of resetting the block. */
+const readAgentMode = (record: Record<string, unknown>): AgentModeSettings => {
+  const value = record.agentMode
+  if (value === undefined) {
+    return DEFAULT_AGENT_MODE_SETTINGS
+  }
+  if (!isRecord(value)) {
+    throw new StateFormatError('agentMode', 'an object')
+  }
+  const maxToolCalls = value.maxToolCalls
+  if (
+    maxToolCalls !== undefined &&
+    (typeof maxToolCalls !== 'number' ||
+      !Number.isSafeInteger(maxToolCalls) ||
+      maxToolCalls < 1 ||
+      maxToolCalls > 64)
+  ) {
+    throw new StateFormatError('agentMode.maxToolCalls', 'an integer from 1 to 64')
+  }
+  const toolExecution = value.toolExecution
+  if (
+    toolExecution !== undefined &&
+    (typeof toolExecution !== 'string' ||
+      !AGENT_TOOL_EXECUTIONS.includes(toolExecution as AgentToolExecution))
+  ) {
+    throw new StateFormatError('agentMode.toolExecution', '"sequential" or "parallel"')
+  }
+  const tools = value.tools
+  if (tools !== undefined) {
+    if (!Array.isArray(tools) || tools.some((tool) => typeof tool !== 'string' || !AGENT_TOOL_NAME_SET.has(tool))) {
+      throw new StateFormatError(
+        'agentMode.tools',
+        `an array of known tool names (${AGENT_TOOL_NAMES.join(', ')})`
+      )
+    }
+  }
+  return {
+    maxToolCalls: maxToolCalls ?? DEFAULT_AGENT_MODE_SETTINGS.maxToolCalls,
+    toolExecution: (toolExecution as AgentToolExecution | undefined) ?? DEFAULT_AGENT_MODE_SETTINGS.toolExecution,
+    tools:
+      tools === undefined
+        ? [...DEFAULT_AGENT_MODE_SETTINGS.tools]
+        : (tools as AgentToolName[]),
+  }
+}
+
 /** Parses the file bytes; unknown keys are ignored so older and newer files both load. */
 export const decodeTavernState = (bytes: Uint8Array): TavernState => {
   let parsed: unknown
@@ -244,6 +334,7 @@ export const decodeTavernState = (bytes: Uint8Array): TavernState => {
   return {
     userName: readString(parsed, 'userName', 'User') || 'User',
     scriptGlobals: readVariables(parsed, 'scriptGlobals'),
+    scriptLocals: readScriptLocals(parsed),
     persona: readString(parsed, 'persona', ''),
     activeCharacter: readString(parsed, 'activeCharacter', ''),
     activeWorld: legacyWorld,
@@ -260,6 +351,7 @@ export const decodeTavernState = (bytes: Uint8Array): TavernState => {
     defaultResponseTokens: readNumber(parsed, 'defaultResponseTokens', 1024),
     streamReplies: readBoolean(parsed, 'streamReplies', true),
     defaultAgentMode: readBoolean(parsed, 'defaultAgentMode', false),
+    agentMode: readAgentMode(parsed),
     regexScriptOwners: readStringMap(parsed, 'regexScriptOwners'),
     regexScriptPresetOwners: readStringMap(parsed, 'regexScriptPresetOwners'),
     regexOwnershipVersion: readNumber(parsed, 'regexOwnershipVersion', 0),
@@ -289,6 +381,7 @@ export const toTavernSettings = (state: TavernState): TavernSettings => ({
   defaultResponseTokens: state.defaultResponseTokens,
   streamReplies: state.streamReplies,
   defaultAgentMode: state.defaultAgentMode,
+  agentMode: state.agentMode,
 })
 
 export const writeTavernState = async (ctx: TavernContext, state: TavernState): Promise<void> => {
@@ -336,6 +429,7 @@ export const patchTavernState = async (
       ...state,
       userName: patch.userName === undefined ? state.userName : patch.userName.trim() || state.userName,
       scriptGlobals: state.scriptGlobals,
+      scriptLocals: state.scriptLocals,
       persona: state.persona,
       activeCharacter: patch.activeCharacter ?? state.activeCharacter,
       activeWorld: activeWorlds[0] ?? '',
@@ -354,6 +448,7 @@ export const patchTavernState = async (
         patch.defaultResponseTokens ?? state.defaultResponseTokens,
       streamReplies: patch.streamReplies ?? state.streamReplies,
       defaultAgentMode: patch.defaultAgentMode ?? state.defaultAgentMode,
+      agentMode: patch.agentMode ?? state.agentMode,
       regexScriptOwners: state.regexScriptOwners,
       regexScriptPresetOwners: state.regexScriptPresetOwners,
       regexOwnershipVersion: state.regexOwnershipVersion,

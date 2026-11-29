@@ -75,6 +75,30 @@ describe('chat actions over RPC', () => {
     ).rejects.toThrow(/both/)
   })
 
+  it('moves a message to an absolute index and rotates a range', async () => {
+    const { harness, chatId } = await withChat()
+    const { rpc } = harness
+    await rpc('message.add', { character: CARD.data.name, chatId, text: 'second', isUser: false, isSystem: true })
+    await rpc('message.add', { character: CARD.data.name, chatId, text: 'third', isUser: false, isSystem: true })
+
+    const moved = await rpc('message.moveTo', {
+      character: CARD.data.name,
+      chatId,
+      messageIndex: 2,
+      targetIndex: 0,
+    })
+    expect(texts(moved)).toEqual(['third', 'First opening.', 'second'])
+
+    const rotated = await rpc('chat.rotateMessages', {
+      character: CARD.data.name,
+      chatId,
+      begin: 0,
+      middle: 1,
+      end: 2,
+    })
+    expect(texts(rotated)).toEqual(['First opening.', 'second', 'third'])
+  })
+
   it('branches at a message, copies the sidecars, and keeps the parent untouched', async () => {
     const { harness, chatId } = await withChat()
     const { rpc, context } = harness

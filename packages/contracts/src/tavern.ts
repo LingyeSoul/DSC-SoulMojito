@@ -17,7 +17,7 @@ import type {
   TavernAssetMethodMap,
   WorldView,
 } from './tavern-assets.js'
-import type { ScriptResultView, TavernChatMethodMap } from './tavern-chat.js'
+import type { ChatVariableValue, ScriptResultView, TavernChatMethodMap } from './tavern-chat.js'
 import type { TavernDataBankMethodMap } from './tavern-data-bank.js'
 import type { StorageInfo, TavernSettings, TavernSettingsMethodMap } from './tavern-settings.js'
 
@@ -56,6 +56,20 @@ export interface TavernScriptMethodMap {
     readonly params: { readonly name: string }
     readonly result: CharacterScriptsView
   }
+  /** Replaces the card's `extensions.tavern_helper.scripts` tree (folders included). */
+  readonly 'character.scripts.put': {
+    readonly params: { readonly name: string; readonly scripts: readonly Readonly<Record<string, unknown>>[] }
+    readonly result: { readonly scripts: readonly Readonly<Record<string, unknown>>[] }
+  }
+  /** Shallow-merges a patch into one script node, found recursively by id. */
+  readonly 'character.scripts.patch': {
+    readonly params: {
+      readonly name: string
+      readonly scriptId: string
+      readonly patch: Readonly<Record<string, unknown>>
+    }
+    readonly result: { readonly scripts: readonly Readonly<Record<string, unknown>>[] }
+  }
   readonly 'character.scriptDocument': {
     readonly params: { readonly name: string; readonly scriptId: string; readonly token: string }
     readonly result: { readonly html: string }
@@ -88,6 +102,22 @@ export interface TavernScriptMethodMap {
     readonly params: { readonly command: string; readonly character: string; readonly chatId: string }
     readonly result: ScriptResultView
   }
+  /** Global STscript variables and per-script variable tables, for the JSR bridge snapshot. */
+  readonly 'script.variables': {
+    readonly params: null
+    readonly result: {
+      readonly globals: Readonly<Record<string, ChatVariableValue>>
+      readonly locals: Readonly<Record<string, Readonly<Record<string, ChatVariableValue>>>>
+    }
+  }
+  /** Replaces the global table (`scriptId: null`) or one script's table. */
+  readonly 'script.variables.replace': {
+    readonly params: {
+      readonly scriptId: string | null
+      readonly variables: Readonly<Record<string, ChatVariableValue>>
+    }
+    readonly result: { readonly variables: Readonly<Record<string, ChatVariableValue>> }
+  }
 }
 
 export type TavernMethodMap = TavernAssetMethodMap &
@@ -118,6 +148,8 @@ export const TAVERN_METHOD_NAMES = [
   'character.restore',
   'character.delete',
   'character.scripts',
+  'character.scripts.put',
+  'character.scripts.patch',
   'character.scriptDocument',
   'world.list',
   'world.create',
@@ -172,8 +204,14 @@ export const TAVERN_METHOD_NAMES = [
   'chat.worlds',
   'chat.preset',
   'chat.agentMode',
+  'chat.variables',
+  'chat.variableTree',
+  'chat.memories',
   'chat.dataBank',
   'chat.compact',
+  'chat.mvuUndo',
+  'chat.mvuRetry',
+  'chat.mvuReplace',
   'chat.swipe',
   'chat.send',
   'chat.regenerate',
@@ -185,7 +223,9 @@ export const TAVERN_METHOD_NAMES = [
   'message.delete',
   'message.setHidden',
   'message.move',
+  'message.moveTo',
   'message.add',
+  'chat.rotateMessages',
   'dataBank.list',
   'dataBank.import',
   'dataBank.delete',
@@ -203,6 +243,8 @@ export const TAVERN_METHOD_NAMES = [
   'script.generate',
   'script.abort',
   'script.slash',
+  'script.variables',
+  'script.variables.replace',
 ] as const
 
 type DeclaredMethod = (typeof TAVERN_METHOD_NAMES)[number]

@@ -39,6 +39,7 @@ import { SwitchGreetingDialog } from '../chat/SwitchGreetingDialog.js'
 import { Transcript } from '../chat/Transcript.js'
 import { useCharacterDetail } from '../characters/useCharacterDetail.js'
 import { SidePanel } from '../panel/SidePanel.js'
+import { PanelSlot } from '../panel/PanelSlot.js'
 import { toggleSidePanel, useSidePanel } from '../panel/panelState.js'
 import { openMobileSider } from '../sider/mobileSiderState.js'
 import { RenderFailed } from './RenderFailed.js'
@@ -128,6 +129,7 @@ export const ChatScreen = () => {
               </button>
             </div>
           </div>
+          <PanelSlot name="conversation.session.header.actions" testId="panel-chat-header" />
           <Menu
             options={[
               { key: 'rename', label: t('renameChat'), icon: <IconPencil16 />, onSelect: () => setRenaming(true) },

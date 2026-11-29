@@ -275,6 +275,7 @@ export const chatMvuOf = (metadata: Readonly<Record<string, unknown>>): ChatMvuV
       status: receipt.status,
       changes: receipt.changes.map(mvuChangeOf),
       failures: receipt.failures,
+      ...(receipt.undoneAt === undefined ? {} : { undoneAt: receipt.undoneAt }),
     })
   ),
 })

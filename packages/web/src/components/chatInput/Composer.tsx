@@ -37,6 +37,7 @@ import { MemberPicker } from './MemberPicker.js'
 import { usePressFeedback } from '../base/press.js'
 import { ContextRing } from './ContextRing.js'
 import { ModelPicker } from './ModelPicker.js'
+import { PanelSlot } from '../panel/PanelSlot.js'
 import styles from './Composer.module.css'
 
 const MIN_ROWS = 1
@@ -124,6 +125,7 @@ export const Composer = () => {
 
   return (
     <div className={styles.composer}>
+      <PanelSlot name="conversation.composer" testId="panel-composer" />
       <div
         ref={boxRef}
         className={clsx(styles.box, run !== undefined && styles.boxBusy)}

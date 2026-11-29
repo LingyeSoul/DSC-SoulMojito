@@ -204,6 +204,7 @@ const replyWrite = (
           turnKey: String(log.messages.length - 1),
           at: now,
           receipts: mvuReceiptsOf(log.header.chat_metadata),
+          initialVariables: log.header.chat_metadata['initial_variables'],
         })
       : null
     const metadata: Record<string, unknown> = { timedWorldInfo: request.lore.timedState }
@@ -340,6 +341,7 @@ const runGeneration = async (
         provider: params.provider,
         request,
         signal: controller.signal,
+        agentMode: (await readTavernState(ctx)).agentMode,
         onDelta,
         onReasoning,
         onTool,

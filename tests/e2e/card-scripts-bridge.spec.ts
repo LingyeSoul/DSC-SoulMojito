@@ -51,6 +51,21 @@ const CARD = JSON.stringify({
               '})',
             ].join('\n'),
           },
+          {
+            type: 'script',
+            id: 'write-probe',
+            name: 'Write probe',
+            content: [
+              'Promise.all([',
+              '  TavernHelper.updateScriptTreesWith(function (trees) { return trees }),',
+              "  TavernHelper.replacePreset('in_use', TavernHelper.getPreset('in_use')),",
+              ']).then(function () {',
+              "  document.body.innerHTML = '<div id=\"jsr-write\">saved</div>'",
+              '}, function (error) {',
+              "  document.body.innerHTML = '<div id=\"jsr-write\">failed:' + error.message + '</div>'",
+              '})',
+            ].join('\n'),
+          },
         ],
       },
     },
@@ -99,6 +114,10 @@ test('card scripts reach the host bridge for supported ops and see a clear rejec
   await expect(testId(page, 'card-scripts-dialog')).toBeVisible()
   await expect(frame).toBeVisible()
   await expect(frameBody.locator('#jsr-unsupported')).toHaveText(
-    'rejected:TavernHelper op "models" is not supported by this host'
+    'rejected:TavernHelper getModelList needs custom_api.apiurl'
   )
+
+  await testId(page, 'script-stop').click()
+  await testId(page, 'script-run-write-probe').click()
+  await expect(frameBody.locator('#jsr-write')).toHaveText('saved')
 })

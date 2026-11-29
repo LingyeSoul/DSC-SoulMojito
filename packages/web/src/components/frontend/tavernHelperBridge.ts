@@ -8,25 +8,28 @@
  * and the frame never gains same-origin access.
  *
  * Supported operations:
- * - `snapshot`: the state the prelude's synchronous getters read (character,
- *   chat messages, chat variables, worlds, presets, personas, regexes, script
- *   trees). `refresh` pushes the same snapshot after the frame loads because the
- *   prelude's first request can race the listener.
- * - `variables.replace` with `scope: 'chat'`: persisted through `chat.variables`.
- *   Other scopes (global/message/character/script) have no store on this host.
- * - `character.get`: the card data in SillyTavern field names.
- * - `lorebook.get`: one world book's entries through `world.read`.
- * - `slash`: `script.slash` over the character's chat.
- * - `template.render`: EJS through `template.render`.
- * - `frame.prefs`: the iframe height/hidden preference the prelude reports for
- *   `window.frameElement.style`.
+ * - `snapshot` / `refresh`: the state the prelude's synchronous getters read
+ *   (character, messages, the raw chat variable tree, global/script variables,
+ *   worlds, presets, personas, regexes, script trees).
+ * - `variables.replace`: chat variables through `chat.variables`, global and
+ *   per-script tables through `script.variables.replace`; message and character
+ *   scopes have no store and are rejected.
+ * - `character.get`, `lorebook.get` / `put` / `create` / `delete`,
+ *   `chat.world.set`, `presets.put`, `personas.put`, `regex.put-session`.
+ * - `messages.set` / `create` / `delete` / `rotate` over the real chat RPCs.
+ * - `scripts.put` / `scripts.patch`: the card's script tree; preset/global trees
+ *   have no store on this host.
+ * - `models`, `generate`, `generate.stop`, `generate.stop-all`.
+ * - `mvu.replace`: `chat.mvuReplace`, so a direct `Mvu.replaceMvuData` still
+ *   passes the `$schema` guard and `$rules`.
+ * - `slash`, `template.render`, `composer.fill` / `send`, `iframe.list` /
+ *   broadcast, and the iframe height/hidden preference.
  *
  * Every other op loses explicitly: the prelude rejects the card's promise with
- * the reply message. That covers chat message writes, script/preset/persona/
- * world writes, MVU writes, generation, model listing, cross-iframe broadcast
- * and composer control, none of which this dialog is allowed to perform.
+ * the reply message instead of inventing success.
  */
 import type {
+  AgentProvider,
   CharacterCardInput,
   CharacterSummary,
   CharacterView,
@@ -37,11 +40,14 @@ import type {
   PresetDetailView,
   PresetView,
   RegexScriptEntry,
+  RegexScriptView,
   TavernSettings,
   WorldEntry,
   WorldView,
 } from '@dsc/contracts'
 import { logWarn } from '../../services/log.js'
+import { setDraftText } from '../../services/chat/drafts.js'
+import { sendMessage } from '../../services/chat/runs.js'
 import { parseSessionId, useChatStore } from '../../services/chat/state.js'
 import { tavernRpc } from '../../services/tavern/rpc.js'
 import { isRecord } from '../../utils/records.js'
@@ -52,6 +58,18 @@ import { isRecord } from '../../utils/records.js'
 const HELPER_MESSAGE = 'dsh-soulmojito:helper'
 const HELPER_RESULT_MESSAGE = 'dsh-soulmojito:helper-result'
 const HELPER_SNAPSHOT_MESSAGE = 'dsh-soulmojito:helper-snapshot'
+const HELPER_EVENT_MESSAGE = 'dsh-soulmojito:helper-event'
+
+interface HelperFrame {
+  readonly token: string
+  readonly character: string
+  readonly scriptId: string
+  readonly scriptName: string
+  readonly source: Window
+}
+
+/** Live script frames, for `TavernHelper.iframe.list` / broadcast. */
+const helperFrames = new Map<string, HelperFrame>()
 
 const MIN_FRAME_HEIGHT = 120
 const MAX_FRAME_HEIGHT = 720
@@ -62,8 +80,30 @@ export const SUPPORTED_TAVERN_HELPER_OPS = [
   'variables.replace',
   'character.get',
   'lorebook.get',
+  'lorebook.put',
+  'lorebook.create',
+  'lorebook.delete',
+  'chat.world.set',
+  'scripts.put',
+  'scripts.patch',
+  'presets.put',
+  'personas.put',
+  'regex.put-session',
+  'messages.set',
+  'messages.create',
+  'messages.delete',
+  'messages.rotate',
+  'mvu.replace',
+  'models',
+  'generate',
+  'generate.stop',
+  'generate.stop-all',
   'slash',
   'template.render',
+  'iframe.list',
+  'iframe.broadcast',
+  'composer.fill',
+  'composer.send',
   'frame.prefs',
 ] as const
 
@@ -77,6 +117,8 @@ export interface TavernHelperBridgeOptions {
   readonly frame: HTMLIFrameElement
   readonly token: string
   readonly character: string
+  readonly scriptId: string
+  readonly scriptName: string
   readonly onFramePrefs: (prefs: FramePrefs) => void
 }
 
@@ -285,25 +327,44 @@ interface BridgeState {
   readonly regex: readonly RegexScriptEntry[]
   /** Every preset body the runtime could read; one unreadable asset is skipped. */
   readonly presetValues: Readonly<Record<string, unknown>>
+  readonly scriptGlobals: Readonly<Record<string, ChatVariableValue>>
+  readonly scriptLocals: Readonly<Record<string, Readonly<Record<string, ChatVariableValue>>>>
+  /** The raw chat variable tree, nested MVU subtrees included. */
+  readonly variableTree: Readonly<Record<string, unknown>>
 }
 
 const readState = async (character: string): Promise<BridgeState> => {
-  const [view, settings, characters, worlds, presets, personas, regex, raw, chat] = await Promise.all([
-    tavernRpc.call('character.read', { name: character }),
-    tavernRpc.call('settings.read', null),
-    readQuietly('helper.characters_failed', () => tavernRpc.call('character.list', null), []),
-    readQuietly('helper.worlds_failed', () => tavernRpc.call('world.list', null), []),
-    readQuietly('helper.presets_failed', () => tavernRpc.call('preset.list', null), []),
-    readQuietly('helper.personas_failed', () => tavernRpc.call('persona.list', null), []),
-    readQuietly('helper.regex_failed', () => tavernRpc.call('regex.list', { character }), []),
-    readRawCard(character),
-    readSelectedChat(character),
-  ])
+  const [view, settings, characters, worlds, presets, personas, regex, raw, chat, scriptVariables] =
+    await Promise.all([
+      tavernRpc.call('character.read', { name: character }),
+      tavernRpc.call('settings.read', null),
+      readQuietly('helper.characters_failed', () => tavernRpc.call('character.list', null), []),
+      readQuietly('helper.worlds_failed', () => tavernRpc.call('world.list', null), []),
+      readQuietly('helper.presets_failed', () => tavernRpc.call('preset.list', null), []),
+      readQuietly('helper.personas_failed', () => tavernRpc.call('persona.list', null), []),
+      readQuietly('helper.regex_failed', () => tavernRpc.call('regex.list', { character }), []),
+      readRawCard(character),
+      readSelectedChat(character),
+      readQuietly('helper.script_variables_failed', () => tavernRpc.call('script.variables', null), {
+        globals: {},
+        locals: {},
+      }),
+    ])
   const details = await Promise.all(
     presets.map((preset) =>
       readQuietly('helper.preset_read_failed', () => tavernRpc.call('preset.read', { name: preset.name }), null)
     )
   )
+  const variableTree =
+    chat === null
+      ? {}
+      : (
+          await readQuietly(
+            'helper.variable_tree_failed',
+            () => tavernRpc.call('chat.variableTree', { character, chatId: chat.chatId }),
+            { variables: {} }
+          )
+        ).variables
   const presetValues: Record<string, unknown> = {}
   for (const detail of details) {
     if (detail !== null) {
@@ -322,6 +383,9 @@ const readState = async (character: string): Promise<BridgeState> => {
     personas,
     regex,
     presetValues,
+    scriptGlobals: scriptVariables.globals,
+    scriptLocals: scriptVariables.locals,
+    variableTree,
   }
 }
 
@@ -346,10 +410,10 @@ const buildSnapshot = (state: BridgeState): Readonly<Record<string, unknown>> =>
     lastMessageId: messages.length - 1,
     messages,
     variables: {
-      // No RPC owns global/character/message variables; leaving them empty keeps
-      // the getters honest instead of serving a private in-memory copy.
-      global: {},
-      chat: state.chat?.variables ?? {},
+      // Message and character scopes have no store on this host; global and
+      // script scopes are persisted in state.json.
+      global: state.scriptGlobals,
+      chat: state.variableTree,
       message: {},
       character: {},
     },
@@ -373,7 +437,7 @@ const buildSnapshot = (state: BridgeState): Readonly<Record<string, unknown>> =>
     },
     regexScripts: regexTable(state.regex),
     sessionRegexScripts: emptyRegexTable(),
-    scriptVariables: {},
+    scriptVariables: state.scriptLocals,
     worlds: {
       names: state.worlds.map((world) => world.name),
       active: state.settings.activeWorlds,
@@ -478,12 +542,24 @@ const replaceVariables = async (
   payload: Readonly<Record<string, unknown>>
 ): Promise<{ readonly variables: Readonly<Record<string, ChatVariableValue>> }> => {
   const scope = typeof payload['scope'] === 'string' ? payload['scope'] : 'chat'
+  const variables = scalarVariables(payload['variables'])
+  if (scope === 'global') {
+    const updated = await tavernRpc.call('script.variables.replace', { scriptId: null, variables })
+    return { variables: updated.variables }
+  }
+  if (scope === 'script') {
+    const scriptId = typeof payload['scriptId'] === 'string' ? payload['scriptId'] : ''
+    if (scriptId === '') {
+      throw new Error('TavernHelper script-scope variables need the script id')
+    }
+    const updated = await tavernRpc.call('script.variables.replace', { scriptId, variables })
+    return { variables: updated.variables }
+  }
   if (scope !== 'chat') {
     throw new Error(
-      `TavernHelper variable scope "${scope}" is not supported by this host; only chat variables persist`
+      `TavernHelper variable scope "${scope}" has no store on this host; chat, global and script persist`
     )
   }
-  const variables = scalarVariables(payload['variables'])
   const chat = await readSelectedChat(character)
   if (chat === null) {
     throw new Error('TavernHelper variable write needs an existing chat for this character')
@@ -496,12 +572,428 @@ const replaceVariables = async (
   return { variables: updated.variables }
 }
 
+const requireChat = (chat: ChatView | null, op: string): ChatView => {
+  if (chat === null) {
+    throw new Error(`TavernHelper ${op} needs an existing chat for this character`)
+  }
+  return chat
+}
+
+/** The JSR message id is the row index; anything else is a caller bug. */
+const messageIndexOf = (raw: unknown, total: number): number => {
+  const index = typeof raw === 'number' ? raw : Number(raw)
+  if (!Number.isSafeInteger(index) || index < 0 || index >= total) {
+    throw new Error(`TavernHelper message_id ${String(raw)} is out of range (the chat has ${total} messages)`)
+  }
+  return index
+}
+
+/** What the prelude adopts after a message mutation. */
+const helperMutation = (chat: ChatView): Readonly<Record<string, unknown>> => ({
+  messages: chat.messages.map(helperMessage),
+  variables: { chat: chat.variables },
+})
+
+const applyMessageUpdates = async (
+  character: string,
+  chatId: string,
+  updates: readonly unknown[]
+): Promise<ChatView> => {
+  let chat = requireChat(await readSelectedChat(character), 'setChatMessages')
+  for (const raw of updates) {
+    if (!isRecord(raw)) {
+      throw new Error('TavernHelper setChatMessages expects message objects')
+    }
+    const index = messageIndexOf(raw['message_id'], chat.messages.length)
+    if (typeof raw['message'] === 'string' && raw['message'] !== chat.messages[index]?.text) {
+      chat = await tavernRpc.call('message.edit', {
+        character,
+        chatId,
+        messageIndex: index,
+        text: raw['message'],
+        swipeIndex: null,
+      })
+    }
+    if (typeof raw['is_hidden'] === 'boolean') {
+      chat = await tavernRpc.call('message.setHidden', {
+        character,
+        chatId,
+        messageIndex: index,
+        hidden: raw['is_hidden'],
+      })
+    }
+    if (typeof raw['swipe_id'] === 'number') {
+      chat = await tavernRpc.call('chat.swipe', {
+        character,
+        chatId,
+        messageIndex: index,
+        swipeIndex: raw['swipe_id'],
+      })
+    }
+  }
+  return chat
+}
+
+const createMessages = async (
+  character: string,
+  chatId: string,
+  payload: Readonly<Record<string, unknown>>
+): Promise<ChatView> => {
+  const updates = Array.isArray(payload['messages']) ? payload['messages'] : null
+  if (updates === null) {
+    throw new Error('TavernHelper createChatMessages expects a messages array')
+  }
+  const insert = payload['insertBefore']
+  const insertAt = typeof insert === 'number' && Number.isSafeInteger(insert) ? insert : null
+  let chat = requireChat(await readSelectedChat(character), 'createChatMessages')
+  for (let offset = 0; offset < updates.length; offset += 1) {
+    const update = updates[offset]
+    if (!isRecord(update)) {
+      throw new Error('TavernHelper createChatMessages expects message objects')
+    }
+    const text = typeof update['message'] === 'string' ? update['message'] : update['mes']
+    if (typeof text !== 'string' || text === '') {
+      throw new Error('TavernHelper createChatMessages needs a non-empty message text')
+    }
+    const isUser = update['is_user'] === true || update['role'] === 'user'
+    const isSystem = update['is_system'] === true || update['role'] === 'system'
+    chat = await tavernRpc.call('message.add', { character, chatId, text, isUser, isSystem })
+    if (insertAt !== null) {
+      const target = Math.min(Math.max(insertAt + offset, 0), chat.messages.length - 1)
+      chat = await tavernRpc.call('message.moveTo', {
+        character,
+        chatId,
+        messageIndex: chat.messages.length - 1,
+        targetIndex: target,
+      })
+    }
+  }
+  return chat
+}
+
+const deleteMessages = async (
+  character: string,
+  chatId: string,
+  payload: Readonly<Record<string, unknown>>
+): Promise<ChatView> => {
+  const ids = Array.isArray(payload['messageIds']) ? payload['messageIds'] : null
+  if (ids === null) {
+    throw new Error('TavernHelper deleteChatMessages expects a messageIds array')
+  }
+  let chat = requireChat(await readSelectedChat(character), 'deleteChatMessages')
+  const indices = ids.map((id) => messageIndexOf(id, chat.messages.length)).sort((left, right) => right - left)
+  for (const index of indices) {
+    chat = await tavernRpc.call('message.delete', { character, chatId, messageIndex: index })
+  }
+  return chat
+}
+
+const rotateHelperMessages = async (
+  character: string,
+  chatId: string,
+  payload: Readonly<Record<string, unknown>>
+): Promise<ChatView> => {
+  const readIndex = (field: string): number => {
+    const value = payload[field]
+    if (typeof value !== 'number' || !Number.isSafeInteger(value)) {
+      throw new Error(`TavernHelper rotateChatMessages needs an integer ${field}`)
+    }
+    return value
+  }
+  return tavernRpc.call('chat.rotateMessages', {
+    character,
+    chatId,
+    begin: readIndex('begin'),
+    middle: readIndex('middle'),
+    end: readIndex('end'),
+  })
+}
+
+const replaceWorldEntries = async (
+  payload: Readonly<Record<string, unknown>>
+): Promise<{ readonly entries: readonly WorldEntry[] }> => {
+  const name = typeof payload['name'] === 'string' ? payload['name'].trim() : ''
+  if (name === '') {
+    throw new Error('TavernHelper lorebook.put needs a world book name')
+  }
+  const entries = Array.isArray(payload['entries']) ? payload['entries'] : null
+  if (entries === null) {
+    throw new Error('TavernHelper lorebook.put expects an entries array')
+  }
+  const byUid: Record<string, unknown> = {}
+  entries.forEach((entry, index) => {
+    if (!isRecord(entry)) {
+      throw new Error(`TavernHelper lorebook.put entry ${index} is not an object`)
+    }
+    const uid = typeof entry['uid'] === 'number' && Number.isSafeInteger(entry['uid']) ? entry['uid'] : index
+    byUid[String(uid)] = entry
+  })
+  const detail = await tavernRpc.call('world.import', { name, json: { entries: byUid } })
+  return { entries: detail.entries }
+}
+
+const createWorldBook = async (payload: Readonly<Record<string, unknown>>): Promise<{ created: boolean }> => {
+  const name = typeof payload['name'] === 'string' ? payload['name'].trim() : ''
+  if (name === '') {
+    throw new Error('TavernHelper createWorldbook needs a name')
+  }
+  await tavernRpc.call('world.create', { name })
+  return { created: true }
+}
+
+const deleteWorldBook = async (payload: Readonly<Record<string, unknown>>): Promise<{ deleted: boolean }> => {
+  const name = typeof payload['name'] === 'string' ? payload['name'].trim() : ''
+  if (name === '') {
+    throw new Error('TavernHelper deleteWorldbook needs a name')
+  }
+  await tavernRpc.call('world.delete', { name })
+  return { deleted: true }
+}
+
+const setChatWorldBook = async (
+  character: string,
+  chatId: string,
+  payload: Readonly<Record<string, unknown>>
+): Promise<Readonly<Record<string, never>>> => {
+  const name = payload['name']
+  if (name !== null && typeof name !== 'string') {
+    throw new Error('TavernHelper setChatLorebook expects a name or null')
+  }
+  await tavernRpc.call('chat.worlds', {
+    character,
+    chatId,
+    worlds: typeof name === 'string' && name.trim() !== '' ? [name.trim()] : [],
+  })
+  return {}
+}
+
+const putPreset = async (payload: Readonly<Record<string, unknown>>): Promise<Readonly<Record<string, never>>> => {
+  const name = typeof payload['name'] === 'string' ? payload['name'].trim() : ''
+  if (name === '') {
+    throw new Error('TavernHelper presets.put needs a preset name')
+  }
+  const preset = isRecord(payload['preset']) ? payload['preset'] : null
+  if (preset === null) {
+    throw new Error('TavernHelper presets.put expects a preset object')
+  }
+  await tavernRpc.call('preset.import', { name, json: preset })
+  return {}
+}
+
+const putPersona = async (payload: Readonly<Record<string, unknown>>): Promise<Readonly<Record<string, never>>> => {
+  const name = typeof payload['name'] === 'string' ? payload['name'].trim() : ''
+  const persona = isRecord(payload['persona']) ? payload['persona'] : null
+  if (name === '' || persona === null) {
+    throw new Error('TavernHelper personas.put needs a name and a persona object')
+  }
+  const input = {
+    name,
+    description: typeof persona['description'] === 'string' ? persona['description'] : '',
+    position: typeof persona['position'] === 'number' ? persona['position'] : 0,
+    depth: typeof persona['depth'] === 'number' ? persona['depth'] : null,
+    role: typeof persona['role'] === 'number' ? persona['role'] : 0,
+    title: typeof persona['title'] === 'string' ? persona['title'] : null,
+  }
+  const personas = await readQuietly(
+    'helper.personas_failed',
+    () => tavernRpc.call('persona.list', null),
+    []
+  )
+  if (personas.some((entry) => entry.name === name)) {
+    await tavernRpc.call('persona.update', { name, input })
+  } else {
+    await tavernRpc.call('persona.create', { input })
+  }
+  return {}
+}
+
+const putSessionRegex = async (
+  payload: Readonly<Record<string, unknown>>
+): Promise<{ readonly scripts: readonly unknown[] }> => {
+  const type = typeof payload['type'] === 'string' ? payload['type'] : 'global'
+  if (type !== 'global') {
+    throw new Error(
+      `TavernHelper regex writes target the global table only; "${type}" scripts belong to the card or preset asset`
+    )
+  }
+  const scripts = Array.isArray(payload['scripts']) ? payload['scripts'] : null
+  if (scripts === null) {
+    throw new Error('TavernHelper replaceTavernRegexes expects a scripts array')
+  }
+  // The prelude's `fromTavernRegex` emits exactly this host shape.
+  const hostScripts = scripts as RegexScriptView[]
+  const saved = await tavernRpc.call('regex.save', { scripts: hostScripts })
+  return { scripts: saved.map((entry) => entry.script) }
+}
+
+const putScriptTrees = async (
+  character: string,
+  payload: Readonly<Record<string, unknown>>
+): Promise<{ readonly scriptTrees: readonly unknown[] }> => {
+  const type = typeof payload['type'] === 'string' ? payload['type'] : 'character'
+  if (type !== 'character') {
+    throw new Error(
+      `TavernHelper script tree writes target the character card only; "${type}" trees have no store on this host`
+    )
+  }
+  const scriptTrees = Array.isArray(payload['scriptTrees']) ? payload['scriptTrees'] : null
+  if (scriptTrees === null) {
+    throw new Error('TavernHelper replaceScriptTrees expects a scriptTrees array')
+  }
+  const result = await tavernRpc.call('character.scripts.put', {
+    name: character,
+    scripts: scriptTrees as readonly Readonly<Record<string, unknown>>[],
+  })
+  return { scriptTrees: result.scripts }
+}
+
+const patchScriptTree = async (
+  character: string,
+  payload: Readonly<Record<string, unknown>>
+): Promise<{ readonly scriptTrees: readonly unknown[] }> => {
+  const scriptId = typeof payload['scriptId'] === 'string' ? payload['scriptId'] : ''
+  if (scriptId === '') {
+    throw new Error('TavernHelper scripts.patch needs a scriptId')
+  }
+  const patch: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(payload)) {
+    if (key !== 'scriptId') {
+      patch[key] = value
+    }
+  }
+  const result = await tavernRpc.call('character.scripts.patch', {
+    name: character,
+    scriptId,
+    patch,
+  })
+  return { scriptTrees: result.scripts }
+}
+
+const modelList = async (payload: Readonly<Record<string, unknown>>): Promise<{ readonly models: readonly string[] }> => {
+  const baseUrl = typeof payload['apiurl'] === 'string' ? payload['apiurl'].trim() : ''
+  if (baseUrl === '') {
+    throw new Error('TavernHelper getModelList needs custom_api.apiurl')
+  }
+  const apiKey = typeof payload['key'] === 'string' ? payload['key'] : ''
+  const result = await tavernRpc.call('provider.models', {
+    endpoint: { kind: 'openai-compatible', baseUrl, apiKey },
+  })
+  return { models: result.models }
+}
+
+/** The JSR generation config as the script handler's messages array. */
+const generationMessagesOf = (
+  config: Readonly<Record<string, unknown>>
+): readonly { readonly role: 'system' | 'user' | 'assistant'; readonly content: string }[] => {
+  if (Array.isArray(config['messages'])) {
+    return config['messages'].flatMap((entry) => {
+      if (!isRecord(entry) || typeof entry['content'] !== 'string') {
+        return []
+      }
+      const role = entry['role']
+      return role === 'system' || role === 'user' || role === 'assistant'
+        ? [{ role, content: entry['content'] }]
+        : []
+    })
+  }
+  const messages: { role: 'system' | 'user' | 'assistant'; content: string }[] = []
+  const injects = Array.isArray(config['injects']) ? config['injects'] : []
+  for (const inject of injects) {
+    if (!isRecord(inject) || typeof inject['content'] !== 'string' || inject['position'] === 'none') {
+      continue
+    }
+    const role = inject['role']
+    messages.push({
+      role: role === 'user' || role === 'assistant' ? role : 'system',
+      content: inject['content'],
+    })
+  }
+  const overrides = isRecord(config['overrides']) ? config['overrides'] : null
+  const history = overrides !== null && isRecord(overrides['chat_history']) ? overrides['chat_history'] : null
+  const prompts = history !== null && Array.isArray(history['prompts']) ? history['prompts'] : []
+  for (const prompt of prompts) {
+    if (!isRecord(prompt) || typeof prompt['content'] !== 'string') {
+      continue
+    }
+    const role = prompt['role']
+    messages.push({
+      role: role === 'system' || role === 'assistant' ? role : 'user',
+      content: prompt['content'],
+    })
+  }
+  if (typeof config['system_prompt'] === 'string' && config['system_prompt'].trim() !== '') {
+    messages.unshift({ role: 'system', content: config['system_prompt'] })
+  }
+  if (typeof config['user_input'] === 'string' && config['user_input'] !== '') {
+    messages.push({ role: 'user', content: config['user_input'] })
+  }
+  return messages
+}
+
+const generateText = async (
+  character: string,
+  chatId: string,
+  payload: Readonly<Record<string, unknown>>,
+  active: Set<string>
+): Promise<{ readonly text: string }> => {
+  const config = isRecord(payload['config']) ? payload['config'] : null
+  if (config === null) {
+    throw new Error('TavernHelper generate expects a config object')
+  }
+  const custom = isRecord(config['custom_api']) ? config['custom_api'] : null
+  const baseUrl = custom !== null && typeof custom['apiurl'] === 'string' ? custom['apiurl'].trim() : ''
+  const model = custom !== null && typeof custom['model'] === 'string' ? custom['model'].trim() : ''
+  if (baseUrl === '' || model === '') {
+    throw new Error('TavernHelper generate needs custom_api { apiurl, model }')
+  }
+  const provider: AgentProvider = {
+    kind: 'openai-compatible',
+    baseUrl,
+    apiKey: custom !== null && typeof custom['key'] === 'string' ? custom['key'] : '',
+    model,
+    temperature: typeof config['temperature'] === 'number' ? config['temperature'] : 1,
+    maxTokens:
+      typeof config['max_tokens'] === 'number'
+        ? config['max_tokens']
+        : typeof config['max_response_length'] === 'number'
+          ? config['max_response_length']
+          : 1024,
+    reasoningEffort: 'off',
+  }
+  const generationId =
+    typeof config['generation_id'] === 'string' && config['generation_id'] !== ''
+      ? config['generation_id']
+      : `helper-${crypto.randomUUID()}`
+  active.add(generationId)
+  try {
+    return await tavernRpc.call('script.generate', {
+      generationId,
+      provider,
+      config: { ...config, messages: generationMessagesOf(config) },
+      character,
+      chatId,
+    })
+  } finally {
+    active.delete(generationId)
+  }
+}
+
+const composerTarget = (character: string, chat: ChatView): string => {
+  const activeId = useChatStore.getState().activeId
+  const parsed = activeId === null ? null : parseSessionId(activeId)
+  if (activeId === null || parsed === null || parsed.character !== character || parsed.chatId !== chat.chatId) {
+    throw new Error('TavernHelper composer control needs the chat this card script belongs to to be open')
+  }
+  return activeId
+}
+
 export const installTavernHelperBridge = (options: TavernHelperBridgeOptions): TavernHelperBridge => {
   const { frame, token, character, onFramePrefs } = options
   let disposed = false
   // The prelude already serializes its own writes; this keeps two frames' worth of
   // messages from interleaving their read-modify-write of the chat variable map.
   let writeChain: Promise<unknown> = Promise.resolve()
+  const activeGenerations = new Set<string>()
 
   const post = (message: Readonly<Record<string, unknown>>): void => {
     if (disposed) {
@@ -531,6 +1023,134 @@ export const installTavernHelperBridge = (options: TavernHelperBridgeOptions): T
         return readCharacterResult(character, payload['name'])
       case 'lorebook.get':
         return readWorld(character, payload['name'])
+      case 'lorebook.put':
+        return replaceWorldEntries(payload)
+      case 'lorebook.create':
+        return createWorldBook(payload)
+      case 'lorebook.delete':
+        return deleteWorldBook(payload)
+      case 'chat.world.set': {
+        const chat = requireChat(await readSelectedChat(character), 'setChatLorebook')
+        return setChatWorldBook(character, chat.chatId, payload)
+      }
+      case 'scripts.put':
+        return putScriptTrees(character, payload)
+      case 'scripts.patch':
+        return patchScriptTree(character, payload)
+      case 'presets.put':
+        return putPreset(payload)
+      case 'personas.put':
+        return putPersona(payload)
+      case 'regex.put-session':
+        return putSessionRegex(payload)
+      case 'messages.set': {
+        const chat = requireChat(await readSelectedChat(character), 'setChatMessages')
+        const updates = Array.isArray(payload['messages']) ? payload['messages'] : null
+        if (updates === null) {
+          throw new Error('TavernHelper setChatMessages expects a messages array')
+        }
+        return helperMutation(await applyMessageUpdates(character, chat.chatId, updates))
+      }
+      case 'messages.create':
+        return helperMutation(await createMessages(character, requireChat(await readSelectedChat(character), 'createChatMessages').chatId, payload))
+      case 'messages.delete': {
+        const chat = requireChat(await readSelectedChat(character), 'deleteChatMessages')
+        return helperMutation(await deleteMessages(character, chat.chatId, payload))
+      }
+      case 'messages.rotate': {
+        const chat = requireChat(await readSelectedChat(character), 'rotateChatMessages')
+        return helperMutation(await rotateHelperMessages(character, chat.chatId, payload))
+      }
+      case 'mvu.replace': {
+        const chat = requireChat(await readSelectedChat(character), 'Mvu.replaceMvuData')
+        if (!isRecord(payload['statData'])) {
+          throw new Error('TavernHelper Mvu.replaceMvuData expects an object statData')
+        }
+        const replaced = await tavernRpc.call('chat.mvuReplace', {
+          character,
+          chatId: chat.chatId,
+          statData: payload['statData'],
+        })
+        return { stat_data: replaced.statData }
+      }
+      case 'models':
+        return modelList(payload)
+      case 'generate': {
+        const chat = requireChat(await readSelectedChat(character), 'generate')
+        return generateText(character, chat.chatId, payload, activeGenerations)
+      }
+      case 'generate.stop': {
+        const generationId = typeof payload['generationId'] === 'string' ? payload['generationId'] : ''
+        if (generationId === '') {
+          return { stopped: false }
+        }
+        activeGenerations.delete(generationId)
+        return tavernRpc.call('script.abort', { generationId })
+      }
+      case 'generate.stop-all': {
+        const ids = [...activeGenerations]
+        activeGenerations.clear()
+        let stopped = 0
+        for (const generationId of ids) {
+          const result = await readQuietly(
+            'helper.generate_stop_failed',
+            () => tavernRpc.call('script.abort', { generationId }),
+            { stopped: false }
+          )
+          if (result.stopped) {
+            stopped += 1
+          }
+        }
+        return { stopped }
+      }
+      case 'iframe.list':
+        return { iframes: [...helperFrames.keys()] }
+      case 'iframe.broadcast': {
+        const event = typeof payload['event'] === 'string' ? payload['event'] : ''
+        if (event === '') {
+          throw new Error('TavernHelper iframe.broadcast needs an event name')
+        }
+        const args = Array.isArray(payload['args']) ? payload['args'] : []
+        const target = typeof payload['target'] === 'string' ? payload['target'] : null
+        let delivered = 0
+        for (const helperFrame of helperFrames.values()) {
+          if (target !== null && helperFrame.token !== target) {
+            continue
+          }
+          try {
+            helperFrame.source.postMessage(
+              { type: HELPER_EVENT_MESSAGE, token: helperFrame.token, event, args },
+              '*'
+            )
+            delivered += 1
+          } catch (cause) {
+            logWarn('helper.iframe_broadcast_skipped', {
+              token: helperFrame.token,
+              message: describe(cause),
+            })
+          }
+        }
+        return { delivered }
+      }
+      case 'composer.fill': {
+        const chat = requireChat(await readSelectedChat(character), 'composer.fill')
+        const sessionId = composerTarget(character, chat)
+        setDraftText(sessionId, typeof payload['text'] === 'string' ? payload['text'] : '')
+        return {}
+      }
+      case 'composer.send': {
+        const chat = requireChat(await readSelectedChat(character), 'composer.send')
+        composerTarget(character, chat)
+        const text = typeof payload['text'] === 'string' ? payload['text'] : ''
+        if (text.trim() === '') {
+          throw new Error('TavernHelper composer.send needs non-empty text')
+        }
+        const sent = await sendMessage(text)
+        if (!sent) {
+          throw new Error('TavernHelper composer.send could not start a reply in this chat')
+        }
+        return { sent: true }
+      }
       case 'slash': {
         const chat = await readSelectedChat(character)
         return runSlash(character, chat, payload)
@@ -587,6 +1207,16 @@ export const installTavernHelperBridge = (options: TavernHelperBridgeOptions): T
   }
 
   window.addEventListener('message', onMessage)
+  const source = frame.contentWindow
+  if (source !== null) {
+    helperFrames.set(token, {
+      token,
+      character,
+      scriptId: options.scriptId,
+      scriptName: options.scriptName,
+      source,
+    })
+  }
   void refresh()
 
   return {
@@ -594,6 +1224,7 @@ export const installTavernHelperBridge = (options: TavernHelperBridgeOptions): T
     supportedOps: SUPPORTED_TAVERN_HELPER_OPS,
     dispose: () => {
       disposed = true
+      helperFrames.delete(token)
       window.removeEventListener('message', onMessage)
     },
   }

@@ -41,6 +41,38 @@ export const DEFAULT_WORLD_INFO_SETTINGS: WorldInfoSettings = {
   includeNames: true,
 }
 
+/** Tools the managed Agent can expose; the names are the runtime `AgentTool.name` values. */
+export const AGENT_TOOL_NAMES = [
+  'tavern_character_get',
+  'tavern_lore_search',
+  'tavern_history_search',
+  'variable_list',
+  'variable_get',
+  'variable_set',
+  'memory_search',
+  'memory_write',
+  'data_bank_search',
+] as const
+
+export type AgentToolName = (typeof AGENT_TOOL_NAMES)[number]
+
+export type AgentToolExecution = 'sequential' | 'parallel'
+
+/** Parameters of one managed turn; applied by the runtime, not just stored. */
+export interface AgentModeSettings {
+  /** Hard cap on tool calls in one turn; a later call is blocked and the model must answer. */
+  readonly maxToolCalls: number
+  readonly toolExecution: AgentToolExecution
+  /** Tools offered to the model, by runtime name; an empty list means no tools. */
+  readonly tools: readonly AgentToolName[]
+}
+
+export const DEFAULT_AGENT_MODE_SETTINGS: AgentModeSettings = {
+  maxToolCalls: 16,
+  toolExecution: 'sequential',
+  tools: [...AGENT_TOOL_NAMES],
+}
+
 /** The persisted workspace settings (`state.json`), always complete on the wire. */
 export interface TavernSettings {
   readonly userName: string
@@ -61,6 +93,8 @@ export interface TavernSettings {
   readonly streamReplies: boolean
   /** New chats start in the managed Agent mode instead of the plain ST completion. */
   readonly defaultAgentMode: boolean
+  /** Managed-turn parameters; used whenever a chat runs in that mode. */
+  readonly agentMode: AgentModeSettings
 }
 
 /** A partial settings update; absent keys keep their stored value. */
@@ -79,6 +113,7 @@ export interface TavernSettingsPatch {
   readonly defaultResponseTokens?: number
   readonly streamReplies?: boolean
   readonly defaultAgentMode?: boolean
+  readonly agentMode?: AgentModeSettings
 }
 
 export interface StorageInfo {

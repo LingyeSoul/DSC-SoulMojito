@@ -1,6 +1,9 @@
+import { AGENT_TOOL_NAMES, type AgentToolName } from '@dsc/contracts'
+import type { TranslationKey } from '../../i18n/index.js'
 import { useTranslate } from '../../i18n/index.js'
 import { patchSettings, useChatStore } from '../../services/chat/store.js'
 import { NumberField } from '../base/NumberField.js'
+import { Select } from '../base/Select.js'
 import { TokenLengthField } from '../base/TokenLengthField.js'
 import { Toggle } from '../base/Toggle.js'
 import styles from './Settings.module.css'
@@ -13,6 +16,20 @@ const SCAN_DEPTH_MIN = 0
 const SCAN_DEPTH_MAX = 100
 const BUDGET_MIN = 1
 const BUDGET_MAX = 100
+const AGENT_TOOL_CALLS_MIN = 1
+const AGENT_TOOL_CALLS_MAX = 64
+
+const AGENT_TOOL_LABELS: Readonly<Record<AgentToolName, TranslationKey>> = {
+  tavern_character_get: 'agentToolCharacter',
+  tavern_lore_search: 'agentToolLore',
+  tavern_history_search: 'agentToolHistory',
+  variable_list: 'agentToolVariableList',
+  variable_get: 'agentToolVariableGet',
+  variable_set: 'agentToolVariableSet',
+  memory_search: 'agentToolMemorySearch',
+  memory_write: 'agentToolMemoryWrite',
+  data_bank_search: 'agentToolDataBank',
+}
 
 /** Defaults a chat uses when its preset sets no value of its own. */
 export const DefaultsSection = () => {
@@ -64,6 +81,66 @@ export const DefaultsSection = () => {
         disabled={false}
         testId="setting-default-agent-mode"
       />
+      <NumberField
+        value={settings.agentMode.maxToolCalls}
+        onChange={(value) =>
+          void patchSettings({
+            agentMode: {
+              ...settings.agentMode,
+              maxToolCalls: value ?? settings.agentMode.maxToolCalls,
+            },
+          })
+        }
+        label={t('defaultsAgentMaxToolCalls')}
+        hint={t('defaultsAgentMaxToolCallsHint')}
+        error={null}
+        min={AGENT_TOOL_CALLS_MIN}
+        max={AGENT_TOOL_CALLS_MAX}
+        step={1}
+        disabled={false}
+        testId="setting-agent-max-tool-calls"
+      />
+      <Select
+        value={settings.agentMode.toolExecution}
+        options={[
+          { value: 'sequential', label: t('defaultsAgentToolSequential') },
+          { value: 'parallel', label: t('defaultsAgentToolParallel') },
+        ]}
+        onChange={(toolExecution) =>
+          void patchSettings({ agentMode: { ...settings.agentMode, toolExecution } })
+        }
+        ariaLabel={t('defaultsAgentToolExecution')}
+        testId="setting-agent-tool-execution"
+      />
+      <h3 className={styles.inlineLabel}>{t('defaultsAgentTools')}</h3>
+      <p className={styles.inlineHint}>{t('defaultsAgentToolsHint')}</p>
+      {AGENT_TOOL_NAMES.map((name) => {
+        const enabled = settings.agentMode.tools.includes(name)
+        return (
+          <Toggle
+            key={name}
+            checked={enabled}
+            onChange={(checked) => {
+              const next = new Set(settings.agentMode.tools)
+              if (checked) {
+                next.add(name)
+              } else {
+                next.delete(name)
+              }
+              void patchSettings({
+                agentMode: {
+                  ...settings.agentMode,
+                  tools: AGENT_TOOL_NAMES.filter((candidate) => next.has(candidate)),
+                },
+              })
+            }}
+            label={t(AGENT_TOOL_LABELS[name])}
+            description={null}
+            disabled={false}
+            testId={`setting-agent-tool-${name}`}
+          />
+        )
+      })}
       <hr className={styles.divider} />
       <h3 className={styles.inlineLabel}>{t('defaultsWorldInfo')}</h3>
       <Toggle

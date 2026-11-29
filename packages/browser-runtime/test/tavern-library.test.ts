@@ -297,4 +297,68 @@ describe('library assets over RPC', () => {
       { id: 'set-1', name: 'Dice', enabled: true, isGlobal: true, automationId: '', commands: ['/echo 4'] },
     ])
   })
+
+  it('persists global and per-script variable tables', async () => {
+    const { rpc } = await createHarness()
+    const global = await rpc('script.variables.replace', {
+      scriptId: null,
+      variables: { hp: 12, name: 'Aria' },
+    })
+    expect(global.variables).toEqual({ hp: 12, name: 'Aria' })
+    const local = await rpc('script.variables.replace', {
+      scriptId: 'script-1',
+      variables: { seen: true },
+    })
+    expect(local.variables).toEqual({ seen: true })
+    expect(await rpc('script.variables', null)).toEqual({
+      globals: { hp: 12, name: 'Aria' },
+      locals: { 'script-1': { seen: true } },
+    })
+    // Runtime validation is the behavior under test, so the shape is cast past the contract.
+    const invalid = { bad: { nested: true } } as unknown as Readonly<Record<string, string>>
+    await expect(
+      rpc('script.variables.replace', { scriptId: null, variables: invalid })
+    ).rejects.toThrow(/variables\.bad/)
+  })
+
+  it('writes and patches a card script tree without disturbing the rest of the card', async () => {
+    const { rpc } = await createHarness()
+    await rpc('character.import', { bytes: new TextEncoder().encode(JSON.stringify(CARD)) })
+    const scripts = [
+      {
+        type: 'folder',
+        id: 'folder-1',
+        name: 'Folder',
+        scripts: [{ type: 'script', id: 'one', name: 'One', content: 'console.log(1)' }],
+      },
+    ]
+    const put = await rpc('character.scripts.put', { name: CARD.data.name, scripts })
+    expect(put.scripts).toEqual(scripts)
+
+    const patched = await rpc('character.scripts.patch', {
+      name: CARD.data.name,
+      scriptId: 'one',
+      patch: { info: 'edited', button: { buttons: [{ name: 'Go' }] } },
+    })
+    const folder = patched.scripts[0] as {
+      scripts: readonly { id: string; info: string; button: { buttons: { name: string }[] } }[]
+    }
+    expect(folder.scripts[0]).toMatchObject({
+      id: 'one',
+      info: 'edited',
+      button: { buttons: [{ name: 'Go' }] },
+    })
+
+    const raw = await rpc('character.raw', { name: CARD.data.name })
+    const data = raw.json['data'] as {
+      first_mes: string
+      extensions: { tavern_helper: { scripts: unknown[] } }
+    }
+    expect(data.first_mes).toBe(CARD.data.first_mes)
+    expect(data.extensions.tavern_helper.scripts).toEqual(patched.scripts)
+
+    await expect(
+      rpc('character.scripts.patch', { name: CARD.data.name, scriptId: 'missing', patch: { info: '' } })
+    ).rejects.toThrow(/no script with id/)
+  })
 })

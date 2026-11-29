@@ -10,8 +10,8 @@
 | P1 运行时地基 | 完成 | vendor 纯核心 + 哈希清单、OPFS、恢复、CAS、零 `node:` |
 | P2 pi 宿主适配 | 完成 | LLM、工具、prepareRequest、压缩写回、中止 / usage；Agent 托管模式已进入聊天主链路，工具步骤可观测 |
 | P3 Web 壳集成 | 完成 | chat-demo 壳经 `services/tavern/rpc.ts` 连接 Tavern worker；导入卡、创建聊天、流式回复、刷新恢复 |
-| P4 面板与资产 | 完成 | 资料库九个分区（角色、群组、世界书、预设、正则、人设、快捷回复、数据银行、备份）与设置分区都已接线；面板垫片仍未挂载 |
-| P5 ST 对齐 | 完成主链路 | swipe / regenerate / continue / impersonate / trigger、STscript（含 `/trigger <member>`、`/gen`、`/message`、`/emote`、`/inject`）、作者注释、提示词查看器、上下文压缩、切换开场白、群聊、美化前端、卡脚本运行器与 helper 桥、EJS 预览、MVU 确定性结算已接线 |
+| P4 面板与资产 | 完成 | 资料库九个分区（角色、群组、世界书、预设、正则、人设、快捷回复、数据银行、备份）与设置分区都已接线；面板垫片（ModuleLoader / slots / `--dsw-*`）已挂到界面五个槽位 |
+| P5 ST 对齐 | 完成主链路 | swipe / regenerate / continue / impersonate / trigger、STscript（含 `/trigger <member>`、`/gen`、`/message`、`/emote`、`/inject`）、作者注释、提示词查看器、上下文压缩、切换开场白、群聊、美化前端、卡脚本运行器与 helper 桥（读面 + 写面/GM 面）、EJS 预览、MVU 补丁/`$schema` 守卫/`$rules`/撤销与重试已接线 |
 | P6 硬化 | 部分 | parity、bundle、runtime 测试、三引擎 Playwright、密钥 origin 绑定、导入上限、错误边界已落地；vendor 内的 ReDoS 与模板沙箱、worker → 主线程消息校验、CSP 未做 |
 
 ## 2. 当前可运行界面
@@ -37,21 +37,21 @@
 | 检查 | 结果 |
 | --- | --- |
 | `pnpm typecheck` | contracts / browser-runtime / web / panel 全过 |
-| `pnpm --filter @dsc/browser-runtime test` | 29 个文件，192 个用例全过 |
+| `pnpm --filter @dsc/browser-runtime test` | 30 个文件，212 个用例全过 |
 | `pnpm test:parity` | 8 个用例全过 |
-| `pnpm --filter @dsc/panel test` | 4 个文件，28 个用例全过 |
+| `pnpm --filter @dsc/panel test` | 4 个文件，29 个用例全过 |
 | `pnpm build` | vendor + runtime + web 成功；产物只有 `index.html` 与 `spike.html`；唯一的警告来自 `pi-ai` 的动态 import（dev 与 production 各报一次） |
-| `pnpm check:node` | runtime worker 1 个文件、web 102 个文件零 `node:` |
-| `pnpm check:bundle` | 初始 JS `827,690` 字节（预算 `836,826`）；资料库九个分区已按需加载 |
-| Playwright Chromium | 42 条：41 通过、1 跳过（WebKit-only 用例）、0 失败 |
-| Playwright Firefox | 42 条：41 通过、1 跳过（WebKit-only 用例）、0 失败 |
-| Playwright WebKit | 42 条：4 通过、38 跳过、0 失败；OPFS 依赖用例按既有缺陷跳过，跳过不等于通过 |
+| `pnpm check:node` | runtime worker 1 个文件、web 103 个文件零 `node:` |
+| `pnpm check:bundle` | 初始 JS `835,407` 字节（预算 `836,826`）；资料库九个分区与面板宿主按需加载 |
+| Playwright Chromium | 44 条：43 通过、1 跳过（WebKit-only 用例）、0 失败 |
+| Playwright Firefox | 44 条：41 通过、1 跳过、2 条浏览器进程崩溃（`settings-tokens` / `startup-recovery`，两条单独重跑通过）、0 条产品断言失败 |
+| Playwright WebKit | 44 条：6 通过、38 跳过、0 失败；OPFS 依赖用例按既有缺陷跳过，跳过不等于通过 |
 
-- 本轮新增的端到端证据：`agent-mode.spec.ts`、`group-chat.spec.ts`、`data-bank.spec.ts`、`frontend-frame.spec.ts`、`card-scripts.spec.ts`、`card-scripts-bridge.spec.ts`、`panel-resize.spec.ts`、`quick-replies.spec.ts`、`preset-prompts.spec.ts`、`chat-session-controls.spec.ts`。
-- 运行时证据：`tavern-group.test.ts`（群聊 CRUD / 发言者策略 / nudge / managed 群聊 / 群内 STscript）、`agent-observability.test.ts`（工具步骤 / 变量 / 记忆注入）、`data-bank-rpc.test.ts`（导入 / 检索 / 附件 / 注入 / 工具）、`mvu.test.ts`（补丁 / 回执 / 并发 CAS / 展示策略）、`tavern-stscript.test.ts`（新命令与注入）、`managed-agent.test.ts`（托管模式与默认模式）。
+- 本轮新增的端到端证据：`panel-host.spec.ts`（真实 ModuleLoader 注册后五个槽位渲染）、`card-scripts-bridge.spec.ts`（写面探针保存脚本树与预设）、`agent-mode.spec.ts`、`group-chat.spec.ts`、`data-bank.spec.ts`、`frontend-frame.spec.ts`、`card-scripts.spec.ts`、`panel-resize.spec.ts`、`quick-replies.spec.ts`、`preset-prompts.spec.ts`、`chat-session-controls.spec.ts`。
+- 运行时证据：`mvu-guard.test.ts`（`$schema` clamp/step/enum/ro/structure、`$rules` 链式与失败隔离、撤销/重试/直写）、`tavern-library.test.ts`（脚本树写与节点补丁、脚本变量表）、`tavern-chat-actions.test.ts`（moveTo / rotate）、`managed-agent.test.ts`（托管参数持久化与工具预算）、`tavern-group.test.ts`、`agent-observability.test.ts`、`data-bank-rpc.test.ts`、`mvu.test.ts`、`tavern-stscript.test.ts`。
 - 做过变异验证的端到端用例：`provider-key.spec.ts` 的三条、`import-limits.spec.ts`、`streaming-runs.spec.ts`。
 - 错误边界没有写进仓库的测试：没有正当的触发条件，不想为此在产品代码里留后门。它用临时故障注入在真实浏览器里验证过 24 项检查，注入随后全部移除。
-- WebKit 的 38 条跳过里，绝大多数是依赖 OPFS 的用例；4 条通过的是壳挂载、折叠侧栏与 WebKit OPFS 显式报错路径。跳过不等于通过。
+- WebKit 的 38 条跳过里，绝大多数是依赖 OPFS 的用例；6 条通过的是壳挂载、折叠侧栏、WebKit OPFS 显式报错、面板垫片与设置 token 校验。跳过不等于通过。
 - 早先的独立代码审查报出 15 条：P0 0、P1 1、P2 7、P3 7，其中 14 条核实后已修，1 条（开始界面出错时只有重新加载）记为已知限制。
 
 ## 4. 与设计文档的偏离
@@ -63,7 +63,6 @@
 | 密钥与设置存储 | IndexedDB | localStorage（`soulmojito:*`），沿用 chat-demo 的机制 |
 | EJS 模板 | v1 不执行 | v1 执行：预设模板经 `new Function` 在 worker 内运行 |
 | CSP | 默认只允许自身脚本与样式 | 没有宿主 CSP；美化前端 iframe 自带 CSP |
-| 面板垫片 | 挂载到界面 | `packages/panel` 实现并有测试，未挂载 |
 | 数据银行 | 远程 embedding | 仅词法检索；向量检索按用户要求暂缓 |
 | IM | 非目标 | 按用户要求暂缓 |
 
@@ -71,6 +70,6 @@
 
 ## 5. 结论
 
-主链路与 ST 兼容主能力已闭环：角色卡、世界书、预设、正则、人设、群聊、数据银行、聊天、备份、设置、Agent 托管模式与工具、美化前端在三引擎上都有当前证据，WebKit 缺 OPFS 时显式报错。
+主链路与 ST 兼容主能力已闭环：角色卡、世界书、预设、正则、人设、群聊、数据银行、聊天、备份、设置、Agent 托管模式与可配置工具预算、美化前端、JSR 写面/GM 面、MVU 守卫/规则/撤销与重试、面板宿主垫片在三引擎上都有当前证据，WebKit 缺 OPFS 时显式报错。
 
-仍未迁移：小说 / 写卡工作台 / 剧本游玩 / 游戏 / Mods、JSR TavernHelper 的写面/GM 面、MVU 的 `$schema`/`$rules` 守卫与 undo/retry、面板垫片挂载、向量与本地 embedding、IM。它们不阻塞当前角色扮演主链路，但不应被写成已完成。
+仍未迁移：小说 / 写卡工作台 / 剧本游玩 / 游戏 / Mods、向量与本地 embedding、IM。它们不阻塞当前角色扮演主链路，但不应被写成已完成。

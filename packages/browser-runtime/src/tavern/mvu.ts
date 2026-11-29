@@ -18,21 +18,36 @@
  * (`initialized_lorebooks` + stat skeleton), an undeclared card is settled as
  * written.
  *
- * Deliberately out of this first slice:
- * - `$schema` / `$rules` guard and rule passes (`mvu-guard.ts` / `mvu-rules.ts`):
- *   the patch is applied as written, without clamping readonly fields, enum
- *   checks or card-declared rules. `diffMvuVariables` still excludes the two
- *   control subtrees, so receipts never present them as story variables.
+ * The settlement runs the card-declared guard and rule phase before the diff:
+ * `$schema` structure/type/enum/range/step/read-only checks live in
+ * `mvu-guard.ts`, and `$rules` conditional writes live in `mvu-rules.ts`.
+ * Receipts keep the leaf diff, guard/rule notes and failures; the newest valid
+ * receipt can be undone, and a stored reply's patch can be retried, both through
+ * the RPC layer.
+ *
+ * Still out of scope:
  * - Card script execution: detection only looks for the declarations
  *   (MagVarUpdate / registerMvuSchema / `<UpdateVariable>`), it does not run
  *   the card's MVU runtime.
- * - Receipt undo / swipe re-settlement / retry endpoints: receipts are recorded
- *   for inspection, not yet replayed.
+ * - Swipe re-settlement: undo/retry act on the stored receipt and message text;
+ *   switching a swipe does not re-run a settlement.
  */
 
 import type { CharacterCardIR } from '@dsh-soulmojito/format'
+import {
+  type MvuJsonObject,
+  getMvuTreePath,
+  guardMvuWrite,
+  isMvuPlainObject,
+  mvuGuardSchemaFor,
+  mvuValuesEqual,
+  readMvuSchema,
+  stripMvuControl,
+} from './mvu-guard.js'
+import { applyMvuRules, mergeMvuRuleNotes } from './mvu-rules.js'
 
-export type MvuJsonObject = Record<string, unknown>
+export type { MvuJsonObject }
+export { mvuValuesEqual }
 
 /** One leaf-level change; an absent side means the path was added or removed. */
 export interface MvuVariableChange {
@@ -55,6 +70,8 @@ export interface MvuReceipt {
   readonly status: MvuReceiptStatus
   readonly changes: readonly MvuVariableChange[]
   readonly failures: readonly string[]
+  /** Set when the settlement was undone; the receipt stays in the ring as history. */
+  readonly undoneAt?: string
 }
 
 export interface MvuPatchParse {
@@ -78,6 +95,8 @@ export interface MvuSettlementInput {
   readonly turnKey: string
   readonly at: string
   readonly receipts: readonly MvuReceipt[]
+  /** `chat_metadata.initial_variables`: the world-book `[InitialVariables]` fallback for `$schema` / `$rules`. */
+  readonly initialVariables?: unknown
 }
 
 export interface MvuSettlement {
@@ -106,26 +125,6 @@ const isRecord = (value: unknown): value is MvuJsonObject =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const plainObject = (value: unknown): MvuJsonObject | undefined => (isRecord(value) ? value : undefined)
-
-/** JSON deep equality with the same semantics as upstream `mvuValuesEqual`. */
-export const mvuValuesEqual = (left: unknown, right: unknown): boolean => {
-  if (left === right) {
-    return true
-  }
-  if (Array.isArray(left) && Array.isArray(right)) {
-    return left.length === right.length && left.every((item, index) => mvuValuesEqual(item, right[index]))
-  }
-  if (isRecord(left) && isRecord(right)) {
-    const keys = new Set([...Object.keys(left), ...Object.keys(right)])
-    for (const key of keys) {
-      if (!mvuValuesEqual(left[key], right[key])) {
-        return false
-      }
-    }
-    return true
-  }
-  return false
-}
 
 /* ----------------------------- card declarations ---------------------------- */
 
@@ -650,24 +649,6 @@ export const applyMvuPatch = (root: MvuJsonObject, ops: readonly unknown[]): Mvu
 
 /* ----------------------------- diff and receipts ---------------------------- */
 
-/** Root control subtrees are contracts, not story variables; receipts exclude them. */
-const stripControl = (tree: MvuJsonObject): MvuJsonObject => {
-  if (!('$schema' in tree || '$rules' in tree)) {
-    return tree
-  }
-  const out: MvuJsonObject = {}
-  for (const [key, value] of Object.entries(tree)) {
-    if (key === '$schema' && isRecord(value)) {
-      continue
-    }
-    if (key === '$rules' && Array.isArray(value)) {
-      continue
-    }
-    out[key] = value
-  }
-  return out
-}
-
 /**
  * Leaf-level diff: both sides plain objects recurse, arrays compare as whole
  * values, and a change is `{ name, before?, after? }` with the absent side
@@ -702,7 +683,7 @@ export const diffMvuVariables = (
       changes.push(change)
     }
   }
-  walk('', stripControl(before), stripControl(after))
+  walk('', stripMvuControl(before), stripMvuControl(after))
   return changes.sort((left, right) => left.name.localeCompare(right.name))
 }
 
@@ -736,6 +717,7 @@ const readReceipt = (record: MvuJsonObject): MvuReceipt | undefined => {
     status,
     changes: parsedChanges,
     failures: Array.isArray(failures) ? failures.filter((item): item is string => typeof item === 'string') : [],
+    ...(typeof record['undoneAt'] === 'string' ? { undoneAt: record['undoneAt'] } : {}),
   }
 }
 
@@ -775,7 +757,114 @@ export const withMvuReceipts = (
   return { ...mvu, receipts }
 }
 
+/** Attach a guard/rule note to the diff entries it explains. */
+const withMvuNotes = (
+  changes: readonly MvuVariableChange[],
+  notes: Readonly<Record<string, string>>
+): MvuVariableChange[] =>
+  changes.map((change) => {
+    const note = notes[change.name]
+    return note === undefined ? change : { ...change, reason: note }
+  })
+
 /* ------------------------------- settlement -------------------------------- */
+
+const setMvuTreePath = (tree: MvuJsonObject, path: string, value: unknown): void => {
+  const segments = path.split('.')
+  const leaf = segments.pop()!
+  let cursor: MvuJsonObject = tree
+  for (const segment of segments) {
+    const next = cursor[segment]
+    if (next === null || typeof next !== 'object' || Array.isArray(next)) {
+      cursor[segment] = {}
+    }
+    cursor = cursor[segment] as MvuJsonObject
+  }
+  cursor[leaf] = value
+}
+
+/** Roll one rejected write back to the baseline, pruning intermediates the baseline did not have. */
+const revertMvuTreePath = (tree: MvuJsonObject, path: string, before: MvuJsonObject): void => {
+  const beforeValue = getMvuTreePath(before, path)
+  if (beforeValue !== undefined) {
+    setMvuTreePath(tree, path, structuredClone(beforeValue))
+    return
+  }
+  const segments = path.split('.')
+  const leaf = segments.pop()!
+  const parent = getMvuTreePath(tree, segments.join('.'))
+  if (isMvuPlainObject(parent)) {
+    delete parent[leaf]
+  }
+  while (segments.length > 0) {
+    const pathSoFar = segments.join('.')
+    const node = getMvuTreePath(tree, pathSoFar)
+    if (!isMvuPlainObject(node) || Object.keys(node).length > 0) {
+      break
+    }
+    if (getMvuTreePath(before, pathSoFar) !== undefined) {
+      break
+    }
+    const popped = segments.pop()!
+    const upper: unknown = segments.length > 0 ? getMvuTreePath(tree, segments.join('.')) : tree
+    if (!isMvuPlainObject(upper)) {
+      break
+    }
+    delete upper[popped]
+  }
+}
+
+export interface MvuGuardPassResult {
+  readonly variables: MvuJsonObject
+  readonly failures: readonly string[]
+  readonly notes: Readonly<Record<string, string>>
+}
+
+/**
+ * The `$schema` guard pass shared by settlement and direct `Mvu.replaceMvuData`.
+ * The schema comes from the baseline, so one patch can never rewrite the guard
+ * it is judged by. Rejected writes roll back to the baseline; clamp/step writes
+ * land with a note the receipt carries as `reason`.
+ */
+export const applyMvuGuardPass = (input: {
+  readonly before: MvuJsonObject
+  readonly after: MvuJsonObject
+  readonly card: unknown
+  readonly initialVariables: unknown
+}): MvuGuardPassResult => {
+  const variables = structuredClone(input.after)
+  const failures: string[] = []
+  const notes: Record<string, string> = {}
+  const schema = mvuGuardSchemaFor(readMvuSchema(input.before, input.card, input.initialVariables))
+  if (schema === undefined) {
+    return { variables, failures, notes }
+  }
+  if (!mvuValuesEqual(input.before['$schema'], variables['$schema'])) {
+    if (input.before['$schema'] !== undefined) {
+      variables['$schema'] = structuredClone(input.before['$schema'])
+    } else {
+      delete variables['$schema']
+    }
+    failures.push('$schema: guard readonly: the schema subtree is card-declared and cannot be settled')
+  }
+  for (const change of diffMvuVariables(input.before, variables)) {
+    const current = getMvuTreePath(input.before, change.name)
+    const value = 'after' in change ? change.after : undefined
+    const result = guardMvuWrite(schema, change.name, value, current)
+    if (!result.ok) {
+      revertMvuTreePath(variables, change.name, input.before)
+      failures.push(`${change.name}: guard ${result.kind}: ${result.reason}`)
+      continue
+    }
+    if (result.note !== undefined) {
+      notes[change.name] = result.note
+    }
+    if (value !== undefined && !mvuValuesEqual(result.value, value)) {
+      setMvuTreePath(variables, change.name, result.value)
+    }
+  }
+  return { variables, failures, notes }
+}
 
 /** Upstream seed: mark the lorebooks initialized and give the stat tree a skeleton. */
 export const seedMvuVariables = (variables: MvuJsonObject): MvuJsonObject => {
@@ -815,7 +904,6 @@ export const settleMvuReply = (input: MvuSettlementInput): MvuSettlement => {
     // undeclared card is settled as written, without inventing MVU bookkeeping.
     const declared = cardDeclaresMvu(input.card)
     const seeded = declared ? seedMvuVariables(structuredClone(variables)) : structuredClone(variables)
-    const before = structuredClone(seeded)
     const previous = plainObject(seeded['stat_data']) ?? {}
     let stat = structuredClone(previous)
     const failures: string[] = []
@@ -826,13 +914,34 @@ export const settleMvuReply = (input: MvuSettlementInput): MvuSettlement => {
       stat = application.value
       failures.push(...application.failures)
     }
-    const next: MvuJsonObject = {
+    // Guard and rules judge the tree exactly as the patch left it; the
+    // bookkeeping keys are added afterward so they never look like story writes.
+    const candidate: MvuJsonObject = {
       ...seeded,
-      previous_stat_data: structuredClone(previous),
       stat_data: stat,
       ...(declared ? { initialized_lorebooks: true } : {}),
     }
-    const changes = diffMvuVariables(before, next)
+    const guarded = applyMvuGuardPass({
+      before: seeded,
+      after: candidate,
+      card: input.card,
+      initialVariables: input.initialVariables ?? null,
+    })
+    failures.push(...guarded.failures)
+    const ruled = applyMvuRules({
+      before: seeded,
+      after: guarded.variables,
+      card: input.card,
+      initialVariables: input.initialVariables ?? null,
+    })
+    failures.push(...ruled.failures)
+    const notes = mergeMvuRuleNotes(guarded.notes, ruled.notes)
+    const next: MvuJsonObject = {
+      ...ruled.variables,
+      previous_stat_data: structuredClone(previous),
+      ...(declared ? { initialized_lorebooks: true } : {}),
+    }
+    const changes = withMvuNotes(diffMvuVariables(seeded, next), notes)
     const receipt: MvuReceipt = {
       at: input.at,
       turnKey: input.turnKey,
@@ -849,6 +958,273 @@ export const settleMvuReply = (input: MvuSettlementInput): MvuSettlement => {
   } catch {
     // A settlement mishap must never cost the reply or overwrite the stored tree.
     return { variables, receipts: input.receipts, receipt: null, failures: [] }
+  }
+}
+
+/* ------------------------------ undo / retry ------------------------------- */
+
+export type MvuUndoErrorCode = 'no-valid-receipt' | 'incomplete-receipt' | 'undo-rejected' | 'no-patch'
+
+/** A refused undo/retry; the message lists every path that failed screening. */
+export class MvuUndoError extends Error {
+  readonly code: MvuUndoErrorCode
+
+  constructor(code: MvuUndoErrorCode, message: string) {
+    super(message)
+    this.name = 'MvuUndoError'
+    this.code = code
+  }
+}
+
+export interface MvuUndoRestore {
+  readonly path: string
+  /** Absent means the key was added by the settlement and undo deletes it. */
+  readonly value?: unknown
+}
+
+export interface MvuUndoTarget {
+  readonly index: number
+  readonly receipt: MvuReceipt
+}
+
+/** Newest receipt that has not been undone; the undo chain is strictly newest-first. */
+export const latestValidMvuReceipt = (receipts: readonly MvuReceipt[]): MvuUndoTarget | undefined => {
+  // The browser ring is stored newest-first (appendMvuReceipt prepends).
+  for (let index = 0; index < receipts.length; index += 1) {
+    const receipt = receipts[index]!
+    if (receipt.undoneAt === undefined) {
+      return { index, receipt }
+    }
+  }
+  return undefined
+}
+
+const refuseUndo = (target: MvuUndoTarget | undefined, receipts: readonly MvuReceipt[]): MvuUndoTarget => {
+  if (target !== undefined) {
+    return target
+  }
+  if (receipts.length > 0) {
+    throw new MvuUndoError(
+      'no-valid-receipt',
+      `all ${receipts.length} settlement receipts in this chat have been undone; nothing valid is left to undo`
+    )
+  }
+  throw new MvuUndoError('no-valid-receipt', 'no MVU settlement receipt in this chat to undo')
+}
+
+/** Receipt → restore plan; incomplete change data is refused instead of guessed. */
+export const planMvuUndoRestores = (receipt: MvuReceipt): MvuUndoRestore[] => {
+  if (receipt.status === 'updated' && receipt.changes.length === 0) {
+    throw new MvuUndoError(
+      'incomplete-receipt',
+      `receipt ${receipt.turnKey} claims status 'updated' but records no change data; the receipt data is incomplete and cannot be undone`
+    )
+  }
+  const restores: MvuUndoRestore[] = []
+  for (const change of receipt.changes) {
+    if (!('before' in change) && !('after' in change)) {
+      throw new MvuUndoError(
+        'incomplete-receipt',
+        `receipt change '${change.name}' records neither a before nor an after value; the receipt data is incomplete and cannot be undone`
+      )
+    }
+    restores.push({ path: change.name, ...('before' in change ? { value: change.before } : {}) })
+  }
+  return restores
+}
+
+const formatRestoreValue = (value: unknown): string => {
+  const text = (() => {
+    try {
+      return JSON.stringify(value) ?? String(value)
+    } catch {
+      return String(value)
+    }
+  })()
+  return text.length > 80 ? `${text.slice(0, 79)}…` : text
+}
+
+const forbiddenSegment = (segment: string): boolean =>
+  segment === '__proto__' || segment === 'prototype' || segment === 'constructor'
+
+/**
+ * Screen the restore plan against the current schema. A restored history value
+ * must pass unchanged; a schema that now clamps or rejects it fails the whole
+ * undo instead of writing an adjusted value.
+ */
+export const screenMvuUndoRestores = (
+  schema: unknown,
+  restores: readonly MvuUndoRestore[],
+  currentOf: (path: string) => unknown
+): void => {
+  const failures: string[] = []
+  for (const restore of restores) {
+    const segments = restore.path.split('.')
+    if (segments.some(forbiddenSegment)) {
+      failures.push(`${restore.path}: forbidden segment`)
+      continue
+    }
+    if (segments.some((segment) => segment === '$schema' || segment === '$rules')) {
+      failures.push(`${restore.path}: guard readonly: the control subtrees cannot be restored into`)
+      continue
+    }
+    if (schema === undefined) {
+      continue
+    }
+    const value = 'value' in restore ? restore.value : undefined
+    const result = guardMvuWrite(schema, restore.path, value, currentOf(restore.path))
+    if (!result.ok) {
+      failures.push(`${restore.path}: guard ${result.kind}: ${result.reason}`)
+      continue
+    }
+    if (!mvuValuesEqual(result.value, value)) {
+      failures.push(
+        `${restore.path}: guard would adjust the restored value ${formatRestoreValue(value)} to ${formatRestoreValue(result.value)} ($schema changed since the settlement); refusing to undo with anything other than the recorded before value`
+      )
+    }
+  }
+  if (failures.length > 0) {
+    throw new MvuUndoError('undo-rejected', failures.join('; '))
+  }
+}
+
+/** Write the restore plan into a tree, using a pseudo-baseline for absent values. */
+export const applyMvuUndoRestores = (tree: MvuJsonObject, restores: readonly MvuUndoRestore[]): void => {
+  const before: MvuJsonObject = {}
+  for (const restore of restores) {
+    if ('value' in restore) {
+      setMvuTreePath(before, restore.path, structuredClone(restore.value))
+    }
+  }
+  for (const restore of restores) {
+    revertMvuTreePath(tree, restore.path, before)
+  }
+}
+
+export interface MvuUndoSettlement {
+  readonly variables: MvuJsonObject
+  readonly receipts: readonly MvuReceipt[]
+  readonly receipt: MvuReceipt
+  readonly restored: readonly MvuUndoRestore[]
+}
+
+/**
+ * Undo the newest valid settlement. Every change is restored to its before
+ * value (a key the settlement added is deleted); the receipt stays in the ring
+ * marked `undoneAt` so the next-newest becomes the chain head.
+ */
+export const undoMvuSettlement = (input: {
+  readonly variables: unknown
+  readonly receipts: readonly MvuReceipt[]
+  readonly card: CharacterCardIR | undefined
+  readonly initialVariables?: unknown
+  readonly at: string
+}): MvuUndoSettlement => {
+  const target = refuseUndo(latestValidMvuReceipt(input.receipts), input.receipts)
+  const restores = planMvuUndoRestores(target.receipt)
+  const variables = structuredClone(plainObject(input.variables) ?? {})
+  const schema = mvuGuardSchemaFor(
+    readMvuSchema(variables, input.card, input.initialVariables ?? null)
+  )
+  screenMvuUndoRestores(schema, restores, (path) => getMvuTreePath(variables, path))
+  applyMvuUndoRestores(variables, restores)
+  const receipts = input.receipts.map((receipt, index) =>
+    index === target.index ? { ...receipt, undoneAt: input.at } : receipt
+  )
+  return {
+    variables,
+    receipts,
+    receipt: receipts[target.index]!,
+    restored: restores,
+  }
+}
+
+export interface MvuRetryInput extends MvuSettlementInput {
+  /** Message index whose stored text is re-settled; the caller resolves defaults. */
+  readonly messageIndex: number
+}
+
+/**
+ * Re-run one stored reply's patch against the current variables. Retry is a new
+ * settlement (a new receipt with the message's turn key), not an in-place edit
+ * of the old one.
+ */
+export const retryMvuSettlement = (input: MvuRetryInput): MvuSettlement => {
+  const settlement = settleMvuReply(input)
+  if (settlement.receipt === null) {
+    throw new MvuUndoError(
+      'no-patch',
+      `message ${input.messageIndex} carries no readable <UpdateVariable> patch to retry`
+    )
+  }
+  return settlement
+}
+
+/* ---------------------------- direct replacement --------------------------- */
+
+export interface MvuReplacement {
+  readonly variables: MvuJsonObject
+  readonly receipts: readonly MvuReceipt[]
+  readonly receipt: MvuReceipt
+  readonly failures: readonly string[]
+}
+
+/**
+ * Apply a whole `stat_data` replacement (the JSR `Mvu.replaceMvuData` path).
+ * The direct write goes through the same guard and rule phases as a patch, so a
+ * card frontend cannot bypass the schema.
+ */
+export const replaceMvuVariables = (input: {
+  readonly statData: unknown
+  readonly variables: unknown
+  readonly receipts: readonly MvuReceipt[]
+  readonly card: CharacterCardIR | undefined
+  readonly initialVariables?: unknown
+  readonly turnKey: string
+  readonly at: string
+}): MvuReplacement => {
+  const statData = plainObject(input.statData)
+  if (statData === undefined) {
+    throw new Error('Mvu.replaceMvuData expects stat_data to be an object')
+  }
+  const before = structuredClone(plainObject(input.variables) ?? {})
+  const previous = plainObject(before['stat_data']) ?? {}
+  const candidate: MvuJsonObject = {
+    ...before,
+    stat_data: structuredClone(statData),
+  }
+  const guarded = applyMvuGuardPass({
+    before,
+    after: candidate,
+    card: input.card,
+    initialVariables: input.initialVariables ?? null,
+  })
+  const failures = [...guarded.failures]
+  const ruled = applyMvuRules({
+    before,
+    after: guarded.variables,
+    card: input.card,
+    initialVariables: input.initialVariables ?? null,
+  })
+  failures.push(...ruled.failures)
+  const notes = mergeMvuRuleNotes(guarded.notes, ruled.notes)
+  const variables: MvuJsonObject = {
+    ...ruled.variables,
+    previous_stat_data: structuredClone(previous),
+  }
+  const changes = withMvuNotes(diffMvuVariables(before, variables), notes)
+  const receipt: MvuReceipt = {
+    at: input.at,
+    turnKey: input.turnKey,
+    status: failures.length > 0 ? 'failed' : changes.length > 0 ? 'updated' : 'unchanged',
+    changes,
+    failures,
+  }
+  return {
+    variables,
+    receipts: appendMvuReceipt(input.receipts, receipt),
+    receipt,
+    failures,
   }
 }
 

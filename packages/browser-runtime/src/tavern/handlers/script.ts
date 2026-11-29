@@ -3,10 +3,11 @@
  * requests proxied through the worker, and EJS template rendering.
  */
 
-import type { AgentProvider, TavernParams } from '@dsc/contracts'
+import type { AgentProvider, ChatVariableValue, TavernParams } from '@dsc/contracts'
 import { isRecord } from '@dsc/contracts'
 import type { Decoder } from '../../protocol/decode.js'
-import { decode, nonEmptyString, object, rawObject, string } from '../../protocol/decode.js'
+import { DecodeError, decode, nonEmptyString, nullable, object, rawObject, string } from '../../protocol/decode.js'
+import { readTavernState, updateTavernState } from '../state.js'
 import { renderChatTemplate } from '../../template/render.js'
 import { streamChatCompletion } from '../generate.js'
 import { abortScriptGeneration, registerScriptGeneration, releaseScriptGeneration } from '../script-generations.js'
@@ -37,6 +38,27 @@ const generateSchema: Decoder<TavernParams<'script.generate'>> = object({
 
 const scriptAbortSchema: Decoder<TavernParams<'script.abort'>> = object({
   generationId: nonEmptyString,
+})
+
+const variableMapSchema: Decoder<Readonly<Record<string, ChatVariableValue>>> = {
+  read: (input, path) => {
+    if (!isRecord(input)) {
+      throw new DecodeError(path, 'an object of string, number or boolean variables')
+    }
+    const variables: Record<string, ChatVariableValue> = {}
+    for (const [name, entry] of Object.entries(input)) {
+      if (typeof entry !== 'string' && typeof entry !== 'number' && typeof entry !== 'boolean') {
+        throw new DecodeError(`${path}.${name}`, 'a string, number or boolean')
+      }
+      variables[name] = entry
+    }
+    return variables
+  },
+}
+
+const scriptVariablesSchema: Decoder<TavernParams<'script.variables.replace'>> = object({
+  scriptId: nullable(nonEmptyString),
+  variables: variableMapSchema,
 })
 
 interface ScriptMessage {
@@ -121,5 +143,18 @@ export const scriptHandlers: TavernHandlerTable = {
   'script.slash': async (ctx, params, deps) => {
     const { command, character, chatId } = decode(params, slashSchema, 'script.slash.params')
     return runTavernScript({ ctx, character, chatId, logger: deps.logger }, command)
+  },
+  'script.variables': async (ctx) => {
+    const state = await readTavernState(ctx)
+    return { globals: state.scriptGlobals, locals: state.scriptLocals }
+  },
+  'script.variables.replace': async (ctx, params) => {
+    const { scriptId, variables } = decode(params, scriptVariablesSchema, 'script.variables.replace.params')
+    await updateTavernState(ctx, (state) =>
+      scriptId === null
+        ? { ...state, scriptGlobals: variables }
+        : { ...state, scriptLocals: { ...state.scriptLocals, [scriptId]: variables } }
+    )
+    return { variables }
   },
 }

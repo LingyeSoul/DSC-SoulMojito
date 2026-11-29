@@ -136,6 +136,16 @@ export const setChatVariables = (
 export const setChatMemories = (memories: readonly ChatMemoryView[]): Promise<boolean> =>
   mutateChat('actionSaveContext', (target) => tavernRpc.call('chat.memories', { ...target, memories }))
 
+/** Restores the newest un-undone MVU settlement to its before values. */
+export const undoMvuSettlement = (): Promise<boolean> =>
+  mutateChat('actionUpdateMessage', (target) => tavernRpc.call('chat.mvuUndo', target))
+
+/** Re-settles the last assistant reply's variable patch against the current tree. */
+export const retryMvuSettlement = (): Promise<boolean> =>
+  mutateChat('actionUpdateMessage', (target) =>
+    tavernRpc.call('chat.mvuRetry', { ...target, messageIndex: null })
+  )
+
 /** Replaces everything but the latest messages with a summary stored on the chat. */
 export const compactChat = async (): Promise<boolean> => {
   const target = getOpenTarget()

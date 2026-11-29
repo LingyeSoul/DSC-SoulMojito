@@ -4,8 +4,18 @@
 
 import type { TavernParams } from '@dsc/contracts'
 import type { Decoder } from '../../protocol/decode.js'
-import { boolean, decode, nonEmptyString, nullable, integer, object, string } from '../../protocol/decode.js'
-import { deleteMessage, editMessage, setMessageHidden, moveMessage } from '../chat-actions.js'
+import { boolean, decode, nonEmptyString, nullable, integer, object, rawObject, string } from '../../protocol/decode.js'
+import { deleteMessage, editMessage, setMessageHidden, moveMessage, moveMessageTo, rotateMessages, mutateChatLog } from '../chat-actions.js'
+import { isMvuPlainObject } from '../mvu-guard.js'
+import {
+  type MvuJsonObject,
+  type MvuReceipt,
+  mvuReceiptsOf,
+  replaceMvuVariables,
+  retryMvuSettlement,
+  undoMvuSettlement,
+  withMvuReceipts,
+} from '../mvu.js'
 import { readTavernState } from '../state.js'
 import { appendMessage, readCharacter, readChat } from '../store.js'
 import { chatGroupSnapshotOf } from '../views.js'
@@ -28,6 +38,73 @@ const addSchema: Decoder<TavernParams<'message.add'>> = object({
   isUser: boolean,
   isSystem: boolean,
 })
+
+const chatTargetSchema: Decoder<{ readonly character: string; readonly chatId: string }> = object({
+  character: nonEmptyString,
+  chatId: nonEmptyString,
+})
+
+const mvuRetrySchema: Decoder<TavernParams<'chat.mvuRetry'>> = object({
+  character: nonEmptyString,
+  chatId: nonEmptyString,
+  messageIndex: nullable(integer(0, null)),
+})
+
+const mvuReplaceSchema: Decoder<TavernParams<'chat.mvuReplace'>> = object({
+  character: nonEmptyString,
+  chatId: nonEmptyString,
+  statData: rawObject,
+})
+
+const moveToSchema: Decoder<TavernParams<'message.moveTo'>> = object({
+  character: nonEmptyString,
+  chatId: nonEmptyString,
+  messageIndex: integer(0, null),
+  targetIndex: integer(null, null),
+})
+
+const rotateSchema: Decoder<TavernParams<'chat.rotateMessages'>> = object({
+  character: nonEmptyString,
+  chatId: nonEmptyString,
+  begin: integer(null, null),
+  middle: integer(null, null),
+  end: integer(null, null),
+})
+
+/** `chat_metadata` after an MVU write: the tree is dropped when empty, the ring keeps other mvu fields. */
+const mvuMetadataOf = (
+  metadata: Readonly<Record<string, unknown>>,
+  variables: MvuJsonObject,
+  receipts: readonly MvuReceipt[]
+): Record<string, unknown> => {
+  const next: Record<string, unknown> = { ...metadata, mvu: withMvuReceipts(metadata, receipts) }
+  if (Object.keys(variables).length === 0) {
+    delete next['variables']
+  } else {
+    next['variables'] = variables
+  }
+  return next
+}
+
+/** The message index a retry re-settles: the explicit one, else the last assistant floor. */
+const retryTargetOf = (
+  messages: readonly { readonly is_user: boolean; readonly is_system: boolean }[],
+  requested: number | null
+): number => {
+  if (requested !== null) {
+    if (messages[requested] === undefined) {
+      throw new Error(`message index ${requested} is out of range (0..${messages.length - 1})`)
+    }
+    return requested
+  }
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index]!
+    if (!message.is_user && !message.is_system) {
+      return index
+    }
+  }
+  throw new Error('MVU retry needs an assistant reply in this chat')
+}
 
 export const messageHandlers: TavernHandlerTable = {
   'message.edit': async (ctx, params, deps) => {
@@ -54,6 +131,16 @@ export const messageHandlers: TavernHandlerTable = {
     const log = await moveMessage(ctx, character, chatId, messageIndex, delta)
     return storedChatView(deps.logger, ctx, character, chatId, log)
   },
+  'message.moveTo': async (ctx, params, deps) => {
+    const { character, chatId, messageIndex, targetIndex } = decode(params, moveToSchema, 'message.moveTo.params')
+    const log = await moveMessageTo(ctx, character, chatId, messageIndex, targetIndex)
+    return storedChatView(deps.logger, ctx, character, chatId, log)
+  },
+  'chat.rotateMessages': async (ctx, params, deps) => {
+    const { character, chatId, begin, middle, end } = decode(params, rotateSchema, 'chat.rotateMessages.params')
+    const log = await rotateMessages(ctx, character, chatId, begin, middle, end)
+    return storedChatView(deps.logger, ctx, character, chatId, log)
+  },
   'message.add': async (ctx, params, deps) => {
     const { character, chatId, text, isUser, isSystem } = decode(params, addSchema, 'message.add.params')
     if (isUser && isSystem) {
@@ -73,6 +160,88 @@ export const messageHandlers: TavernHandlerTable = {
       isSystem,
       userName: state.userName,
       characterName,
+    })
+    return storedChatView(deps.logger, ctx, character, chatId, log)
+  },
+  'chat.variableTree': async (ctx, params) => {
+    const { character, chatId } = decode(params, chatTargetSchema, 'chat.variableTree.params')
+    const log = await readChat(ctx, character, chatId)
+    const variables = log.header.chat_metadata['variables']
+    return { variables: isMvuPlainObject(variables) ? variables : {} }
+  },
+  'chat.mvuReplace': async (ctx, params, deps) => {
+    const { character, chatId, statData } = decode(params, mvuReplaceSchema, 'chat.mvuReplace.params')
+    const { card } = await readCharacter(ctx, character)
+    let guarded: Readonly<Record<string, unknown>> = statData
+    const log = await mutateChatLog(ctx, character, chatId, (current) => {
+      const metadata = current.header.chat_metadata
+      const replacement = replaceMvuVariables({
+        statData,
+        variables: metadata['variables'],
+        receipts: mvuReceiptsOf(metadata),
+        card,
+        initialVariables: metadata['initial_variables'],
+        turnKey: String(current.messages.length - 1),
+        at: new Date().toISOString(),
+      })
+      const stat = replacement.variables['stat_data']
+      guarded = isMvuPlainObject(stat) ? stat : {}
+      return {
+        header: {
+          ...current.header,
+          chat_metadata: mvuMetadataOf(metadata, replacement.variables, replacement.receipts),
+        },
+        messages: current.messages,
+      }
+    })
+    return { chat: await storedChatView(deps.logger, ctx, character, chatId, log), statData: guarded }
+  },
+  'chat.mvuUndo': async (ctx, params, deps) => {
+    const { character, chatId } = decode(params, chatTargetSchema, 'chat.mvuUndo.params')
+    const { card } = await readCharacter(ctx, character)
+    const log = await mutateChatLog(ctx, character, chatId, (current) => {
+      const metadata = current.header.chat_metadata
+      const settlement = undoMvuSettlement({
+        variables: metadata['variables'],
+        receipts: mvuReceiptsOf(metadata),
+        card,
+        initialVariables: metadata['initial_variables'],
+        at: new Date().toISOString(),
+      })
+      return {
+        header: {
+          ...current.header,
+          chat_metadata: mvuMetadataOf(metadata, settlement.variables, settlement.receipts),
+        },
+        messages: current.messages,
+      }
+    })
+    return storedChatView(deps.logger, ctx, character, chatId, log)
+  },
+  'chat.mvuRetry': async (ctx, params, deps) => {
+    const { character, chatId, messageIndex } = decode(params, mvuRetrySchema, 'chat.mvuRetry.params')
+    const { card } = await readCharacter(ctx, character)
+    const log = await mutateChatLog(ctx, character, chatId, (current) => {
+      const metadata = current.header.chat_metadata
+      const index = retryTargetOf(current.messages, messageIndex)
+      const message = current.messages[index]!
+      const settlement = retryMvuSettlement({
+        text: message.mes,
+        variables: metadata['variables'],
+        card,
+        turnKey: String(index),
+        at: new Date().toISOString(),
+        receipts: mvuReceiptsOf(metadata),
+        initialVariables: metadata['initial_variables'],
+        messageIndex: index,
+      })
+      return {
+        header: {
+          ...current.header,
+          chat_metadata: mvuMetadataOf(metadata, settlement.variables, settlement.receipts),
+        },
+        messages: current.messages,
+      }
     })
     return storedChatView(deps.logger, ctx, character, chatId, log)
   },

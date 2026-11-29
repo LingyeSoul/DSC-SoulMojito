@@ -36,6 +36,8 @@ export interface MvuReceiptView {
   readonly status: MvuReceiptStatus
   readonly changes: readonly MvuChangeView[]
   readonly failures: readonly string[]
+  /** Set when this settlement was undone; it stays in the ring as history. */
+  readonly undoneAt?: string
 }
 
 /** MVU state projected from `chat_metadata.mvu`; receipts are newest first. */
@@ -305,6 +307,11 @@ export interface TavernChatMethodMap {
     }
     readonly result: ChatView
   }
+  /** The raw `chat_metadata.variables` tree, nested MVU subtrees included. */
+  readonly 'chat.variableTree': {
+    readonly params: { readonly character: string; readonly chatId: string }
+    readonly result: { readonly variables: Readonly<Record<string, unknown>> }
+  }
   /** Replaces the attached data bank files; every id must exist, duplicates collapse and an empty list detaches all. */
   readonly 'chat.dataBank': {
     readonly params: {
@@ -332,6 +339,35 @@ export interface TavernChatMethodMap {
       readonly maxTokens: number
     }
     readonly result: ChatCompactionResult
+  }
+  /** Restores the newest un-undone MVU settlement to its before values. */
+  readonly 'chat.mvuUndo': {
+    readonly params: { readonly character: string; readonly chatId: string }
+    readonly result: ChatView
+  }
+  /**
+   * Re-settles a stored reply's `<UpdateVariable>` patch against the current
+   * variables. `messageIndex: null` means the last assistant message.
+   */
+  readonly 'chat.mvuRetry': {
+    readonly params: {
+      readonly character: string
+      readonly chatId: string
+      readonly messageIndex: number | null
+    }
+    readonly result: ChatView
+  }
+  /** Replaces the whole MVU `stat_data` through the same guard/rule phases as a patch. */
+  readonly 'chat.mvuReplace': {
+    readonly params: {
+      readonly character: string
+      readonly chatId: string
+      readonly statData: Readonly<Record<string, unknown>>
+    }
+    readonly result: {
+      readonly chat: ChatView
+      readonly statData: Readonly<Record<string, unknown>>
+    }
   }
 
   /** Replaces the text of one message; `swipeIndex: null` edits the selected swipe. */
@@ -365,6 +401,30 @@ export interface TavernChatMethodMap {
       readonly chatId: string
       readonly messageIndex: number
       readonly delta: -1 | 1
+    }
+    readonly result: ChatView
+  }
+  /** Moves one message to an absolute index; the target is clamped to the chat. */
+  readonly 'message.moveTo': {
+    readonly params: {
+      readonly character: string
+      readonly chatId: string
+      readonly messageIndex: number
+      readonly targetIndex: number
+    }
+    readonly result: ChatView
+  }
+  /**
+   * Rotates the closed range `[begin, end]` around `middle`: the slice after
+   * `middle` comes first, then the slice before it.
+   */
+  readonly 'chat.rotateMessages': {
+    readonly params: {
+      readonly character: string
+      readonly chatId: string
+      readonly begin: number
+      readonly middle: number
+      readonly end: number
     }
     readonly result: ChatView
   }

@@ -9,6 +9,7 @@ import type {
 } from '@dsc/contracts'
 import { useTranslate } from '../../i18n/index.js'
 import type { TranslationKey } from '../../i18n/index.js'
+import { retryMvuSettlement, undoMvuSettlement } from '../../services/chat/actions.js'
 import { selectActiveChat, useChatStore } from '../../services/chat/state.js'
 import { setChatMemories, setChatVariables } from '../../services/chat/store.js'
 import { Button } from '../base/Button.js'
@@ -91,6 +92,8 @@ export const ContextTab = ({ variables, memories }: ContextTabProps) => {
   )
   const [savingVariables, setSavingVariables] = useState(false)
   const [savingMemories, setSavingMemories] = useState(false)
+  const [mvuBusy, setMvuBusy] = useState(false)
+  const undoableIndex = receipts.findIndex((receipt) => receipt.undoneAt === undefined)
 
   // The stored chat is the only source of truth: a failed save leaves the draft, a saved one replaces it.
   useEffect(() => {
@@ -130,6 +133,22 @@ export const ContextTab = ({ variables, memories }: ContextTabProps) => {
 
   const setMemory = (id: string, text: string): void =>
     setMemoryRows((current) => current.map((memory) => (memory.id === id ? { ...memory, text } : memory)))
+
+  const undoLatestSettlement = async (): Promise<void> => {
+    setMvuBusy(true)
+    if (await undoMvuSettlement()) {
+      showToast(t('contextSaved'))
+    }
+    setMvuBusy(false)
+  }
+
+  const retryLatestSettlement = async (): Promise<void> => {
+    setMvuBusy(true)
+    if (await retryMvuSettlement()) {
+      showToast(t('contextSaved'))
+    }
+    setMvuBusy(false)
+  }
 
   return (
     <div className={styles.stack} data-testid="panel-context">
@@ -212,6 +231,26 @@ export const ContextTab = ({ variables, memories }: ContextTabProps) => {
       <section className={styles.stack} data-testid="context-mvu">
         <h2 className={styles.sectionTitle}>{t('contextMvuTitle')}</h2>
         <p className={styles.empty}>{t('contextMvuHint')}</p>
+        <div className={styles.saveBar}>
+          <Button
+            variant="outlined"
+            size="s"
+            data-testid="context-mvu-undo"
+            disabled={mvuBusy || undoableIndex === -1}
+            onClick={() => void undoLatestSettlement()}
+          >
+            {t('contextMvuUndo')}
+          </Button>
+          <Button
+            variant="outlined"
+            size="s"
+            data-testid="context-mvu-retry"
+            disabled={mvuBusy}
+            onClick={() => void retryLatestSettlement()}
+          >
+            {t('contextMvuRetry')}
+          </Button>
+        </div>
         {receipts.length === 0 ? <p className={styles.empty}>{t('contextMvuEmpty')}</p> : null}
         <ul className={styles.stack} data-testid="context-mvu-receipts">
           {receipts.map((receipt, receiptIndex) => {
@@ -222,9 +261,16 @@ export const ContextTab = ({ variables, memories }: ContextTabProps) => {
                 className={styles.stack}
                 data-testid="context-mvu-receipt"
                 data-status={receipt.status}
+                data-undone={receipt.undoneAt === undefined ? 'false' : 'true'}
+                style={receipt.undoneAt === undefined ? undefined : { opacity: 0.55 }}
               >
                 <div className={styles.contextRow}>
                   <strong>{t(statusKeyOf(receipt.status))}</strong>
+                  {receipt.undoneAt === undefined ? null : (
+                    <span className={styles.empty} data-testid="context-mvu-undone">
+                      {t('contextMvuUndone')}
+                    </span>
+                  )}
                   <span className={styles.empty}>{t('contextMvuTurn', { turn: receipt.turnKey })}</span>
                   <span className={styles.empty}>{receipt.at}</span>
                 </div>

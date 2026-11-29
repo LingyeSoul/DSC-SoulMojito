@@ -7,9 +7,15 @@
  */
 
 import { Agent } from '@earendil-works/pi-agent-core'
-import type { AgentMessage, StreamFn } from '@earendil-works/pi-agent-core'
+import type {
+  AgentLoopTurnUpdate,
+  AgentMessage,
+  BeforeToolCallResult,
+  PrepareNextTurnContext,
+  StreamFn,
+} from '@earendil-works/pi-agent-core'
 import type { AssistantMessage, Model, Usage } from '@earendil-works/pi-ai'
-import type { AgentProvider, ChatToolStepView, TokenUsage } from '@dsc/contracts'
+import type { AgentModeSettings, AgentProvider, ChatToolStepView, TokenUsage } from '@dsc/contracts'
 import { isRecord } from '@dsc/contracts'
 import { createProviderRuntime } from '../agent/providers.js'
 import { createDataBankTool } from './data-bank-context.js'
@@ -21,6 +27,46 @@ import type { TavernContext } from './store.js'
 import { createTavernTools } from './tools.js'
 
 const SCENE_DIRECTIVE = 'Continue the scene from the conversation so far. Output only the next assistant reply.'
+
+const TOOL_LIMIT_DIRECTIVE =
+  'The tool-call limit for this turn is reached. Answer the user now with the information already gathered; do not call tools.'
+
+export interface ManagedToolBudget {
+  readonly beforeToolCall: () => Promise<BeforeToolCallResult | undefined>
+  readonly prepareNextTurnWithContext: (turn: PrepareNextTurnContext) => AgentLoopTurnUpdate | undefined
+}
+
+/**
+ * One run's tool-call budget. The first `maxToolCalls` calls pass; the next one
+ * is blocked and marks the budget exhausted. The turn after that runs with an
+ * empty tool list and a directive, so the model answers instead of looping.
+ */
+export const createToolBudget = (maxToolCalls: number): ManagedToolBudget => {
+  let toolCalls = 0
+  let limitReached = false
+  return {
+    beforeToolCall: async () => {
+      if (toolCalls >= maxToolCalls) {
+        limitReached = true
+        return {
+          block: true,
+          reason: `tool call limit (${maxToolCalls}) reached; answer with the information already gathered`,
+        }
+      }
+      toolCalls += 1
+      return undefined
+    },
+    prepareNextTurnWithContext: (turn) => {
+      if (!limitReached) {
+        return undefined
+      }
+      return {
+        context: { messages: turn.context.messages, tools: [] },
+        messages: [{ role: 'system', content: TOOL_LIMIT_DIRECTIVE, timestamp: Date.now() }],
+      }
+    },
+  }
+}
 
 const EMPTY_USAGE: AssistantMessage['usage'] = {
   input: 0,
@@ -125,6 +171,8 @@ export interface ManagedGenerationOptions {
   readonly provider: AgentProvider
   readonly request: StoredRequest
   readonly signal: AbortSignal
+  /** Tool-call budget, execution order and the enabled tool set. */
+  readonly agentMode: AgentModeSettings
   readonly onDelta: (delta: string) => void
   readonly onReasoning: (delta: string) => void
   /** Reports every tool call as it starts and ends, for the live activity view. */
@@ -204,18 +252,23 @@ export const runManagedGeneration = async (
   const runtime = createProviderRuntime(options.provider)
   const model = runtime.model
   const seed = managedSeedOf(options.request, model)
+  const enabledTools = new Set<string>(options.agentMode.tools)
+  const tools = [
+    ...createTavernTools(options.ctx, options.character, options.chatId, options.request.speaker),
+    createDataBankTool(options.ctx),
+  ].filter((tool) => enabledTools.has(tool.name))
+  // One counter per run: a turn that asks for tool N+1 is blocked and the next
+  // request runs without tools, so the model must answer instead of looping.
   const agent = new Agent({
     initialState: {
       systemPrompt: seed.systemPrompt,
       model,
       messages: [...seed.messages],
-      tools: [
-        ...createTavernTools(options.ctx, options.character, options.chatId, options.request.speaker),
-        createDataBankTool(options.ctx),
-      ],
+      tools,
     },
     streamFn: withSampling(runtime.streamFn, options.request.sampling),
-    toolExecution: 'sequential',
+    toolExecution: options.agentMode.toolExecution,
+    ...createToolBudget(options.agentMode.maxToolCalls),
   })
   const terminal: { final: AssistantMessage | null } = { final: null }
   // Calls in start order; the end event fills the entry its call id opened.

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { ChatView } from '@dsc/contracts'
 import { createProviderRuntime } from '../src/agent/providers.js'
-import { managedSeedOf } from '../src/tavern/managed-agent.js'
+import { createToolBudget, managedSeedOf } from '../src/tavern/managed-agent.js'
+import type { PrepareNextTurnContext } from '@earendil-works/pi-agent-core'
 import { DEFAULT_PRESET_NAME } from '../src/tavern/default-preset.js'
 import { readChat } from '../src/tavern/store.js'
 import { CARD, createHarness, generationParams, type Harness } from './tavern-harness.js'
@@ -110,5 +111,44 @@ describe('managed agent mode', () => {
     expect(finished.agentMode).toBe(false)
     expect(finished.messages.at(-1)?.text).toBe('Hello from faux chat.')
     expect(finished.messages.at(-1)?.model).toBe('faux-rp')
+  })
+
+  it('persists the managed parameter block and applies defaults for absent fields', async () => {
+    const harness = await createHarness()
+    await harness.rpc('bootstrap', null)
+    const initial = await harness.rpc('settings.read', null)
+    expect(initial.agentMode.maxToolCalls).toBe(16)
+    expect(initial.agentMode.toolExecution).toBe('sequential')
+    expect(initial.agentMode.tools).toContain('data_bank_search')
+
+    const updated = await harness.rpc('settings.update', {
+      patch: {
+        agentMode: {
+          maxToolCalls: 4,
+          toolExecution: 'parallel',
+          tools: ['variable_get', 'memory_write'],
+        },
+      },
+    })
+    expect(updated.agentMode).toEqual({
+      maxToolCalls: 4,
+      toolExecution: 'parallel',
+      tools: ['variable_get', 'memory_write'],
+    })
+    expect((await harness.rpc('settings.read', null)).agentMode.maxToolCalls).toBe(4)
+  })
+
+  it('blocks calls past the budget and then removes the tools for the answer turn', async () => {
+    const budget = createToolBudget(2)
+    const messages = [{ role: 'user' as const, content: 'hello', timestamp: 0 }]
+    const turn = { context: { messages } } as unknown as PrepareNextTurnContext
+    expect(budget.prepareNextTurnWithContext(turn)).toBeUndefined()
+    expect(await budget.beforeToolCall()).toBeUndefined()
+    expect(await budget.beforeToolCall()).toBeUndefined()
+    const blocked = await budget.beforeToolCall()
+    expect(blocked).toMatchObject({ block: true })
+    const update = budget.prepareNextTurnWithContext(turn)
+    expect(update?.context?.tools).toEqual([])
+    expect(update?.messages?.[0]).toMatchObject({ role: 'system' })
   })
 })

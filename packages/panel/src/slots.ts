@@ -74,6 +74,8 @@ export interface SlotRegistry {
   listSlots: () => HostSlotName[]
   /** Slots that currently hold a component, in {@link HOST_SLOTS} order. */
   listMountedSlots: () => HostSlotName[]
+  /** Notifies after any mount, replacement or disposer; returns an unsubscribe. */
+  subscribe: (listener: () => void) => () => void
 }
 
 function assertHostSlot(name: string): HostSlotName {
@@ -85,12 +87,20 @@ function assertHostSlot(name: string): HostSlotName {
 /** Create an empty registry with no slots mounted. */
 export function createSlotRegistry(): SlotRegistry {
   const mounted = new Map<HostSlotName, SlotComponent>()
+  const listeners = new Set<() => void>()
+  const notify = (): void => {
+    for (const listener of listeners) listener()
+  }
 
   function mount(slot: HostSlotName, component: SlotComponent): () => void {
     mounted.set(slot, component)
+    notify()
     return () => {
       // A disposer only clears its own occupant; a later replacement wins.
-      if (mounted.get(slot) === component) mounted.delete(slot)
+      if (mounted.get(slot) === component) {
+        mounted.delete(slot)
+        notify()
+      }
     }
   }
 
@@ -110,6 +120,10 @@ export function createSlotRegistry(): SlotRegistry {
     },
     listSlots: (): HostSlotName[] => [...HOST_SLOTS],
     listMountedSlots: (): HostSlotName[] => HOST_SLOTS.filter((slot) => mounted.has(slot)),
+    subscribe: (listener: () => void): (() => void) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
   }
 }
 

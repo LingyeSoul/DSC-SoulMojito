@@ -18,6 +18,7 @@
     "@base-ui/react": "1.9.0",
     "@dsc/browser-runtime": "workspace:*",
     "@dsc/contracts": "workspace:*",
+    "@dsc/panel": "workspace:*",
     "@fontsource-variable/fraunces": "5.3.0",
     "@opencode-ai/models": "^0.0.149",
     "@types/katex": "0.16.7",

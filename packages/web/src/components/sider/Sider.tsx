@@ -14,6 +14,7 @@ import { Logo } from '../base/Logo.js'
 import { IconPanelLeftOutline16, IconSettingsOutline16 } from '../base/icons.js'
 import { IconBook16, IconImport16, IconPlus16 } from '../base/icons-extra.js'
 import { openLibrary } from '../library/libraryState.js'
+import { PanelSlot } from '../panel/PanelSlot.js'
 import { openSettings } from '../settings/settingsDialogState.js'
 import { ChatList } from './ChatList.js'
 import { CharacterList } from './CharacterList.js'
@@ -120,6 +121,7 @@ export const Sider = ({ mobile }: { mobile: boolean }) => {
           <IconSettingsOutline16 />
           <span>{t('settings')}</span>
         </button>
+        <PanelSlot name="sidebar.footer.action" testId="panel-sidebar-footer" />
       </div>
     </div>
   )

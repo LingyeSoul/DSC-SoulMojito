@@ -70,4 +70,23 @@ describe('createSlotRegistry', () => {
     left.registerSlot('settings.section', First)
     expect(right.getSlot('settings.section')).toBeUndefined()
   })
+
+  it('notifies subscribers on mount, replacement and disposal', () => {
+    const slots = createSlotRegistry()
+    let changes = 0
+    const unsubscribe = slots.subscribe(() => {
+      changes += 1
+    })
+    const dispose = slots.registerSlot('settings.section', First)
+    expect(changes).toBe(1)
+    const disposeSecond = slots.replaceSlot('settings.section', Second)
+    expect(changes).toBe(2)
+    dispose()
+    expect(changes).toBe(2)
+    disposeSecond()
+    expect(changes).toBe(3)
+    unsubscribe()
+    slots.registerSlot('settings.section', First)
+    expect(changes).toBe(3)
+  })
 })

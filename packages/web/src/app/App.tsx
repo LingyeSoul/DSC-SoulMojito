@@ -14,6 +14,7 @@ import { LoadScreen } from '../components/session/LoadScreen.js'
 import { StartScreen } from '../components/session/StartScreen.js'
 import { GroupStartScreen } from '../components/session/GroupStartScreen.js'
 import { SettingsDialog } from '../components/settings/SettingsDialog.js'
+import { PanelSlot } from '../components/panel/PanelSlot.js'
 import { LibraryDialog } from '../components/library/LibraryDialog.js'
 import { DisclaimerDialog } from '../components/disclaimer/DisclaimerDialog.js'
 import { Toast } from '../components/base/Toast.js'
@@ -89,6 +90,7 @@ export const App = () => {
       <SettingsDialog />
       <LibraryDialog />
       <DisclaimerDialog />
+      <PanelSlot name="shell.overlay" testId="panel-overlay" />
       <Toast />
     </>
   )

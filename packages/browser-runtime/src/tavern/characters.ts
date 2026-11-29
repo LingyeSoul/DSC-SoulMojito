@@ -371,6 +371,101 @@ export const updateCharacterCard = async (
   return storeCardOver(ctx, name, validateCard(mergeCardInput(current.card, input)))
 }
 
+/** The JSR script tree stored in `data.extensions.tavern_helper.scripts`; missing means empty. */
+const scriptTreesOfCard = (card: CharacterCardIR): unknown[] => {
+  const helper = card.data.extensions['tavern_helper']
+  if (!isRecord(helper) || !Array.isArray(helper['scripts'])) {
+    return []
+  }
+  return structuredClone(helper['scripts'])
+}
+
+/** The card with its JSR script tree replaced, keeping every other card field. */
+const withScriptTrees = (card: CharacterCardIR, scripts: readonly unknown[]): CharacterCardIR => {
+  const raw = structuredClone(encodeCharacterCardJson(card)) as Record<string, unknown>
+  const data = isRecord(raw['data']) ? raw['data'] : {}
+  const extensions = isRecord(data['extensions']) ? data['extensions'] : {}
+  const helper = isRecord(extensions['tavern_helper']) ? extensions['tavern_helper'] : {}
+  extensions['tavern_helper'] = { ...helper, scripts: structuredClone(scripts) }
+  data['extensions'] = extensions
+  raw['data'] = data
+  return validateCard(decodeCharacterCard(raw))
+}
+
+const FORBIDDEN_SCRIPT_KEYS: Readonly<Record<string, true>> = {
+  ['__proto__']: true,
+  prototype: true,
+  constructor: true,
+} as const
+
+/** Merge a patch into the node with `scriptId`; folders are searched recursively. */
+const patchScriptNode = (
+  nodes: readonly unknown[],
+  scriptId: string,
+  patch: Readonly<Record<string, unknown>>
+): { readonly nodes: unknown[]; readonly found: boolean } => {
+  const next = structuredClone(nodes) as unknown[]
+  const walk = (list: unknown[]): boolean => {
+    for (const entry of list) {
+      if (!isRecord(entry)) {
+        continue
+      }
+      if (entry['type'] === 'folder' && Array.isArray(entry['scripts'])) {
+        if (walk(entry['scripts'] as unknown[])) {
+          return true
+        }
+        continue
+      }
+      if (entry['id'] === scriptId) {
+        Object.assign(entry, structuredClone(patch))
+        return true
+      }
+    }
+    return false
+  }
+  return { nodes: next, found: walk(next) }
+}
+
+/**
+ * Replaces the card's JSR script tree. The card keeps its container (PNG /
+ * CHARX / JSON), avatar and every other extension.
+ */
+export const replaceCharacterScriptTrees = async (
+  ctx: TavernContext,
+  name: string,
+  scripts: readonly Readonly<Record<string, unknown>>[]
+): Promise<readonly Readonly<Record<string, unknown>>[]> => {
+  const current = await readCharacterFile(ctx, name)
+  const next = structuredClone(scripts) as unknown[]
+  await storeCardOver(ctx, name, withScriptTrees(current.card, next))
+  return scripts
+}
+
+/**
+ * Shallow-merges a patch into one script node (`getScriptInfo` /
+ * `replaceScriptInfo` and GM button edits). An unknown id is an explicit error,
+ * so a stale panel cannot silently write nowhere.
+ */
+export const patchCharacterScriptNode = async (
+  ctx: TavernContext,
+  name: string,
+  scriptId: string,
+  patch: Readonly<Record<string, unknown>>
+): Promise<readonly Readonly<Record<string, unknown>>[]> => {
+  for (const key of Object.keys(patch)) {
+    if (FORBIDDEN_SCRIPT_KEYS[key] === true) {
+      throw new Error(`script patch key "${key}" is forbidden`)
+    }
+  }
+  const current = await readCharacterFile(ctx, name)
+  const result = patchScriptNode(scriptTreesOfCard(current.card), scriptId, patch)
+  if (!result.found) {
+    throw new Error(`character "${name}" has no script with id "${scriptId}"`)
+  }
+  await storeCardOver(ctx, name, withScriptTrees(current.card, result.nodes))
+  return result.nodes as readonly Readonly<Record<string, unknown>>[]
+}
+
 /** Copies the card under a free "<name> copy" name in the same container; chats and snapshot are not copied. */
 export const duplicateCharacterCard = async (ctx: TavernContext, name: string): Promise<string> => {
   const current = await readCharacterFile(ctx, name)
