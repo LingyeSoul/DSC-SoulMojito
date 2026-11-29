@@ -82,9 +82,9 @@ export const ChatScreen = () => {
         <div className={styles.identity}>
           <Avatar name={character.nickname} src={avatarUrl} size={32} hue={null} shape="rounded" />
           <div className={styles.titles}>
-            <span className={styles.character} data-testid="active-character">
+            <h1 className={styles.character} data-testid="active-character">
               {character.nickname}
-            </span>
+            </h1>
             <button
               type="button"
               className={styles.chatTitle}
@@ -125,14 +125,16 @@ export const ChatScreen = () => {
         </Menu>
       </header>
       <div className={styles.stage}>
-        {/* A message that cannot be drawn gives way to a way out; the header, the chat list and the composer stay. */}
-        <ErrorBoundary key={chat.chatId} fallback={(error) => <RenderFailed error={error} />}>
-          <Transcript />
-        </ErrorBoundary>
+        <div className={styles.chat}>
+          {/* A message that cannot be drawn gives way to a way out; the header, the chat list and the composer stay. */}
+          <ErrorBoundary key={chat.chatId} fallback={(error) => <RenderFailed error={error} />}>
+            <Transcript />
+          </ErrorBoundary>
+          <div className={styles.composerWrap}>
+            <Composer />
+          </div>
+        </div>
         {panelOpen ? <SidePanel chat={chat} detail={detail} /> : null}
-      </div>
-      <div className={styles.composerWrap}>
-        <Composer />
       </div>
       {renaming ? (
         <RenameChatDialog

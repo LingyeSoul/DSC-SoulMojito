@@ -7,11 +7,6 @@
   background-color: var(--mo-canvas);
 }
 
-.screenCenter {
-  align-items: center;
-  justify-content: center;
-}
-
 .stage {
   box-sizing: border-box;
   width: 100%;
@@ -22,6 +17,22 @@
 
 .stageStart {
   padding-top: var(--mo-space-8);
+}
+
+/* The empty workspace is the first screen: its headline sets the size, not a list placeholder. */
+.emptyTitle {
+  margin: 0;
+  font-family: var(--mo-font-display);
+  font-size: var(--mo-text-4xl);
+  font-weight: 600;
+  line-height: var(--mo-leading-tight);
+  color: var(--mo-ink);
+}
+
+@media not all and (min-width: 768px) {
+  .emptyTitle {
+    font-size: var(--mo-text-3xl);
+  }
 }
 
 .actions {

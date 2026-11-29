@@ -32,6 +32,7 @@
 }
 
 .character {
+  margin: 0;
   font-size: var(--mo-text-md);
   font-weight: 600;
   line-height: 20px;
@@ -65,10 +66,18 @@
   }
 }
 
-/* The transcript and, while open, the side panel share the row between the header and the composer. */
 .stage {
   display: flex;
   flex: 1;
+  min-height: 0;
+}
+
+/* The transcript and composer share one column; the side panel sits beside it, never over it. */
+.chat {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
   min-height: 0;
 }
 

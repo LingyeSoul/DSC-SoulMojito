@@ -5,31 +5,19 @@
  * message: it is redacted from any body excerpt.
  */
 
-import type { OpenAiCompatibleProvider } from '@dsc/contracts'
+import type { OpenAiCompatibleEndpoint } from '@dsc/contracts'
 import type { Decoder } from '../protocol/decode.js'
-import { array, DecodeError, object, string } from '../protocol/decode.js'
-import { parseAgentProvider } from '../protocol/provider.js'
+import { array, DecodeError, literal, nonEmptyString, object, string } from '../protocol/decode.js'
 
 const EXCERPT_LENGTH = 300
 const REDACTED = '[redacted]'
 
-const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error))
-
-/** An OpenAI-compatible provider; any other provider kind is rejected naming it. */
-export const openAiCompatibleProviderSchema: Decoder<OpenAiCompatibleProvider> = {
-  read: (input, path) => {
-    let provider
-    try {
-      provider = parseAgentProvider(input)
-    } catch (error) {
-      throw new DecodeError(path, errorText(error))
-    }
-    if (provider.kind !== 'openai-compatible') {
-      throw new DecodeError(path, `an OpenAI-compatible provider, not "${provider.kind}"`)
-    }
-    return provider
-  },
-}
+/** The endpoint-only half of a provider: enough to list models, with no model chosen yet. */
+export const openAiCompatibleEndpointSchema: Decoder<OpenAiCompatibleEndpoint> = object({
+  kind: literal('openai-compatible'),
+  baseUrl: nonEmptyString,
+  apiKey: string,
+})
 
 /** `<baseUrl>` without its trailing slashes, plus `/models`. */
 export const modelsUrlOf = (baseUrl: string): string => `${baseUrl.replace(/\/+$/, '')}/models`
@@ -60,15 +48,15 @@ const reachFailure = (url: string, cause: string): Error =>
   )
 
 export interface ModelListRequest {
-  readonly provider: OpenAiCompatibleProvider
+  readonly endpoint: OpenAiCompatibleEndpoint
   readonly fetchImpl: typeof fetch
   readonly timeoutMs: number
 }
 
 /** Sorted unique model ids of the endpoint; fails with a specific message, never an empty list. */
 export const listProviderModels = async (request: ModelListRequest): Promise<readonly string[]> => {
-  const { provider, fetchImpl, timeoutMs } = request
-  const url = modelsUrlOf(provider.baseUrl)
+  const { endpoint, fetchImpl, timeoutMs } = request
+  const url = modelsUrlOf(endpoint.baseUrl)
   const controller = new AbortController()
   let timedOut = false
   const timer = setTimeout(() => {
@@ -79,8 +67,10 @@ export const listProviderModels = async (request: ModelListRequest): Promise<rea
     let response: Response
     let body: string
     try {
+      // A local endpoint often has no key; sending `Bearer ` with an empty key would be worse than omitting it.
+      const headers = endpoint.apiKey === '' ? {} : { Authorization: `Bearer ${endpoint.apiKey}` }
       response = await fetchImpl(url, {
-        headers: { Authorization: `Bearer ${provider.apiKey}` },
+        headers,
         signal: controller.signal,
       })
       body = await response.text()
@@ -90,7 +80,7 @@ export const listProviderModels = async (request: ModelListRequest): Promise<rea
         timedOut ? `the request timed out after ${String(timeoutMs)} ms` : causeOf(error)
       )
     }
-    const excerpt = excerptOf(body, provider.apiKey)
+    const excerpt = excerptOf(body, endpoint.apiKey)
     if (!response.ok) {
       throw new Error(`Listing models failed: HTTP ${String(response.status)} ${response.statusText}: ${excerpt}`)
     }

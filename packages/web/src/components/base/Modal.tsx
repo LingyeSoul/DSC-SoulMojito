@@ -16,6 +16,8 @@ export const Modal = ({
   footer,
   closable = false,
   className,
+  headerClassName,
+  titleClassName,
   mainClassName,
   onClose,
 }: {
@@ -25,6 +27,10 @@ export const Modal = ({
   /** 标题栏右侧显示关闭按钮 */
   closable?: boolean
   className?: string
+  /** Extra classes for the header row. */
+  headerClassName?: string
+  /** Extra classes for the title text. */
+  titleClassName?: string
   /** 内容区的 class */
   mainClassName?: string
   onClose: () => void
@@ -59,8 +65,8 @@ export const Modal = ({
         aria-modal="true"
         aria-labelledby={titleId}
       >
-        <div className={styles.header}>
-          <div id={titleId} className={styles.title}>
+        <div className={clsx(styles.header, headerClassName)}>
+          <div id={titleId} className={clsx(styles.title, titleClassName)}>
             {title}
           </div>
           {closable ? (

@@ -99,6 +99,7 @@
   grid-template-columns: 1fr 1fr;
   gap: var(--mo-space-1);
   flex-shrink: 0;
+  margin-top: auto;
   padding: var(--mo-space-2) var(--mo-space-3);
   border-top: 1px solid var(--mo-line);
 }

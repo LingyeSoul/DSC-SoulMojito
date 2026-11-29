@@ -67,7 +67,15 @@ export const SideNavDialog = <T extends string>({
   }
 
   return (
-    <Modal title={title} closable className={styles.dialog} onClose={onClose}>
+    <Modal
+      title={title}
+      closable
+      className={styles.dialog}
+      headerClassName={styles.header}
+      titleClassName={styles.title}
+      mainClassName={styles.main}
+      onClose={onClose}
+    >
       <div className={styles.body}>
         <div role="tablist" aria-label={title} className={styles.navigation}>
           {sections.map((item, index) => {

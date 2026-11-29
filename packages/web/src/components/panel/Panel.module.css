@@ -19,6 +19,12 @@
   border-bottom: 1px solid var(--mo-line);
 }
 
+/* The tabs take the row's spare width so the close button stays on the right edge. */
+.head > [role='tablist'] {
+  flex: 1;
+  min-width: 0;
+}
+
 .body {
   flex: 1;
   min-height: 0;
@@ -177,6 +183,20 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--mo-space-1);
+}
+
+/* On tablets the panel slides over the chat instead of squeezing it to an unreadable width. */
+@media (min-width: 768px) and (max-width: 1279px) {
+  .panel {
+    position: absolute;
+    top: 56px;
+    right: 0;
+    bottom: 0;
+    left: auto;
+    z-index: 30;
+    width: min(420px, calc(100vw - 48px));
+    box-shadow: var(--mo-shadow-pop);
+  }
 }
 
 @media not all and (min-width: 768px) {

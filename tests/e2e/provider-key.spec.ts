@@ -144,3 +144,33 @@ test('a service moved over from the chat demo is not rebuilt once deleted', asyn
   await openServices()
   await expect(testId(page, 'model-profile')).toHaveCount(0)
 })
+
+test('the model list can be fetched before a model or key is chosen', async ({ page }) => {
+  const endpoint = await startEndpoint()
+  try {
+    await page.goto('/')
+    await testId(page, 'open-settings').click()
+    await testId(page, 'settings-tab-models').click()
+    await testId(page, 'model-add').click()
+
+    // Only the address is filled in: name, model and key stay empty.
+    await testId(page, 'model-base-url').fill(`${endpoint.origin}/v1`)
+    await testId(page, 'model-fetch').click()
+
+    await expect(testId(page, 'model-list')).toHaveCount(1)
+    const modelButton = testId(page, 'model-list').getByRole('button', {
+      name: 'model-at-the-other-host',
+    })
+    await expect(modelButton).toBeVisible()
+    await expect(testId(page, 'model-model')).not.toHaveAttribute('aria-invalid', 'true')
+    expect(endpoint.requests.filter((request) => request.method !== 'OPTIONS')).toEqual([
+      { method: 'GET', path: '/v1/models', authorization: '' },
+    ])
+
+    // Picking a fetched model fills the field that used to block the fetch.
+    await modelButton.click()
+    await expect(testId(page, 'model-model')).toHaveValue('model-at-the-other-host')
+  } finally {
+    await endpoint.close()
+  }
+})

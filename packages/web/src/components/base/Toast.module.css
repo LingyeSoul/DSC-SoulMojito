@@ -1,8 +1,9 @@
-/* Toasts sit above the composer: near the control that raised them, clear of the message the reader is on. */
+/* Toasts sit below the header so they never cover the composer or its controls. */
 .toast {
   position: fixed;
+  top: calc(56px + var(--mo-space-3));
   right: 0;
-  bottom: calc(112px + env(safe-area-inset-bottom));
+  bottom: auto;
   left: 0;
   z-index: 2000;
   box-sizing: border-box;

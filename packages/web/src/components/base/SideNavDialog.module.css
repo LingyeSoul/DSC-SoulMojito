@@ -12,9 +12,33 @@
   box-shadow: var(--mo-shadow-pop);
 }
 
+.header {
+  box-sizing: border-box;
+  flex-shrink: 0;
+  height: 56px;
+  padding: 0 var(--mo-space-3) 0 var(--mo-space-5);
+  border-bottom: 1px solid var(--mo-line);
+}
+
+.title {
+  font-family: var(--mo-font-display);
+  font-size: var(--mo-text-2xl);
+  font-weight: 600;
+  line-height: var(--mo-leading-tight);
+  color: var(--mo-ink);
+}
+
+/* The Modal body wrapper must grow so the navigation rail reaches the dialog's bottom edge. */
+.main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
 .body {
   display: flex;
   flex: 1;
+  min-width: 0;
   min-height: 0;
 }
 

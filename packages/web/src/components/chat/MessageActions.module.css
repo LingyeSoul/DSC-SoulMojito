@@ -55,6 +55,11 @@
   .time {
     padding-left: 0;
   }
+
+  /* The action row is narrow on phones; the token count is a desktop nicety. */
+  .tokens {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

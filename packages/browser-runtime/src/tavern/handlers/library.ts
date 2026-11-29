@@ -50,7 +50,7 @@ import {
 } from '../personas.js'
 import { presetBodySchema, toPresetDetailView, toUpdatedPresetFile } from '../preset-format.js'
 import { ensureDefaultPreset } from '../preset-setup.js'
-import { listProviderModels, modelsUrlOf, openAiCompatibleProviderSchema } from '../provider-probe.js'
+import { listProviderModels, modelsUrlOf, openAiCompatibleEndpointSchema } from '../provider-probe.js'
 import { trustedFetch } from '../../trustedFetch.js'
 import { quickRepliesSaveSchema, readQuickReplySets, writeQuickReplySets } from '../quick-replies.js'
 import {
@@ -502,15 +502,15 @@ export const libraryHandlers: TavernHandlerTable = {
   'storage.info': async () => readStorageInfo(),
   'storage.persist': async () => requestPersistentStorage(),
   'provider.models': async (_ctx, params, deps) => {
-    const { provider } = decode(
+    const { endpoint } = decode(
       params,
-      object({ provider: openAiCompatibleProviderSchema }),
+      object({ endpoint: openAiCompatibleEndpointSchema }),
       'provider.models.params'
     )
-    const url = modelsUrlOf(provider.baseUrl)
+    const url = modelsUrlOf(endpoint.baseUrl)
     try {
       const models = await listProviderModels({
-        provider,
+        endpoint,
         fetchImpl: trustedFetch,
         timeoutMs: MODEL_LIST_TIMEOUT_MS,
       })

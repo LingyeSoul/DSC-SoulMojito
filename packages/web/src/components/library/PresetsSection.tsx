@@ -32,6 +32,7 @@ import { RenameDialog } from '../base/RenameDialog.js'
 import { Tag } from '../base/Tag.js'
 import { TextArea } from '../base/TextArea.js'
 import { Toggle } from '../base/Toggle.js'
+import { TokenLengthField } from '../base/TokenLengthField.js'
 import { showToast } from '../base/toastState.js'
 import { useEditorCopy } from './useEditorCopy.js'
 import styles from './Library.module.css'
@@ -50,6 +51,7 @@ interface SamplerField {
   readonly min: number
   readonly max: number
   readonly step: number
+  readonly tokens: boolean
 }
 
 const isEditable = (kind: PresetView['kind']): boolean => kind === 'chat-completion'
@@ -68,6 +70,7 @@ const PresetEditor = ({ name, onBack }: EditorProps) => {
   const [saving, setSaving] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [stopText, setStopText] = useState<string | null>(null)
+  const [invalidTokens, setInvalidTokens] = useState<Readonly<Record<string, boolean>>>({})
 
   if (copy.shown === null) {
     return <LoadStatus error={stored.error} onRetry={stored.reload} />
@@ -85,6 +88,7 @@ const PresetEditor = ({ name, onBack }: EditorProps) => {
     )
   }
   const dirty = copy.dirty || stopText !== null
+  const tokensValid = !Object.values(invalidTokens).some((invalid) => invalid)
 
   const patchSampler = (patch: Partial<PresetSampler>): void =>
     copy.edit({ ...shown, sampler: { ...shown.sampler, ...patch } })
@@ -125,16 +129,16 @@ const PresetEditor = ({ name, onBack }: EditorProps) => {
     shown.promptOrder.some((set) => set.order.some((entry) => entry.identifier === identifier && entry.enabled))
 
   const samplerFields: readonly SamplerField[] = [
-    { key: 'temperature', label: 'libraryPresetTemperature', min: 0, max: 2, step: 0.05 },
-    { key: 'topP', label: 'libraryPresetTopP', min: 0, max: 1, step: 0.01 },
-    { key: 'topK', label: 'libraryPresetTopK', min: 0, max: 500, step: 1 },
-    { key: 'minP', label: 'libraryPresetMinP', min: 0, max: 1, step: 0.01 },
-    { key: 'frequencyPenalty', label: 'libraryPresetFrequencyPenalty', min: -2, max: 2, step: 0.05 },
-    { key: 'presencePenalty', label: 'libraryPresetPresencePenalty', min: -2, max: 2, step: 0.05 },
-    { key: 'repetitionPenalty', label: 'libraryPresetRepetitionPenalty', min: 0.1, max: 4, step: 0.05 },
-    { key: 'maxContextTokens', label: 'libraryPresetMaxContext', min: 256, max: 2_000_000, step: 256 },
-    { key: 'maxResponseTokens', label: 'libraryPresetMaxResponse', min: 1, max: 131_072, step: 1 },
-    { key: 'seed', label: 'libraryPresetSeed', min: -1, max: 2_147_483_647, step: 1 },
+    { key: 'temperature', label: 'libraryPresetTemperature', min: 0, max: 2, step: 0.05, tokens: false },
+    { key: 'topP', label: 'libraryPresetTopP', min: 0, max: 1, step: 0.01, tokens: false },
+    { key: 'topK', label: 'libraryPresetTopK', min: 0, max: 500, step: 1, tokens: false },
+    { key: 'minP', label: 'libraryPresetMinP', min: 0, max: 1, step: 0.01, tokens: false },
+    { key: 'frequencyPenalty', label: 'libraryPresetFrequencyPenalty', min: -2, max: 2, step: 0.05, tokens: false },
+    { key: 'presencePenalty', label: 'libraryPresetPresencePenalty', min: -2, max: 2, step: 0.05, tokens: false },
+    { key: 'repetitionPenalty', label: 'libraryPresetRepetitionPenalty', min: 0.1, max: 4, step: 0.05, tokens: false },
+    { key: 'maxContextTokens', label: 'libraryPresetMaxContext', min: 256, max: 2_000_000, step: 256, tokens: true },
+    { key: 'maxResponseTokens', label: 'libraryPresetMaxResponse', min: 1, max: 131_072, step: 1, tokens: true },
+    { key: 'seed', label: 'libraryPresetSeed', min: -1, max: 2_147_483_647, step: 1, tokens: false },
   ]
 
   return (
@@ -144,7 +148,7 @@ const PresetEditor = ({ name, onBack }: EditorProps) => {
         <h2 className={styles.sectionTitle}>{name}</h2>
         <IconButton size="xs" tone="tertiary" icon={<IconPencil16 />} tooltip={t('libraryRename')} data-testid="preset-rename" onClick={() => setRenaming(true)} />
         <span className={styles.toolbarSpacer} />
-        <Button variant="primary" size="s" data-testid="preset-save" disabled={saving || !dirty} onClick={() => void save()}>
+        <Button variant="primary" size="s" data-testid="preset-save" disabled={saving || !dirty || !tokensValid} onClick={() => void save()}>
           {t('librarySave')}
         </Button>
       </div>
@@ -160,21 +164,42 @@ const PresetEditor = ({ name, onBack }: EditorProps) => {
 
       <h3 className={styles.rowLabel}>{t('libraryPresetSampler')}</h3>
       <div className={styles.form}>
-        {samplerFields.map((field) => (
-          <NumberField
-            key={field.key}
-            value={shown.sampler[field.key]}
-            onChange={(value) => patchSampler({ [field.key]: value })}
-            label={t(field.label)}
-            hint={null}
-            error={null}
-            min={field.min}
-            max={field.max}
-            step={field.step}
-            disabled={false}
-            testId={`preset-sampler-${field.key}`}
-          />
-        ))}
+        {samplerFields.map((field) =>
+          field.tokens ? (
+            <TokenLengthField
+              key={field.key}
+              value={shown.sampler[field.key]}
+              onCommit={(value) => {
+                patchSampler({ [field.key]: value })
+                return true
+              }}
+              label={t(field.label)}
+              hint={t('tokenLengthHint')}
+              error={null}
+              min={field.min}
+              max={field.max}
+              disabled={false}
+              testId={`preset-sampler-${field.key}`}
+              onValidityChange={(valid) =>
+                setInvalidTokens((current) => ({ ...current, [field.key]: !valid }))
+              }
+            />
+          ) : (
+            <NumberField
+              key={field.key}
+              value={shown.sampler[field.key]}
+              onChange={(value) => patchSampler({ [field.key]: value })}
+              label={t(field.label)}
+              hint={null}
+              error={null}
+              min={field.min}
+              max={field.max}
+              step={field.step}
+              disabled={false}
+              testId={`preset-sampler-${field.key}`}
+            />
+          )
+        )}
         <div>
           <span className={styles.rowLabel}>{t('libraryPresetStream')}</span>
           <Toggle

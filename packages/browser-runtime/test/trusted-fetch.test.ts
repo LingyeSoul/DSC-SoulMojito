@@ -1,5 +1,5 @@
 import { createServer, type Server } from 'node:http'
-import type { OpenAiCompatibleProvider } from '@dsc/contracts'
+import type { OpenAiCompatibleEndpoint, OpenAiCompatibleProvider } from '@dsc/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { listProviderModels } from '../src/tavern/provider-probe.js'
 import { streamChatCompletion } from '../src/tavern/generate.js'
@@ -59,6 +59,12 @@ const providerOf = (baseUrl: string): OpenAiCompatibleProvider => ({
   maxTokens: 16,
 })
 
+const endpointOf = (baseUrl: string, apiKey: string): OpenAiCompatibleEndpoint => ({
+  kind: 'openai-compatible',
+  baseUrl,
+  apiKey,
+})
+
 /** Replaces the global `fetch` with a function that counts its calls and fails every request. */
 const replaceGlobalFetch = (): { readonly calls: () => number } => {
   let calls = 0
@@ -116,13 +122,31 @@ describe('requests that carry the API key ignore a replaced global fetch', () =>
     const replacement = replaceGlobalFetch()
 
     const models = await listProviderModels({
-      provider: providerOf(endpoint.baseUrl),
+      endpoint: endpointOf(endpoint.baseUrl, 'secret-key'),
       fetchImpl: trustedFetch,
       timeoutMs: 5_000,
     })
 
     expect(models).toEqual(['m'])
     expect(replacement.calls()).toBe(0)
+    expect(endpoint.seen.at(-1)).toEqual({
+      method: 'GET',
+      url: '/v1/models',
+      authorization: 'Bearer secret-key',
+    })
+  })
+
+  it('lists models for a keyless local endpoint without an Authorization header', async () => {
+    const models = await listProviderModels({
+      endpoint: endpointOf(endpoint.baseUrl, ''),
+      fetchImpl: trustedFetch,
+      timeoutMs: 5_000,
+    })
+
+    expect(models).toEqual(['m'])
+    expect(endpoint.seen.at(-1)?.method).toBe('GET')
+    expect(endpoint.seen.at(-1)?.url).toBe('/v1/models')
+    expect(endpoint.seen.at(-1)?.authorization).toBeUndefined()
   })
 
   it('is not the global, whatever the global was replaced with', () => {

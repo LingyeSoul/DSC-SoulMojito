@@ -40,7 +40,6 @@
 .rowClickable {
   display: flex;
   flex: 1;
-  align-items: center;
   gap: var(--mo-space-3);
   min-width: 0;
   padding: 0;

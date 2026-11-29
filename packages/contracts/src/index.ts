@@ -15,6 +15,16 @@ export interface OpenAiCompatibleProvider {
   readonly maxTokens: number
 }
 
+/**
+ * The endpoint half of an OpenAI-compatible provider. Listing models needs only
+ * the address and an optional key, so a model must not be filled in first.
+ */
+export interface OpenAiCompatibleEndpoint {
+  readonly kind: 'openai-compatible'
+  readonly baseUrl: string
+  readonly apiKey: string
+}
+
 export interface FauxProvider {
   readonly kind: 'faux'
   readonly scenario: 'tools' | 'slow' | 'chat'

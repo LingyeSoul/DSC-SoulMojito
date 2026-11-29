@@ -33,12 +33,12 @@ export const EmptyWorkspace = () => {
   }
 
   return (
-    <section className={clsx(styles.screen, styles.screenCenter)}>
+    <section className={styles.screen}>
       {isMobile ? <MobileHeader /> : null}
       <div className={styles.stage}>
         <EmptyState
-          icon={<Logo size={56} />}
-          title={t('noCharactersTitle')}
+          icon={<Logo size={32} />}
+          title={<h1 className={styles.emptyTitle}>{t('noCharactersTitle')}</h1>}
           description={t('noCharactersBody')}
           actions={
             <div className={styles.actions}>

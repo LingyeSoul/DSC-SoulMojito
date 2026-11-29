@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { OpenAiCompatibleProvider } from '@dsc/contracts'
+import type { OpenAiCompatibleEndpoint } from '@dsc/contracts'
 import {
   DEFAULT_MAX_TOKENS,
   DEFAULT_TEMPERATURE,
@@ -15,6 +15,7 @@ import { useTranslate } from '../../i18n/index.js'
 import { Button } from '../base/Button.js'
 import { NumberField } from '../base/NumberField.js'
 import { TextField } from '../base/TextField.js'
+import { TokenLengthField } from '../base/TokenLengthField.js'
 import { Spinner } from '../base/Spinner.js'
 import { showToast } from '../base/toastState.js'
 import { reportError } from '../../services/chat/report.js'
@@ -93,33 +94,23 @@ const toInput = (values: ProfileFormValues): ProviderProfileInput => {
   }
 }
 
-/** The provider as the form shows it, for asking the endpoint for its models; the endpoint is checked first. */
-const draftProvider = (
-  values: ProfileFormValues,
-  apiKey: string,
-  storedKey: string
-): OpenAiCompatibleProvider => {
-  const input = toInput(values)
-  return {
-    kind: 'openai-compatible',
-    baseUrl: input.baseUrl,
-    apiKey: apiKey !== '' ? apiKey : storedKey,
-    model: input.model,
-    temperature: input.temperature,
-    maxTokens: input.maxTokens,
-  }
-}
-
 const inRange = (value: number, min: number, max: number): boolean => value >= min && value <= max
 
-/** What a request to the endpoint needs: a usable address, a key that may be sent to it, and filled-in numbers. */
+/** What a model-list request needs: a usable address and the key that may be sent to it. */
 const endpointErrors = (
   values: ProfileFormValues,
   keyMissing: boolean,
   t: Translate
-): Pick<ProfileErrors, 'baseUrl' | 'apiKey' | 'temperature' | 'maxTokens'> => ({
+): Pick<ProfileErrors, 'baseUrl' | 'apiKey'> => ({
   baseUrl: isHttpUrl(values.baseUrl.trim()) ? null : t('modelsInvalidUrl'),
   apiKey: keyMissing ? t('modelsKeyForNewHost') : null,
+})
+
+/** Field-level messages of the form; null everywhere when it can be saved. */
+const validate = (values: ProfileFormValues, keyMissing: boolean, t: Translate): ProfileErrors => ({
+  name: values.name.trim() === '' ? t('modelsInvalidName') : null,
+  ...endpointErrors(values, keyMissing, t),
+  model: values.model.trim() === '' ? t('modelsInvalidModel') : null,
   temperature:
     values.temperature !== null && inRange(values.temperature, TEMPERATURE_MIN, TEMPERATURE_MAX)
       ? null
@@ -130,13 +121,6 @@ const endpointErrors = (
     inRange(values.maxTokens, MAX_TOKENS_MIN, MAX_TOKENS_LIMIT)
       ? null
       : t('modelsInvalidMaxTokens'),
-})
-
-/** Field-level messages of the form; null everywhere when it can be saved. */
-const validate = (values: ProfileFormValues, keyMissing: boolean, t: Translate): ProfileErrors => ({
-  name: values.name.trim() === '' ? t('modelsInvalidName') : null,
-  ...endpointErrors(values, keyMissing, t),
-  model: values.model.trim() === '' ? t('modelsInvalidModel') : null,
 })
 
 const hasError = (errors: Readonly<Record<string, string | null>>): boolean =>
@@ -156,6 +140,7 @@ export const ProfileForm = ({ profile, onSaved, onCancel }: ProfileFormProps) =>
   const [errors, setErrors] = useState<ProfileErrors>(NO_ERRORS)
   const [models, setModels] = useState<readonly string[]>([])
   const [probing, setProbing] = useState(false)
+  const [tokenDraftInvalid, setTokenDraftInvalid] = useState(false)
 
   const set = <K extends keyof ProfileFormValues>(key: K, value: ProfileFormValues[K]): void => {
     setValues((current) => ({ ...current, [key]: value }))
@@ -167,17 +152,21 @@ export const ProfileForm = ({ profile, onSaved, onCancel }: ProfileFormProps) =>
   const keyMissing = keyNeededForNewOrigin(profile, values.baseUrl, apiKey, storedKey)
 
   const fetchModels = async (): Promise<void> => {
-    // The name and the model are left out here: the model list is what the user picks the model from.
+    // Listing needs the endpoint, not a chosen model: the list is what the user picks the model from.
     const found = endpointErrors(values, keyMissing, t)
     setErrors({ ...NO_ERRORS, ...found })
     if (hasError(found)) {
       return
     }
+    const endpoint: OpenAiCompatibleEndpoint = {
+      kind: 'openai-compatible',
+      baseUrl: values.baseUrl.trim(),
+      apiKey: apiKey !== '' ? apiKey : storedKey,
+    }
     setProbing(true)
+    setModels([])
     try {
-      const result = await tavernRpc.call('provider.models', {
-        provider: draftProvider(values, apiKey, storedKey),
-      })
+      const result = await tavernRpc.call('provider.models', { endpoint })
       setModels(result.models)
       if (result.models.length === 0) {
         showToast(t('modelsFetchEmpty'))
@@ -222,7 +211,11 @@ export const ProfileForm = ({ profile, onSaved, onCancel }: ProfileFormProps) =>
       />
       <TextField
         value={values.baseUrl}
-        onChange={(value) => set('baseUrl', value)}
+        onChange={(value) => {
+          set('baseUrl', value)
+          // A list from the previous endpoint must not stay pickable for this one.
+          setModels([])
+        }}
         label={t('modelsBaseUrl')}
         hint={t('modelsBaseUrlHint')}
         error={errors.baseUrl}
@@ -239,7 +232,7 @@ export const ProfileForm = ({ profile, onSaved, onCancel }: ProfileFormProps) =>
           value={values.model}
           onChange={(value) => set('model', value)}
           label={t('modelsModel')}
-          hint={null}
+          hint={t('modelsModelHint')}
           error={errors.model}
           placeholder={t('modelsModelPlaceholder')}
           type="text"
@@ -251,7 +244,7 @@ export const ProfileForm = ({ profile, onSaved, onCancel }: ProfileFormProps) =>
         />
       </div>
       {models.length === 0 ? null : (
-        <div className={styles.actions} data-testid="model-list">
+        <div className={`${styles.actions} ${styles.formWide}`} data-testid="model-list">
           {models.map((model) => (
             <Button
               key={model}
@@ -298,17 +291,21 @@ export const ProfileForm = ({ profile, onSaved, onCancel }: ProfileFormProps) =>
         disabled={false}
         testId="model-temperature"
       />
-      <NumberField
+      <TokenLengthField
         value={values.maxTokens}
-        onChange={(value) => set('maxTokens', value)}
+        onCommit={(value) => {
+          set('maxTokens', value)
+          setErrors((current) => ({ ...current, maxTokens: null }))
+          return true
+        }}
         label={t('modelsMaxTokens')}
-        hint={null}
+        hint={t('tokenLengthHint')}
         error={errors.maxTokens}
         min={MAX_TOKENS_MIN}
         max={MAX_TOKENS_LIMIT}
-        step={1}
         disabled={false}
         testId="model-max-tokens"
+        onValidityChange={(valid) => setTokenDraftInvalid(!valid)}
       />
       <div className={`${styles.actions} ${styles.formWide}`}>
         <Button
@@ -323,7 +320,7 @@ export const ProfileForm = ({ profile, onSaved, onCancel }: ProfileFormProps) =>
           {probing ? <Spinner size={14} label={t('modelsFetching')} /> : null}
           {probing ? t('modelsFetching') : t('modelsFetch')}
         </Button>
-        <Button type="submit" variant="primary" size="m" block={false}>
+        <Button type="submit" variant="primary" size="m" block={false} disabled={tokenDraftInvalid}>
           {t('modelsSave')}
         </Button>
         <Button type="button" variant="outlined" size="m" block={false} onClick={onCancel}>

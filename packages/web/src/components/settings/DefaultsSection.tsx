@@ -1,10 +1,12 @@
 import { useTranslate } from '../../i18n/index.js'
 import { patchSettings, useChatStore } from '../../services/chat/store.js'
 import { NumberField } from '../base/NumberField.js'
+import { TokenLengthField } from '../base/TokenLengthField.js'
 import { Toggle } from '../base/Toggle.js'
 import styles from './Settings.module.css'
 
-const TOKENS_MIN = 1
+const CONTEXT_TOKENS_MIN = 256
+const RESPONSE_TOKENS_MIN = 1
 const CONTEXT_TOKENS_MAX = 2_000_000
 const RESPONSE_TOKENS_MAX = 131_072
 const SCAN_DEPTH_MIN = 0
@@ -23,27 +25,25 @@ export const DefaultsSection = () => {
 
   return (
     <div className={styles.stack}>
-      <NumberField
+      <TokenLengthField
         value={settings.defaultContextTokens}
-        onChange={(value) => void patchSettings({ defaultContextTokens: value ?? settings.defaultContextTokens })}
+        onCommit={(value) => value === null ? false : patchSettings({ defaultContextTokens: value })}
         label={t('defaultsContextTokens')}
-        hint={t('defaultsResponseTokensHint')}
+        hint={t('defaultsContextTokensHint')}
         error={null}
-        min={TOKENS_MIN}
+        min={CONTEXT_TOKENS_MIN}
         max={CONTEXT_TOKENS_MAX}
-        step={1}
         disabled={false}
         testId="setting-context-tokens"
       />
-      <NumberField
+      <TokenLengthField
         value={settings.defaultResponseTokens}
-        onChange={(value) => void patchSettings({ defaultResponseTokens: value ?? settings.defaultResponseTokens })}
+        onCommit={(value) => value === null ? false : patchSettings({ defaultResponseTokens: value })}
         label={t('defaultsResponseTokens')}
         hint={t('defaultsResponseTokensHint')}
         error={null}
-        min={TOKENS_MIN}
+        min={RESPONSE_TOKENS_MIN}
         max={RESPONSE_TOKENS_MAX}
-        step={1}
         disabled={false}
         testId="setting-response-tokens"
       />

@@ -3,7 +3,7 @@
  * probing, the prompt viewer ring buffer, and whole-library backups.
  */
 
-import type { OpenAiCompatibleProvider } from './index.js'
+import type { OpenAiCompatibleEndpoint } from './index.js'
 
 /** World info engine defaults; every field is explicit so a missing one is a bug, not a default. */
 export interface WorldInfoSettings {
@@ -141,7 +141,7 @@ export interface TavernSettingsMethodMap {
   readonly 'storage.persist': { readonly params: null; readonly result: { readonly persisted: boolean } }
   /** Lists model ids from `GET {baseUrl}/models`; CORS and auth failures surface as errors with status and body. */
   readonly 'provider.models': {
-    readonly params: { readonly provider: OpenAiCompatibleProvider }
+    readonly params: { readonly endpoint: OpenAiCompatibleEndpoint }
     readonly result: { readonly models: readonly string[] }
   }
   readonly 'promptView.list': {
