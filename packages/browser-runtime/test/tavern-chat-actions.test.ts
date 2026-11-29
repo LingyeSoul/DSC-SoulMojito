@@ -236,4 +236,40 @@ describe('chat actions over RPC', () => {
       texts(await harness.rpc('chat.read', { character: CARD.data.name, chatId }))
     )
   })
+
+  it('stores JSR message variables per swipe and reads them back', async () => {
+    const { harness, chatId } = await withChat()
+    const { rpc } = harness
+    const written = await rpc('message.variables.replace', {
+      character: CARD.data.name,
+      chatId,
+      messageIndex: 0,
+      variables: { affection: 5, nested: { mood: 'calm' } },
+    })
+    expect(written.variables).toEqual({ affection: 5, nested: { mood: 'calm' } })
+
+    const first = await rpc('chat.read', { character: CARD.data.name, chatId })
+    expect(first.messages[0]?.variables).toEqual({ affection: 5, nested: { mood: 'calm' } })
+
+    const switched = await rpc('chat.greeting', {
+      character: CARD.data.name,
+      chatId,
+      swipeIndex: 1,
+    })
+    expect(switched.messages[0]?.text).toBe('Second opening.')
+    expect(switched.messages[0]?.variables).toEqual({})
+
+    await rpc('message.variables.replace', {
+      character: CARD.data.name,
+      chatId,
+      messageIndex: 0,
+      variables: { affection: 9 },
+    })
+    const back = await rpc('chat.greeting', {
+      character: CARD.data.name,
+      chatId,
+      swipeIndex: 0,
+    })
+    expect(back.messages[0]?.variables).toEqual({ affection: 5, nested: { mood: 'calm' } })
+  })
 })

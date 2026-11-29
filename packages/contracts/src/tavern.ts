@@ -14,6 +14,18 @@ import type {
   GroupSummaryView,
   PersonaView,
   PresetView,
+  ScriptTreeNode,
+  TavernAssetMethodMap,
+  WorldView,
+} from './tavern-assets.js'
+export { DEFAULT_PRESET_NAME } from './tavern-assets.js'
+export type {
+  CharacterSummary,
+  GroupSummaryView,
+  PersonaView,
+  PresetView,
+  ScriptTreeNode,
+  ScriptVariableTree,
   TavernAssetMethodMap,
   WorldView,
 } from './tavern-assets.js'
@@ -102,6 +114,16 @@ export interface TavernScriptMethodMap {
     readonly params: { readonly command: string; readonly character: string; readonly chatId: string }
     readonly result: ScriptResultView
   }
+  /** The workspace-wide JSR script tree. */
+  readonly 'script.globalTrees': {
+    readonly params: null
+    readonly result: { readonly scriptTrees: readonly ScriptTreeNode[] }
+  }
+  /** Replaces the workspace-wide JSR script tree. */
+  readonly 'script.globalTrees.put': {
+    readonly params: { readonly scriptTrees: readonly ScriptTreeNode[] }
+    readonly result: { readonly scriptTrees: readonly ScriptTreeNode[] }
+  }
   /** Global STscript variables and per-script variable tables, for the JSR bridge snapshot. */
   readonly 'script.variables': {
     readonly params: null
@@ -147,6 +169,11 @@ export const TAVERN_METHOD_NAMES = [
   'character.original',
   'character.restore',
   'character.delete',
+  'character.createFromSt',
+  'character.replaceFromSt',
+  'character.deleteAsset',
+  'character.variables',
+  'character.variables.replace',
   'character.scripts',
   'character.scripts.put',
   'character.scripts.patch',
@@ -167,6 +194,8 @@ export const TAVERN_METHOD_NAMES = [
   'preset.duplicate',
   'preset.delete',
   'preset.export',
+  'preset.scripts',
+  'preset.scripts.put',
   'persona.list',
   'persona.create',
   'persona.update',
@@ -220,6 +249,7 @@ export const TAVERN_METHOD_NAMES = [
   'chat.trigger',
   'chat.abort',
   'message.edit',
+  'message.variables.replace',
   'message.delete',
   'message.setHidden',
   'message.move',
@@ -243,6 +273,8 @@ export const TAVERN_METHOD_NAMES = [
   'script.generate',
   'script.abort',
   'script.slash',
+  'script.globalTrees',
+  'script.globalTrees.put',
   'script.variables',
   'script.variables.replace',
 ] as const

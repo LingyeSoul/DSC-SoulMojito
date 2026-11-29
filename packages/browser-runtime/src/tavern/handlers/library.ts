@@ -13,6 +13,7 @@ import {
   bytes,
   decode,
   integer,
+  jsonObject,
   literal,
   nonEmptyString,
   nullable,
@@ -29,13 +30,18 @@ import {
   characterAvatarRevision,
   characterCardInputSchema,
   createCharacterCard,
+  createCharacterFromSt,
+  deleteCharacterAsset,
   deleteCharacterCard,
   duplicateCharacterCard,
   importCharacterCard,
   patchCharacterScriptNode,
   readCharacterAvatar,
+  readCharacterVariables,
   relinkCharacterWorlds,
+  replaceCharacterFromSt,
   replaceCharacterScriptTrees,
+  replaceCharacterVariables,
   restoreCharacterOriginal,
   setCharacterAvatar,
   updateCharacterCard,
@@ -105,6 +111,7 @@ import type { TavernContext } from '../store.js'
 import { patchTavernState, readTavernState, toTavernSettings, updateTavernState } from '../state.js'
 import { toCharacterSummary, toCharacterView, toGroupSummaryView, toPresetView, toWorldView } from '../views.js'
 import { collectCardScripts, buildCardScriptDocument } from '../scripts.js'
+import { readPresetScriptTrees, replacePresetScriptTrees } from '../script-assets.js'
 import type { TavernHandlerTable } from './context.js'
 import { readStorageInfo, requestPersistentStorage } from './context.js'
 
@@ -113,6 +120,23 @@ const MODEL_LIST_TIMEOUT_MS = 15_000
 const nameSchema = object({ name: nonEmptyString })
 const renameSchema = object({ name: nonEmptyString, next: nonEmptyString })
 const avatarSetSchema = object({ name: nonEmptyString, bytes: nullable(bytes) })
+const characterFromStSchema = object({
+  name: nonEmptyString,
+  character: rawObject,
+  avatar: nullable(bytes),
+})
+const characterDeleteAssetSchema = object({
+  name: nonEmptyString,
+  deleteChats: boolean,
+})
+const characterVariablesReplaceSchema = object({
+  name: nonEmptyString,
+  variables: jsonObject,
+})
+const presetScriptsPutSchema = object({
+  name: nonEmptyString,
+  scriptTrees: array(rawObject),
+})
 
 const worldImportSchema: Decoder<TavernParams<'world.import'>> = object({
   name: nonEmptyString,
@@ -308,8 +332,44 @@ export const libraryHandlers: TavernHandlerTable = {
   'character.restore': async (ctx, params) =>
     readCharacterView(ctx, await restoreCharacterOriginal(ctx, decode(params, nameSchema, 'character.restore.params').name)),
   'character.delete': async (ctx, params) => {
-    await deleteCharacterCard(ctx, decode(params, nameSchema, 'character.delete.params').name)
+    await deleteCharacterCard(ctx, decode(params, nameSchema, 'character.delete.params').name, true)
     return null
+  },
+  'character.createFromSt': async (ctx, params, deps) => {
+    const { name, character, avatar } = decode(
+      params,
+      characterFromStSchema,
+      'character.createFromSt.params'
+    )
+    return { created: await createCharacterFromSt(ctx, name, character, avatar, deps.logger) }
+  },
+  'character.replaceFromSt': async (ctx, params, deps) => {
+    const { name, character, avatar } = decode(
+      params,
+      characterFromStSchema,
+      'character.replaceFromSt.params'
+    )
+    return readCharacterView(ctx, await replaceCharacterFromSt(ctx, name, character, avatar, deps.logger))
+  },
+  'character.deleteAsset': async (ctx, params) => {
+    const { name, deleteChats } = decode(
+      params,
+      characterDeleteAssetSchema,
+      'character.deleteAsset.params'
+    )
+    return { deleted: await deleteCharacterAsset(ctx, name, deleteChats) }
+  },
+  'character.variables': async (ctx, params) => {
+    const { name } = decode(params, nameSchema, 'character.variables.params')
+    return { variables: await readCharacterVariables(ctx, name) }
+  },
+  'character.variables.replace': async (ctx, params) => {
+    const { name, variables } = decode(
+      params,
+      characterVariablesReplaceSchema,
+      'character.variables.replace.params'
+    )
+    return { variables: await replaceCharacterVariables(ctx, name, variables) }
   },
   'character.scripts': async (ctx, params) => {
     const { name } = decode(params, nameSchema, 'character.scripts.params')
@@ -512,6 +572,14 @@ export const libraryHandlers: TavernHandlerTable = {
   },
   'preset.export': async (ctx, params) =>
     exportPreset(ctx, decode(params, nameSchema, 'preset.export.params').name),
+  'preset.scripts': async (ctx, params) => {
+    const { name } = decode(params, nameSchema, 'preset.scripts.params')
+    return { scriptTrees: await readPresetScriptTrees(ctx, name) }
+  },
+  'preset.scripts.put': async (ctx, params) => {
+    const { name, scriptTrees } = decode(params, presetScriptsPutSchema, 'preset.scripts.put.params')
+    return { scriptTrees: await replacePresetScriptTrees(ctx, name, scriptTrees) }
+  },
 
   'persona.list': async (ctx) => listPersonas(ctx),
   'persona.create': async (ctx, params) =>

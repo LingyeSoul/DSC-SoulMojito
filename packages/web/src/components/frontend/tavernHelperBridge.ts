@@ -11,14 +11,15 @@
  * - `snapshot` / `refresh`: the state the prelude's synchronous getters read
  *   (character, messages, the raw chat variable tree, global/script variables,
  *   worlds, presets, personas, regexes, script trees).
- * - `variables.replace`: chat variables through `chat.variables`, global and
- *   per-script tables through `script.variables.replace`; message and character
- *   scopes have no store and are rejected.
- * - `character.get`, `lorebook.get` / `put` / `create` / `delete`,
- *   `chat.world.set`, `presets.put`, `personas.put`, `regex.put-session`.
+ * - `variables.replace`: chat/global/script tables, per-swipe `message` trees
+ *   and the card's `character` tree; preset variable writes stay rejected.
+ * - `character.get` plus `create` / `createOrReplace` / `replace` / `delete`
+ *   over the stored card, its extensions and an optional PNG avatar.
+ * - `lorebook.get` / `put` / `create` / `delete`, `chat.world.set`,
+ *   `presets.put`, `personas.put`, `regex.put-session` (global table only).
  * - `messages.set` / `create` / `delete` / `rotate` over the real chat RPCs.
- * - `scripts.put` / `scripts.patch`: the card's script tree; preset/global trees
- *   have no store on this host.
+ * - `scripts.put`: character, active-preset or workspace-global script tree;
+ *   `scripts.patch` targets the running card's tree.
  * - `models`, `generate`, `generate.stop`, `generate.stop-all`.
  * - `mvu.replace`: `chat.mvuReplace`, so a direct `Mvu.replaceMvuData` still
  *   passes the `$schema` guard and `$rules`.
@@ -41,10 +42,13 @@ import type {
   PresetView,
   RegexScriptEntry,
   RegexScriptView,
+  ScriptTreeNode,
+  ScriptVariableTree,
   TavernSettings,
   WorldEntry,
   WorldView,
 } from '@dsc/contracts'
+import { DEFAULT_PRESET_NAME } from '@dsc/contracts'
 import { logWarn } from '../../services/log.js'
 import { setDraftText } from '../../services/chat/drafts.js'
 import { sendMessage } from '../../services/chat/runs.js'
@@ -79,6 +83,10 @@ export const SUPPORTED_TAVERN_HELPER_OPS = [
   'snapshot',
   'variables.replace',
   'character.get',
+  'character.create',
+  'character.createOrReplace',
+  'character.replace',
+  'character.delete',
   'lorebook.get',
   'lorebook.put',
   'lorebook.create',
@@ -171,7 +179,7 @@ const helperMessage = (message: ChatMessageView): Readonly<Record<string, unknow
   swipes: message.swipes,
   swipe_id: message.swipeId,
   extra: {},
-  data: {},
+  data: message.variables,
 })
 
 const objectOf = (value: unknown): Readonly<Record<string, unknown>> =>
@@ -183,6 +191,14 @@ const cardExtensions = (raw: Readonly<Record<string, unknown>> | null): Readonly
 const embeddedWorldName = (raw: Readonly<Record<string, unknown>> | null): string | null => {
   const book = objectOf(objectOf(raw?.['data'])['character_book'])
   return typeof book['name'] === 'string' && book['name'].trim() !== '' ? book['name'].trim() : null
+}
+
+const linkedWorldName = (raw: Readonly<Record<string, unknown>> | null): string | null => {
+  const linked = cardExtensions(raw)['world']
+  if (typeof linked === 'string' && linked.trim() !== '') {
+    return linked.trim()
+  }
+  return embeddedWorldName(raw)
 }
 
 /**
@@ -210,6 +226,11 @@ const cardData = (
   nickname: card.nickname,
   extensions: cardExtensions(raw),
   character_book: objectOf(raw?.['data'])['character_book'] ?? null,
+  // JSR's normalized Character view keeps the same fields under these names.
+  version: card.characterVersion,
+  first_messages: [card.firstMes, ...card.alternateGreetings],
+  worldbook: linkedWorldName(raw),
+  avatar: `${card.name}.png`,
 })
 
 /** The JSR script nodes of the card; folders stay nested for `getScriptTrees`. */
@@ -331,10 +352,45 @@ interface BridgeState {
   readonly scriptLocals: Readonly<Record<string, Readonly<Record<string, ChatVariableValue>>>>
   /** The raw chat variable tree, nested MVU subtrees included. */
   readonly variableTree: Readonly<Record<string, unknown>>
+  readonly characterVariables: ScriptVariableTree
+  readonly presetScriptTrees: readonly ScriptTreeNode[]
+  readonly globalScriptTrees: readonly ScriptTreeNode[]
+  /** The preset this character or chat generates with; null when none is available. */
+  readonly activePreset: string | null
+}
+
+/** The preset a chat generates with: its pin, then the workspace choice, then the synthetic default. */
+const activePresetName = (
+  settings: TavernSettings,
+  chat: ChatView | null,
+  presets: readonly PresetView[]
+): string | null => {
+  const pinned = chat?.preset.trim() ?? ''
+  if (pinned !== '') {
+    return pinned
+  }
+  const selected = settings.activePreset.trim()
+  if (selected !== '') {
+    return selected
+  }
+  return presets.some((preset) => preset.name === DEFAULT_PRESET_NAME) ? DEFAULT_PRESET_NAME : null
 }
 
 const readState = async (character: string): Promise<BridgeState> => {
-  const [view, settings, characters, worlds, presets, personas, regex, raw, chat, scriptVariables] =
+  const [
+    view,
+    settings,
+    characters,
+    worlds,
+    presets,
+    personas,
+    regex,
+    raw,
+    chat,
+    scriptVariables,
+    characterVariables,
+    globalTrees,
+  ] =
     await Promise.all([
       tavernRpc.call('character.read', { name: character }),
       tavernRpc.call('settings.read', null),
@@ -348,6 +404,14 @@ const readState = async (character: string): Promise<BridgeState> => {
       readQuietly('helper.script_variables_failed', () => tavernRpc.call('script.variables', null), {
         globals: {},
         locals: {},
+      }),
+      readQuietly(
+        'helper.character_variables_failed',
+        () => tavernRpc.call('character.variables', { name: character }),
+        { variables: {} }
+      ),
+      readQuietly('helper.global_trees_failed', () => tavernRpc.call('script.globalTrees', null), {
+        scriptTrees: [],
       }),
     ])
   const details = await Promise.all(
@@ -371,6 +435,17 @@ const readState = async (character: string): Promise<BridgeState> => {
       presetValues[detail.name] = helperPreset(detail)
     }
   }
+  const activePreset = activePresetName(settings, chat, presets)
+  const presetScriptTrees =
+    activePreset === null
+      ? []
+      : (
+          await readQuietly(
+            'helper.preset_trees_failed',
+            () => tavernRpc.call('preset.scripts', { name: activePreset }),
+            { scriptTrees: [] }
+          )
+        ).scriptTrees
   return {
     character,
     settings,
@@ -386,6 +461,10 @@ const readState = async (character: string): Promise<BridgeState> => {
     scriptGlobals: scriptVariables.globals,
     scriptLocals: scriptVariables.locals,
     variableTree,
+    characterVariables: characterVariables.variables,
+    presetScriptTrees,
+    globalScriptTrees: globalTrees.scriptTrees,
+    activePreset,
   }
 }
 
@@ -410,19 +489,23 @@ const buildSnapshot = (state: BridgeState): Readonly<Record<string, unknown>> =>
     lastMessageId: messages.length - 1,
     messages,
     variables: {
-      // Message and character scopes have no store on this host; global and
-      // script scopes are persisted in state.json.
+      // Message variables live per floor in `messages[].data`; the other three
+      // scopes are persisted in the card, state.json or the chat.
       global: state.scriptGlobals,
       chat: state.variableTree,
       message: {},
-      character: {},
+      character: state.characterVariables,
     },
     characterData: data,
     scriptTrees: trees,
-    scriptTreesByType: { character: trees, preset: null, global: null },
+    scriptTreesByType: {
+      character: trees,
+      preset: state.presetScriptTrees,
+      global: state.globalScriptTrees,
+    },
     presets: {
       names: state.presets.map((preset) => preset.name),
-      active: state.settings.activePreset === '' ? null : state.settings.activePreset,
+      active: state.activePreset,
       values: state.presetValues,
     },
     personas: {
@@ -452,12 +535,27 @@ const buildSnapshot = (state: BridgeState): Readonly<Record<string, unknown>> =>
   }
 }
 
+/** Resolves a JSR character reference: `current`, a display name, or a `<name>.png` id. */
+const resolveCharacterRef = async (requested: unknown, character: string): Promise<string> => {
+  const name = typeof requested === 'string' && requested.trim() !== '' ? requested.trim() : 'current'
+  if (name === 'current') {
+    return character
+  }
+  const names = (
+    await readQuietly('helper.characters_failed', () => tavernRpc.call('character.list', null), [])
+  ).map((entry) => entry.name)
+  if (names.includes(name)) {
+    return name
+  }
+  const stripped = name.endsWith('.png') ? name.slice(0, -'.png'.length) : name
+  return names.includes(stripped) ? stripped : name
+}
+
 const readCharacterResult = async (
   character: string,
   requested: unknown
 ): Promise<Readonly<Record<string, unknown>>> => {
-  const name = typeof requested === 'string' && requested !== '' ? requested : 'current'
-  const target = name === 'current' ? character : name
+  const target = await resolveCharacterRef(requested, character)
   try {
     const view = await tavernRpc.call('character.read', { name: target })
     const raw = await readRawCard(target)
@@ -468,6 +566,92 @@ const readCharacterResult = async (
     }
     throw cause
   }
+}
+
+interface CharacterAssetWrite {
+  readonly name: string
+  readonly character: Readonly<Record<string, unknown>>
+  readonly avatar: Uint8Array | null
+}
+
+/** The host payload for a JSR character write; a Blob avatar travels as bytes. */
+const characterAssetWriteOf = async (
+  character: string,
+  payload: Readonly<Record<string, unknown>>
+): Promise<CharacterAssetWrite> => {
+  const requested = typeof payload['name'] === 'string' ? payload['name'].trim() : ''
+  if (requested === '') {
+    throw new Error('TavernHelper character asset write needs a name')
+  }
+  const name = await resolveCharacterRef(requested, character)
+  const raw = payload['character']
+  if (!isRecord(raw)) {
+    throw new Error('TavernHelper character asset write needs a character object')
+  }
+  const next = { ...raw }
+  const avatarValue = next['avatar']
+  delete next['avatar']
+  let avatar: Uint8Array | null = null
+  if (avatarValue instanceof Blob) {
+    avatar = new Uint8Array(await avatarValue.arrayBuffer())
+  } else if (avatarValue !== undefined && avatarValue !== null && typeof avatarValue !== 'string') {
+    throw new Error('TavernHelper character.avatar must be a PNG Blob or a string id')
+  }
+  return { name, character: next, avatar }
+}
+
+const createCharacterAsset = async (
+  character: string,
+  payload: Readonly<Record<string, unknown>>
+): Promise<{ readonly created: boolean }> => {
+  const requested = typeof payload['name'] === 'string' ? payload['name'].trim() : ''
+  if (requested === 'current') {
+    return { created: false }
+  }
+  const write = await characterAssetWriteOf(character, payload)
+  return tavernRpc.call('character.createFromSt', write)
+}
+
+const replaceCharacterAsset = async (
+  character: string,
+  payload: Readonly<Record<string, unknown>>
+): Promise<{ readonly replaced: boolean }> => {
+  const write = await characterAssetWriteOf(character, payload)
+  await tavernRpc.call('character.replaceFromSt', write)
+  return { replaced: true }
+}
+
+const createOrReplaceCharacterAsset = async (
+  character: string,
+  payload: Readonly<Record<string, unknown>>
+): Promise<{ readonly created: boolean }> => {
+  const requested = typeof payload['name'] === 'string' ? payload['name'].trim() : ''
+  if (requested === '') {
+    throw new Error('TavernHelper createOrReplaceCharacter needs a name')
+  }
+  if (requested !== 'current') {
+    const created = await createCharacterAsset(character, payload)
+    if (created.created) {
+      return created
+    }
+  }
+  await replaceCharacterAsset(character, payload)
+  return { created: false }
+}
+
+const deleteCharacterAsset = async (
+  character: string,
+  payload: Readonly<Record<string, unknown>>
+): Promise<{ readonly deleted: boolean }> => {
+  const requested = typeof payload['name'] === 'string' ? payload['name'].trim() : ''
+  if (requested === '') {
+    throw new Error('TavernHelper deleteCharacter needs a name')
+  }
+  const name = await resolveCharacterRef(requested, character)
+  return tavernRpc.call('character.deleteAsset', {
+    name,
+    deleteChats: payload['deleteChats'] !== false,
+  })
 }
 
 const readWorld = async (
@@ -537,11 +721,58 @@ const framePrefs = (
   return {}
 }
 
+const jsonVariables = (value: unknown, scope: string): ScriptVariableTree => {
+  if (!isRecord(value)) {
+    throw new Error(`TavernHelper ${scope}-scope variables must be an object`)
+  }
+  return value
+}
+
+/** Message writes accept an index; a missing id means the newest floor, negatives count from the end. */
+const messageIndexForWrite = (raw: unknown, total: number): number => {
+  if (total === 0) {
+    throw new Error('TavernHelper message variable write needs at least one message')
+  }
+  if (raw === undefined || raw === null) {
+    return total - 1
+  }
+  const requested = typeof raw === 'number' ? raw : Number(raw)
+  if (!Number.isSafeInteger(requested)) {
+    throw new Error(`TavernHelper message_id ${String(raw)} is not an integer`)
+  }
+  const index = requested < 0 ? total + requested : requested
+  if (index < 0 || index >= total) {
+    throw new Error(`TavernHelper message_id ${String(raw)} is out of range (the chat has ${total} messages)`)
+  }
+  return index
+}
+
 const replaceVariables = async (
   character: string,
   payload: Readonly<Record<string, unknown>>
-): Promise<{ readonly variables: Readonly<Record<string, ChatVariableValue>> }> => {
+): Promise<{ readonly variables: ScriptVariableTree }> => {
   const scope = typeof payload['scope'] === 'string' ? payload['scope'] : 'chat'
+  if (scope === 'character') {
+    const updated = await tavernRpc.call('character.variables.replace', {
+      name: character,
+      variables: jsonVariables(payload['variables'], 'character'),
+    })
+    return { variables: updated.variables }
+  }
+  if (scope === 'message') {
+    const chat = await readSelectedChat(character)
+    if (chat === null) {
+      throw new Error('TavernHelper message variable write needs an existing chat for this character')
+    }
+    const messageIndex = messageIndexForWrite(payload['messageId'], chat.messages.length)
+    const updated = await tavernRpc.call('message.variables.replace', {
+      character,
+      chatId: chat.chatId,
+      messageIndex,
+      variables: jsonVariables(payload['variables'], 'message'),
+    })
+    return { variables: updated.variables }
+  }
   const variables = scalarVariables(payload['variables'])
   if (scope === 'global') {
     const updated = await tavernRpc.call('script.variables.replace', { scriptId: null, variables })
@@ -557,7 +788,7 @@ const replaceVariables = async (
   }
   if (scope !== 'chat') {
     throw new Error(
-      `TavernHelper variable scope "${scope}" has no store on this host; chat, global and script persist`
+      `TavernHelper variable scope "${scope}" has no store on this host; chat, global, script, message and character persist`
     )
   }
   const chat = await readSelectedChat(character)
@@ -826,23 +1057,42 @@ const putSessionRegex = async (
   return { scripts: saved.map((entry) => entry.script) }
 }
 
+const activePresetForWrite = async (character: string): Promise<string> => {
+  const [settings, chat, presets] = await Promise.all([
+    tavernRpc.call('settings.read', null),
+    readSelectedChat(character),
+    readQuietly('helper.presets_failed', () => tavernRpc.call('preset.list', null), []),
+  ])
+  const name = activePresetName(settings, chat, presets)
+  if (name === null) {
+    throw new Error('TavernHelper preset script trees need an active preset')
+  }
+  return name
+}
+
 const putScriptTrees = async (
   character: string,
   payload: Readonly<Record<string, unknown>>
-): Promise<{ readonly scriptTrees: readonly unknown[] }> => {
+): Promise<{ readonly scriptTrees: readonly ScriptTreeNode[] }> => {
   const type = typeof payload['type'] === 'string' ? payload['type'] : 'character'
-  if (type !== 'character') {
-    throw new Error(
-      `TavernHelper script tree writes target the character card only; "${type}" trees have no store on this host`
-    )
-  }
   const scriptTrees = Array.isArray(payload['scriptTrees']) ? payload['scriptTrees'] : null
   if (scriptTrees === null) {
     throw new Error('TavernHelper replaceScriptTrees expects a scriptTrees array')
   }
+  const nodes = scriptTrees as readonly ScriptTreeNode[]
+  if (type === 'preset') {
+    const name = await activePresetForWrite(character)
+    return { scriptTrees: (await tavernRpc.call('preset.scripts.put', { name, scriptTrees: nodes })).scriptTrees }
+  }
+  if (type === 'global') {
+    return { scriptTrees: (await tavernRpc.call('script.globalTrees.put', { scriptTrees: nodes })).scriptTrees }
+  }
+  if (type !== 'character') {
+    throw new Error(`TavernHelper script tree type "${type}" is not character, preset or global`)
+  }
   const result = await tavernRpc.call('character.scripts.put', {
     name: character,
-    scripts: scriptTrees as readonly Readonly<Record<string, unknown>>[],
+    scripts: nodes,
   })
   return { scriptTrees: result.scripts }
 }
@@ -1021,6 +1271,14 @@ export const installTavernHelperBridge = (options: TavernHelperBridgeOptions): T
       }
       case 'character.get':
         return readCharacterResult(character, payload['name'])
+      case 'character.create':
+        return createCharacterAsset(character, payload)
+      case 'character.createOrReplace':
+        return createOrReplaceCharacterAsset(character, payload)
+      case 'character.replace':
+        return replaceCharacterAsset(character, payload)
+      case 'character.delete':
+        return deleteCharacterAsset(character, payload)
       case 'lorebook.get':
         return readWorld(character, payload['name'])
       case 'lorebook.put':

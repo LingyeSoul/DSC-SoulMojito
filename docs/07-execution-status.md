@@ -37,18 +37,19 @@
 | 检查 | 结果 |
 | --- | --- |
 | `pnpm typecheck` | contracts / browser-runtime / web / panel 全过 |
-| `pnpm --filter @dsc/browser-runtime test` | 30 个文件，212 个用例全过 |
-| `pnpm test:parity` | 8 个用例全过 |
-| `pnpm --filter @dsc/panel test` | 4 个文件，29 个用例全过 |
+| `pnpm --filter @dsc/browser-runtime test` | 30 个文件，215 个用例全过 |
+| `pnpm test:parity` | 8 个用例全过（上一轮快照，本轮未重跑） |
+| `pnpm --filter @dsc/panel test` | 4 个文件，29 个用例全过（上一轮快照，本轮未重跑） |
 | `pnpm build` | vendor + runtime + web 成功；产物只有 `index.html` 与 `spike.html`；唯一的警告来自 `pi-ai` 的动态 import（dev 与 production 各报一次） |
-| `pnpm check:node` | runtime worker 1 个文件、web 103 个文件零 `node:` |
-| `pnpm check:bundle` | 初始 JS `835,407` 字节（预算 `836,826`）；资料库九个分区与面板宿主按需加载 |
-| Playwright Chromium | 44 条：43 通过、1 跳过（WebKit-only 用例）、0 失败 |
-| Playwright Firefox | 44 条：41 通过、1 跳过、2 条浏览器进程崩溃（`settings-tokens` / `startup-recovery`，两条单独重跑通过）、0 条产品断言失败 |
-| Playwright WebKit | 44 条：6 通过、38 跳过、0 失败；OPFS 依赖用例按既有缺陷跳过，跳过不等于通过 |
+| `pnpm check:node` | runtime worker 1 个文件、web 104 个文件零 `node:` |
+| `pnpm check:bundle` | 初始 JS `809,196` 字节（预算 `836,826`）；资料库九个分区与面板宿主按需加载 |
+| Playwright Chromium（本轮定向） | `card-scripts-bridge.spec.ts` 1 条通过、0 失败；覆盖整卡 CRUD、character/message 变量、三类型脚本树和非 global 正则拒绝 |
+| Playwright Chromium（上一轮全量） | 44 条：43 通过、1 跳过（WebKit-only 用例）、0 失败；本轮未重跑全量 |
+| Playwright Firefox（上一轮全量） | 44 条：41 通过、1 跳过、2 条浏览器进程崩溃（`settings-tokens` / `startup-recovery`，两条单独重跑通过）、0 条产品断言失败；本轮未重跑 |
+| Playwright WebKit（上一轮全量） | 44 条：6 通过、38 跳过、0 失败；OPFS 依赖用例按既有缺陷跳过，跳过不等于通过；本轮未重跑 |
 
-- 本轮新增的端到端证据：`panel-host.spec.ts`（真实 ModuleLoader 注册后五个槽位渲染）、`card-scripts-bridge.spec.ts`（写面探针保存脚本树与预设）、`agent-mode.spec.ts`、`group-chat.spec.ts`、`data-bank.spec.ts`、`frontend-frame.spec.ts`、`card-scripts.spec.ts`、`panel-resize.spec.ts`、`quick-replies.spec.ts`、`preset-prompts.spec.ts`、`chat-session-controls.spec.ts`。
-- 运行时证据：`mvu-guard.test.ts`（`$schema` clamp/step/enum/ro/structure、`$rules` 链式与失败隔离、撤销/重试/直写）、`tavern-library.test.ts`（脚本树写与节点补丁、脚本变量表）、`tavern-chat-actions.test.ts`（moveTo / rotate）、`managed-agent.test.ts`（托管参数持久化与工具预算）、`tavern-group.test.ts`、`agent-observability.test.ts`、`data-bank-rpc.test.ts`、`mvu.test.ts`、`tavern-stscript.test.ts`。
+- 本轮新增的端到端证据：`panel-host.spec.ts`（真实 ModuleLoader 注册后五个槽位渲染）、`card-scripts-bridge.spec.ts`（JSR 整卡 create/replace/delete、character/message 变量、三类型脚本树跨 iframe 读回，非 global 正则显式拒绝）、`agent-mode.spec.ts`、`group-chat.spec.ts`、`data-bank.spec.ts`、`frontend-frame.spec.ts`、`card-scripts.spec.ts`、`panel-resize.spec.ts`、`quick-replies.spec.ts`、`preset-prompts.spec.ts`、`chat-session-controls.spec.ts`。
+- 运行时证据：`mvu-guard.test.ts`（`$schema` clamp/step/enum/ro/structure、`$rules` 链式与失败隔离、撤销/重试/直写）、`tavern-library.test.ts`（整卡 ST 写、预设/全局脚本树、脚本树写与节点补丁、脚本变量表）、`tavern-chat-actions.test.ts`（moveTo / rotate、message 变量按 swipe 隔离）、`managed-agent.test.ts`（托管参数持久化与工具预算）、`tavern-group.test.ts`、`agent-observability.test.ts`、`data-bank-rpc.test.ts`、`mvu.test.ts`、`tavern-stscript.test.ts`。
 - 做过变异验证的端到端用例：`provider-key.spec.ts` 的三条、`import-limits.spec.ts`、`streaming-runs.spec.ts`。
 - 错误边界没有写进仓库的测试：没有正当的触发条件，不想为此在产品代码里留后门。它用临时故障注入在真实浏览器里验证过 24 项检查，注入随后全部移除。
 - WebKit 的 38 条跳过里，绝大多数是依赖 OPFS 的用例；6 条通过的是壳挂载、折叠侧栏、WebKit OPFS 显式报错、面板垫片与设置 token 校验。跳过不等于通过。

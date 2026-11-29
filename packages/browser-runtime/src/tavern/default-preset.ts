@@ -1,6 +1,7 @@
+import { DEFAULT_PRESET_NAME } from '@dsc/contracts'
 import type { PresetIR } from '@dsh-soulmojito/format'
 
-export const DEFAULT_PRESET_NAME = 'Default'
+export { DEFAULT_PRESET_NAME }
 
 /** Synthetic ST chat-completion preset; no third-party prompt text. */
 export const createDefaultPreset = (): PresetIR => ({

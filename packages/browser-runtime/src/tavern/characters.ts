@@ -5,7 +5,8 @@
  * avatars, restore and deletion.
  */
 
-import type { AvatarBytes, CharacterCardInput } from '@dsc/contracts'
+import { isRecord } from '@dsc/contracts'
+import type { AvatarBytes, CharacterCardInput, ScriptVariableTree } from '@dsc/contracts'
 import type { CardDataIR, CharacterCardIR } from '@dsh-soulmojito/format'
 import {
   decodeCharacterCard,
@@ -380,16 +381,46 @@ const scriptTreesOfCard = (card: CharacterCardIR): unknown[] => {
   return structuredClone(helper['scripts'])
 }
 
-/** The card with its JSR script tree replaced, keeping every other card field. */
-const withScriptTrees = (card: CharacterCardIR, scripts: readonly unknown[]): CharacterCardIR => {
+/** The card with one `tavern_helper` field replaced, keeping every other card field. */
+const withTavernHelperField = (card: CharacterCardIR, field: string, value: unknown): CharacterCardIR => {
   const raw = structuredClone(encodeCharacterCardJson(card)) as Record<string, unknown>
-  const data = isRecord(raw['data']) ? raw['data'] : {}
-  const extensions = isRecord(data['extensions']) ? data['extensions'] : {}
+  const data: Record<string, unknown> = isRecord(raw['data']) ? { ...raw['data'] } : {}
+  const extensions: Record<string, unknown> = isRecord(data['extensions']) ? { ...data['extensions'] } : {}
   const helper = isRecord(extensions['tavern_helper']) ? extensions['tavern_helper'] : {}
-  extensions['tavern_helper'] = { ...helper, scripts: structuredClone(scripts) }
+  extensions['tavern_helper'] = { ...helper, [field]: structuredClone(value) }
   data['extensions'] = extensions
   raw['data'] = data
   return validateCard(decodeCharacterCard(raw))
+}
+
+/** The card with its JSR script tree replaced, keeping every other card field. */
+const withScriptTrees = (card: CharacterCardIR, scripts: readonly unknown[]): CharacterCardIR =>
+  withTavernHelperField(card, 'scripts', scripts)
+
+/** The JSR character variables stored in `data.extensions.tavern_helper.variables`. */
+export const characterVariablesOfCard = (card: CharacterCardIR): ScriptVariableTree => {
+  const helper = card.data.extensions['tavern_helper']
+  if (!isRecord(helper) || !isRecord(helper['variables'])) {
+    return {}
+  }
+  return structuredClone(helper['variables']) as ScriptVariableTree
+}
+
+/** Reads the JSR character variables of one card. */
+export const readCharacterVariables = async (
+  ctx: TavernContext,
+  name: string
+): Promise<ScriptVariableTree> => characterVariablesOfCard((await readCharacterFile(ctx, name)).card)
+
+/** Replaces the JSR character variables, keeping the container and every other extension. */
+export const replaceCharacterVariables = async (
+  ctx: TavernContext,
+  name: string,
+  variables: ScriptVariableTree
+): Promise<ScriptVariableTree> => {
+  const current = await readCharacterFile(ctx, name)
+  await storeCardOver(ctx, name, withTavernHelperField(current.card, 'variables', variables))
+  return variables
 }
 
 const FORBIDDEN_SCRIPT_KEYS: Readonly<Record<string, true>> = {
@@ -466,6 +497,218 @@ export const patchCharacterScriptNode = async (
   return result.nodes as readonly Readonly<Record<string, unknown>>[]
 }
 
+/** A JSR character reference ending in `.png` names the same card without the suffix. */
+export const stCharacterName = (name: string): string => {
+  const trimmed = name.trim()
+  return trimmed.endsWith('.png') ? trimmed.slice(0, -'.png'.length) : trimmed
+}
+
+const stringField = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
+
+const FORBIDDEN_EXTENSION_KEYS: Readonly<Record<string, true>> = {
+  ['__proto__']: true,
+  prototype: true,
+  constructor: true,
+} as const
+
+const stringArrayField = (
+  source: Readonly<Record<string, unknown>>,
+  field: string
+): string[] | undefined => {
+  const value = source[field]
+  if (value === undefined) {
+    return undefined
+  }
+  if (!Array.isArray(value) || value.some((entry) => typeof entry !== 'string')) {
+    throw new Error(`character.${field} must be an array of strings`)
+  }
+  return [...value]
+}
+
+/**
+ * Applies the JSR/TavernHelper `Character` fields that are present to a raw V2
+ * `data` object. Absent fields are left untouched, so replace is a true patch.
+ */
+const applyStCharacter = (data: Record<string, unknown>, st: Readonly<Record<string, unknown>>): void => {
+  const description = stringField(st['description'])
+  if (description !== undefined) {
+    data['description'] = description
+  }
+  const personality = stringField(st['personality'])
+  if (personality !== undefined) {
+    data['personality'] = personality
+  }
+  const scenario = stringField(st['scenario'])
+  if (scenario !== undefined) {
+    data['scenario'] = scenario
+  }
+  const firstMessages = stringArrayField(st, 'first_messages')
+  if (firstMessages !== undefined) {
+    data['first_mes'] = firstMessages[0] ?? ''
+    data['alternate_greetings'] = firstMessages.slice(1)
+  } else {
+    const firstMes = stringField(st['first_mes'])
+    if (firstMes !== undefined) {
+      data['first_mes'] = firstMes
+    }
+    const alternateGreetings = stringArrayField(st, 'alternate_greetings')
+    if (alternateGreetings !== undefined) {
+      data['alternate_greetings'] = alternateGreetings
+    }
+  }
+  const mesExample = stringField(st['mes_example'])
+  if (mesExample !== undefined) {
+    data['mes_example'] = mesExample
+  }
+  const creatorNotes = stringField(st['creator_notes']) ?? stringField(st['creatorcomment'])
+  if (creatorNotes !== undefined) {
+    data['creator_notes'] = creatorNotes
+  }
+  const creator = stringField(st['creator'])
+  if (creator !== undefined) {
+    data['creator'] = creator
+  }
+  const version = stringField(st['version']) ?? stringField(st['character_version'])
+  if (version !== undefined) {
+    data['character_version'] = version
+  }
+  const systemPrompt = stringField(st['system_prompt'])
+  if (systemPrompt !== undefined) {
+    data['system_prompt'] = systemPrompt
+  }
+  const postHistory = stringField(st['post_history_instructions'])
+  if (postHistory !== undefined) {
+    data['post_history_instructions'] = postHistory
+  }
+  const tags = stringArrayField(st, 'tags')
+  if (tags !== undefined) {
+    data['tags'] = tags
+  }
+  const nickname = stringField(st['nickname'])
+  if (nickname !== undefined) {
+    data['nickname'] = nickname
+  }
+
+  const extensions: Record<string, unknown> = isRecord(data['extensions'])
+    ? { ...data['extensions'] }
+    : {}
+  const incoming = st['extensions']
+  if (incoming !== undefined) {
+    if (!isRecord(incoming)) {
+      throw new Error('character.extensions must be an object')
+    }
+    for (const [key, value] of Object.entries(structuredClone(incoming))) {
+      if (FORBIDDEN_EXTENSION_KEYS[key] === true) {
+        throw new Error(`character.extensions key "${key}" is forbidden`)
+      }
+      extensions[key] = value
+    }
+  }
+  if (Object.hasOwn(st, 'worldbook')) {
+    const worldbook = st['worldbook']
+    if (worldbook === null || worldbook === '') {
+      Reflect.deleteProperty(extensions, 'world')
+    } else if (typeof worldbook === 'string') {
+      const name = worldbook.trim()
+      if (name === '') {
+        Reflect.deleteProperty(extensions, 'world')
+      } else {
+        extensions['world'] = name
+      }
+    } else {
+      throw new Error('character.worldbook must be a string or null')
+    }
+  }
+  data['extensions'] = extensions
+}
+
+/** A fresh V2 card from a JSR/TavernHelper character object. */
+const cardFromSt = (name: string, st: Readonly<Record<string, unknown>>): CharacterCardIR => {
+  const input: CharacterCardInput = {
+    name,
+    description: '',
+    personality: '',
+    scenario: '',
+    firstMes: '',
+    alternateGreetings: [],
+    mesExample: '',
+    creatorNotes: '',
+    systemPrompt: '',
+    postHistoryInstructions: '',
+    tags: [],
+    creator: '',
+    characterVersion: '',
+    nickname: '',
+  }
+  const raw = structuredClone(encodeCharacterCardJson(newCard(input))) as Record<string, unknown>
+  const data: Record<string, unknown> = isRecord(raw['data']) ? { ...raw['data'] } : {}
+  data['name'] = name
+  applyStCharacter(data, st)
+  raw['data'] = data
+  return validateCard(decodeCharacterCard(raw))
+}
+
+/** The stored card with the present JSR/TavernHelper character fields merged over it. */
+const mergeStIntoCard = (current: CharacterCardIR, st: Readonly<Record<string, unknown>>): CharacterCardIR => {
+  const raw = structuredClone(encodeCharacterCardJson(current)) as Record<string, unknown>
+  const data: Record<string, unknown> = isRecord(raw['data']) ? { ...raw['data'] } : {}
+  applyStCharacter(data, st)
+  raw['data'] = data
+  return validateCard(decodeCharacterCard(raw))
+}
+
+/**
+ * Creates a card from a JSR/TavernHelper character object. Returns false when
+ * the name is already taken; an avatar must be PNG and is applied after the
+ * card itself is durable.
+ */
+export const createCharacterFromSt = async (
+  ctx: TavernContext,
+  name: string,
+  st: Readonly<Record<string, unknown>>,
+  avatar: Uint8Array | null,
+  logger: HostLogger
+): Promise<boolean> => {
+  const target = safeSegment(stCharacterName(name), 'character name')
+  if (target === 'current' || (await findCharacterFile(ctx, target)) !== null) {
+    return false
+  }
+  if (avatar !== null && !isPng(avatar)) {
+    throw new Error(`The avatar for character "${target}" must be a PNG image`)
+  }
+  const card = cardFromSt(target, st)
+  await importCharacterCard(ctx, encodeCharacterCardJson(card), logger)
+  if (avatar !== null) {
+    await setCharacterAvatar(ctx, target, avatar)
+  }
+  return true
+}
+
+/**
+ * Replaces the present JSR/TavernHelper character fields, keeps the container,
+ * and re-materializes the card's embedded regex scripts after a durable write.
+ */
+export const replaceCharacterFromSt = async (
+  ctx: TavernContext,
+  name: string,
+  st: Readonly<Record<string, unknown>>,
+  avatar: Uint8Array | null,
+  logger: HostLogger
+): Promise<string> => {
+  const current = await readCharacterFile(ctx, name)
+  if (avatar !== null && !isPng(avatar)) {
+    throw new Error(`The avatar for character "${name}" must be a PNG image`)
+  }
+  const card = mergeStIntoCard(current.card, st)
+  const nextName = await storeCardOver(ctx, name, card)
+  if (avatar !== null) {
+    await setCharacterAvatar(ctx, nextName, avatar)
+  }
+  await removeRegexScriptsOwnedBy(ctx, { kind: 'character', name: card.data.name })
+  await materializeEmbeddedRegex(ctx, card, logger)
+  return nextName
+}
+
 /** Copies the card under a free "<name> copy" name in the same container; chats and snapshot are not copied. */
 export const duplicateCharacterCard = async (ctx: TavernContext, name: string): Promise<string> => {
   const current = await readCharacterFile(ctx, name)
@@ -483,9 +726,6 @@ export const duplicateCharacterCard = async (ctx: TavernContext, name: string): 
 /* -------------------------------- avatar -------------------------------- */
 
 const CHARX_EMBED_SCHEME = 'embeded://'
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** `data.avatar` of a card when it names an asset: the `embeded://` URI of a CHARX avatar. */
 const cardAvatarUri = (card: CharacterCardIR): string | null => {
@@ -569,14 +809,20 @@ export const restoreCharacterOriginal = async (ctx: TavernContext, name: string)
   return storeCardOver(ctx, name, original)
 }
 
-/** Removes the card files, its original snapshot and every chat stored under it. */
-export const deleteCharacterCard = async (ctx: TavernContext, name: string): Promise<void> => {
+/** Removes the card files and its original snapshot; chats go only when `deleteChats` is true. */
+export const deleteCharacterCard = async (
+  ctx: TavernContext,
+  name: string,
+  deleteChats: boolean
+): Promise<void> => {
   const file = await readCharacterFile(ctx, name)
   const target = safeSegment(name, 'character name')
   await removeRegexScriptsOwnedBy(ctx, { kind: 'character', name: file.card.data.name })
   await removeCharacterFiles(ctx, target, CHARACTER_CONTAINERS)
   await deleteOriginalSnapshot(ctx, target)
-  await removeDirectory(ctx.fs, chatDirectoryPath(ctx, target))
+  if (deleteChats) {
+    await removeDirectory(ctx.fs, chatDirectoryPath(ctx, target))
+  }
   await updateTavernState(ctx, (state) => {
     const isDeleted = (value: string): boolean => value === file.card.data.name || value === target
     return {
@@ -585,4 +831,17 @@ export const deleteCharacterCard = async (ctx: TavernContext, name: string): Pro
       characterFavorites: state.characterFavorites.filter((entry) => !isDeleted(entry)),
     }
   })
+}
+
+/** Deletes a card when it exists; false instead of throwing for a missing reference. */
+export const deleteCharacterAsset = async (
+  ctx: TavernContext,
+  name: string,
+  deleteChats: boolean
+): Promise<boolean> => {
+  if ((await findCharacterFile(ctx, name)) === null) {
+    return false
+  }
+  await deleteCharacterCard(ctx, name, deleteChats)
+  return true
 }

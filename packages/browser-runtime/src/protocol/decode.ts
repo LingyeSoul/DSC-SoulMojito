@@ -236,5 +236,46 @@ export const partial = <F extends Record<string, Decoder<unknown>>>(
   },
 })
 
+const assertJsonValue = (value: unknown, path: string, stack: Set<object>): void => {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') {
+    return
+  }
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) {
+      throw new DecodeError(path, 'a finite number')
+    }
+    return
+  }
+  if (Array.isArray(value) || isRecord(value)) {
+    if (stack.has(value)) {
+      throw new DecodeError(path, 'an acyclic JSON value')
+    }
+    stack.add(value)
+    if (Array.isArray(value)) {
+      for (let index = 0; index < value.length; index += 1) {
+        assertJsonValue(value[index], `${path}[${String(index)}]`, stack)
+      }
+    } else {
+      for (const [key, entry] of Object.entries(value)) {
+        assertJsonValue(entry, `${path}.${key}`, stack)
+      }
+    }
+    stack.delete(value)
+    return
+  }
+  throw new DecodeError(path, 'a JSON value (null, string, finite number, boolean, array or object)')
+}
+
+/** Any JSON object; rejects cycles, functions, undefined, bigint and non-finite numbers. */
+export const jsonObject: Decoder<Readonly<Record<string, unknown>>> = {
+  read: (input, path) => {
+    if (!isRecord(input)) {
+      throw new DecodeError(path, 'an object')
+    }
+    assertJsonValue(input, path, new Set<object>())
+    return input as Readonly<Record<string, unknown>>
+  },
+}
+
 export const decode = <A>(input: unknown, decoder: Decoder<A>, root: string): A =>
   decoder.read(input, root)

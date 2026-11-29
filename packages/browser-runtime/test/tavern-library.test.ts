@@ -361,4 +361,130 @@ describe('library assets over RPC', () => {
       rpc('character.scripts.patch', { name: CARD.data.name, scriptId: 'missing', patch: { info: '' } })
     ).rejects.toThrow(/no script with id/)
   })
+
+  it('creates, patches and deletes a JSR-shaped character asset', async () => {
+    const { rpc } = await createHarness()
+    const created = await rpc('character.createFromSt', {
+      name: 'JSR Hero.png',
+      character: {
+        description: 'Created from the JSR bridge.',
+        first_messages: ['First JSR greeting.', 'Second JSR greeting.'],
+        version: '3.1',
+        creator: 'jsr',
+        creator_notes: 'Synthetic.',
+        extensions: {
+          tavern_helper: {
+            scripts: [{ type: 'script', id: 'jsr-script', name: 'JSR', content: 'void 0' }],
+            variables: { hp: 5, nested: { mood: 'calm' } },
+          },
+          custom: { flag: true },
+        },
+      },
+      avatar: Uint8Array.from(
+        Buffer.from(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+          'base64'
+        )
+      ),
+    })
+    expect(created.created).toBe(true)
+    expect((await rpc('character.avatar', { name: 'JSR Hero' })).bytes.length).toBeGreaterThan(0)
+
+    const raw = await rpc('character.raw', { name: 'JSR Hero' })
+    const data = raw.json['data'] as {
+      name: string
+      description: string
+      first_mes: string
+      alternate_greetings: string[]
+      character_version: string
+      extensions: {
+        tavern_helper: { scripts: unknown[]; variables: unknown }
+        custom: { flag: boolean }
+      }
+    }
+    expect(data.name).toBe('JSR Hero')
+    expect(data.description).toBe('Created from the JSR bridge.')
+    expect(data.first_mes).toBe('First JSR greeting.')
+    expect(data.alternate_greetings).toEqual(['Second JSR greeting.'])
+    expect(data.character_version).toBe('3.1')
+    expect(data.extensions.tavern_helper.variables).toEqual({ hp: 5, nested: { mood: 'calm' } })
+    expect(data.extensions.custom).toEqual({ flag: true })
+
+    expect(
+      await rpc('character.createFromSt', {
+        name: 'JSR Hero',
+        character: { description: 'duplicate' },
+        avatar: null,
+      })
+    ).toEqual({ created: false })
+
+    const variables = await rpc('character.variables', { name: 'JSR Hero' })
+    expect(variables.variables).toEqual({ hp: 5, nested: { mood: 'calm' } })
+    expect(
+      await rpc('character.variables.replace', {
+        name: 'JSR Hero',
+        variables: { hp: 9, nested: { mood: 'tense' } },
+      })
+    ).toEqual({ variables: { hp: 9, nested: { mood: 'tense' } } })
+
+    const replaced = await rpc('character.replaceFromSt', {
+      name: 'JSR Hero',
+      character: {
+        description: 'Replaced from the JSR bridge.',
+        worldbook: 'JSR Lore',
+        extensions: { custom: { flag: false } },
+      },
+      avatar: null,
+    })
+    expect(replaced.card.description).toBe('Replaced from the JSR bridge.')
+    const afterReplace = await rpc('character.raw', { name: 'JSR Hero' })
+    const replacedData = afterReplace.json['data'] as {
+      description: string
+      extensions: {
+        world: string
+        custom: { flag: boolean }
+        tavern_helper: { variables: unknown }
+      }
+    }
+    expect(replacedData.description).toBe('Replaced from the JSR bridge.')
+    expect(replacedData.extensions.world).toBe('JSR Lore')
+    expect(replacedData.extensions.custom).toEqual({ flag: false })
+    expect(replacedData.extensions.tavern_helper.variables).toEqual({
+      hp: 9,
+      nested: { mood: 'tense' },
+    })
+
+    expect(await rpc('character.deleteAsset', { name: 'JSR Hero', deleteChats: true })).toEqual({
+      deleted: true,
+    })
+    expect(await rpc('character.deleteAsset', { name: 'JSR Hero', deleteChats: true })).toEqual({
+      deleted: false,
+    })
+  })
+
+  it('stores preset and workspace-wide JSR script trees', async () => {
+    const { rpc } = await createHarness()
+    await rpc('bootstrap', null)
+    const presetTrees = [
+      { type: 'folder', id: 'preset-folder', name: 'Preset', scripts: [] },
+    ]
+    expect(await rpc('preset.scripts', { name: 'Default' })).toEqual({ scriptTrees: [] })
+    expect(await rpc('preset.scripts.put', { name: 'Default', scriptTrees: presetTrees })).toEqual({
+      scriptTrees: presetTrees,
+    })
+    expect(await rpc('preset.scripts', { name: 'Default' })).toEqual({ scriptTrees: presetTrees })
+    const exported = await rpc('preset.export', { name: 'Default' })
+    const extensions = exported.json['extensions'] as {
+      tavern_helper: { scripts: unknown[] }
+    }
+    expect(extensions.tavern_helper.scripts).toEqual(presetTrees)
+
+    const globalTrees = [{ type: 'script', id: 'global-script', name: 'Global', content: 'void 0' }]
+    expect(await rpc('script.globalTrees', null)).toEqual({ scriptTrees: [] })
+    expect(await rpc('script.globalTrees.put', { scriptTrees: globalTrees })).toEqual({
+      scriptTrees: globalTrees,
+    })
+    await rpc('settings.update', { patch: { userName: 'Ada' } })
+    expect(await rpc('script.globalTrees', null)).toEqual({ scriptTrees: globalTrees })
+  })
 })

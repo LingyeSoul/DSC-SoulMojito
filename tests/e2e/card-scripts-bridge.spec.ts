@@ -66,6 +66,79 @@ const CARD = JSON.stringify({
               '})',
             ].join('\n'),
           },
+          {
+            type: 'script',
+            id: 'asset-probe',
+            name: 'Asset probe',
+            content: [
+              '(async function () {',
+              '  try {',
+              "    const created = await TavernHelper.createCharacter('JSR Asset.png', {",
+              "      description: 'asset',",
+              "      first_messages: ['Asset opening'],",
+              "      extensions: { tavern_helper: { variables: { hp: 3 } } },",
+              "      avatar: new Blob([Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='), function (c) { return c.charCodeAt(0) })], { type: 'image/png' }),",
+              '    })',
+              "    const got = await TavernHelper.getCharacter('JSR Asset.png')",
+              "    await TavernHelper.replaceVariables({ hp: 4, nested: { a: 1 } }, { type: 'character' })",
+              "    await TavernHelper.replaceVariables({ affection: 2 }, { type: 'message', message_id: 0 })",
+              "    const preset = await TavernHelper.updateScriptTreesWith(function () {",
+              "      return [{ type: 'script', id: 'preset-probe', name: 'Preset probe', content: 'void 0' }]",
+              "    }, { type: 'preset' })",
+              "    const globalTrees = await TavernHelper.updateScriptTreesWith(function () {",
+              "      return [{ type: 'script', id: 'global-probe', name: 'Global probe', content: 'void 0' }]",
+              "    }, { type: 'global' })",
+              "    await TavernHelper.updateCharacterWith('JSR Asset', function (character) {",
+              "      character.description = 'updated'",
+              '      return character',
+              '    })',
+              "    const updated = await TavernHelper.getCharacter('JSR Asset')",
+              "    const deleted = await TavernHelper.deleteCharacter('JSR Asset')",
+              '    document.body.innerHTML = \'<div id="jsr-assets">\' + JSON.stringify({',
+              '      created: created,',
+              '      got: got.description,',
+              '      preset: preset[0].id,',
+              '      global: globalTrees[0].id,',
+              '      updated: updated.description,',
+              '      deleted: deleted,',
+              '    }) + \'</div>\'',
+              '  } catch (error) {',
+              "    document.body.innerHTML = '<div id=\"jsr-assets\">failed:' + error.message + '</div>'",
+              '  }',
+              '})()',
+            ].join('\n'),
+          },
+          {
+            type: 'script',
+            id: 'readback-probe',
+            name: 'Readback probe',
+            content: [
+              '(async function () {',
+              '  try {',
+              "    await TavernHelper.updateScriptTreesWith(function (trees) { return trees }, { type: 'global' })",
+              "    const current = await TavernHelper.getCharacter('current')",
+              "    const messageVars = TavernHelper.getVariables({ type: 'message', message_id: 0 })",
+              "    const presetTrees = TavernHelper.getScriptTrees({ type: 'preset' })",
+              "    const globalTrees = TavernHelper.getScriptTrees({ type: 'global' })",
+              "    let regexError = ''",
+              '    try {',
+              "      await TavernHelper.replaceTavernRegexes([], { type: 'character' })",
+              '    } catch (error) {',
+              '      regexError = error.message',
+              '    }',
+              '    document.body.innerHTML = \'<div id="jsr-readback">\' + JSON.stringify({',
+              '      currentVariables: current.extensions.tavern_helper.variables,',
+              '      messageVars: messageVars,',
+              '      preset: presetTrees[0].id,',
+              '      global: globalTrees[0].id,',
+              '      regexError: regexError,',
+              '    }) + \'</div>\'',
+              '  } catch (error) {',
+              "    document.body.innerHTML = '<div id=\"jsr-readback\">failed:' + error.message + '</div>'",
+              '  }',
+              '})()',
+            ].join('\n'),
+          },
         ],
       },
     },
@@ -91,6 +164,8 @@ test('card scripts reach the host bridge for supported ops and see a clear rejec
     buffer: Buffer.from(CARD),
   })
   await expect(testId(page, 'start-screen')).toBeVisible()
+  await testId(page, 'greeting-0').click()
+  await expect(testId(page, 'chat-input')).toBeVisible()
 
   await testId(page, 'open-library').click()
   await testId(page, 'library-tab-characters').click()
@@ -120,4 +195,23 @@ test('card scripts reach the host bridge for supported ops and see a clear rejec
   await testId(page, 'script-stop').click()
   await testId(page, 'script-run-write-probe').click()
   await expect(frameBody.locator('#jsr-write')).toHaveText('saved')
+
+  await testId(page, 'script-stop').click()
+  await testId(page, 'script-run-asset-probe').click()
+  const assets = frameBody.locator('#jsr-assets')
+  await expect(assets).toContainText('"created":true')
+  await expect(assets).toContainText('"got":"asset"')
+  await expect(assets).toContainText('"preset":"preset-probe"')
+  await expect(assets).toContainText('"global":"global-probe"')
+  await expect(assets).toContainText('"updated":"updated"')
+  await expect(assets).toContainText('"deleted":true')
+
+  await testId(page, 'script-stop').click()
+  await testId(page, 'script-run-readback-probe').click()
+  const readback = frameBody.locator('#jsr-readback')
+  await expect(readback).toContainText('"currentVariables":{"hp":4,"nested":{"a":1}}')
+  await expect(readback).toContainText('"messageVars":{"affection":2}')
+  await expect(readback).toContainText('"preset":"preset-probe"')
+  await expect(readback).toContainText('"global":"global-probe"')
+  await expect(readback).toContainText('global table only')
 })

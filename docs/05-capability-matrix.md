@@ -24,7 +24,7 @@
 | 作者注释与行为指南 | ✅ | ✅ 侧栏「笔记」页 | `tavern/notes.ts`、`panel/NotesTab.tsx`、`tavern-chat-actions.test.ts` |
 | 提示词查看器（最终消息、参数、世界书命中轨迹） | ✅ | ✅ 侧栏「提示词」页 | `tavern/prompt-views.ts`、`panel/PromptsTab.tsx`、`tavern-chat-actions.test.ts` |
 | 聊天变量与记忆 | ✅ 工具读写、`chat.variables` / `chat.memories`、记忆进系统提示词 | ✅ 侧栏「上下文」页编辑变量与记忆 | `tavern/tools.ts`、`request/blocks.ts`、`panel/ContextTab.tsx`、`agent-observability.test.ts` |
-| MVU 变量结算（确定性补丁 + 守卫 + 规则 + 回执） | ✅ `<UpdateVariable>` JSON Patch、宽松操作、CAS 写回、20 条回执环；`$schema` 结构/类型/`$enum`/`$ro`/`$range`/`$step` 守卫（根或 `stat_data` 内声明）；`$rules` 链式条件规则与 3 轮不动点；回执撤销与重试 RPC | ✅ 侧栏「上下文」页显示回执/变更/失败/规则标注、撤销与重试按钮 | `tavern/mvu.ts`、`tavern/mvu-guard.ts`、`tavern/mvu-rules.ts`、`handlers/message.ts`、`panel/ContextTab.tsx`、`mvu.test.ts`、`mvu-guard.test.ts` |
+| MVU 变量结算（确定性补丁 + 守卫 + 规则 + 回执） | ✅ `<UpdateVariable>` JSON Patch、宽松操作、CAS 写回、20 条回执环；`$schema` 结构/类型/`$enum`/`$ro`/`$range`/`$step` 守卫（根或 `stat_data` 内声明）；`$rules` 链式条件规则与 3 轮不动点；回执撤销与重试 RPC。切换 swipe 不重跑结算；undo 只从最新未撤销回执逐次回退（刻意从严的 v1 语义） | ✅ 侧栏「上下文」页显示回执/变更/失败/规则标注、撤销与重试按钮 | `tavern/mvu.ts`、`tavern/mvu-guard.ts`、`tavern/mvu-rules.ts`、`handlers/message.ts`、`panel/ContextTab.tsx`、`mvu.test.ts`、`mvu-guard.test.ts` |
 | Agent 托管模式（Managed） | ✅ 每聊天可切；每轮从已存聊天重建上下文；单轮工具调用上限、顺序/并行执行、工具白名单实际传入 Agent；工具执行、工具步骤入 swipe | ✅ 侧栏「会话」开关；设置里可让新聊天默认开启并配置上限、执行方式与工具白名单 | `tavern/managed-agent.ts`、`handlers/generation.ts`、`panel/SessionTab.tsx`、`settings/DefaultsSection.tsx`、`managed-agent.test.ts`、`agent-mode.spec.ts` |
 | Agent 工具（角色 / 世界书 / 历史 / 变量 / 记忆 / 数据银行） | ✅ 9 件，按聊天身份绑定 | ✅ 工具步骤在回复内可展开 | `tavern/tools.ts`、`data-bank-context.ts`、`chat/ToolActivity.tsx`、`agent-observability.test.ts` |
 | 数据银行（文本入库、分块、词法检索、聊天附件、提示词注入） | ✅ 无向量；同内容幂等；单文件 2 MiB | ✅ 资料库导入/删除/检索；侧栏按聊天附加与检索 | `tavern/data-bank-core.ts`、`data-bank-store.ts`、`handlers/data-bank.ts`、`library/DataBankSection.tsx`、`data-bank-rpc.test.ts`、`data-bank.spec.ts` |
@@ -32,7 +32,7 @@
 | 多 provider 档案 | ✅ | ✅ 名称 / Base URL / 模型 / 密钥 / 温度 / 最大回复长度，启用与删除；其他标签页的改动即时跟上 | `components/settings/ModelsSection.tsx`、`provider-key.spec.ts` |
 | 输入框模型选择与思考强度 | ✅ | ✅ Solid Glass / shadcn/ui 玻璃弹层搜索已保存的模型服务；滑杆切换 off / low / medium / high，带流动渐变与光点动画，按档案持久化并以 `reasoning_effort` 发送 | `chatInput/ModelPicker.tsx`、`components/ui/`、`app/ui.css`、`services/provider.ts`、`agent/providers.ts`、`model-picker.spec.ts` |
 | 美化前端（完整 HTML / 片段 / html 围栏） | — | ✅ 沙箱 iframe（无 `allow-same-origin`）、CSP、自动高度、源码切换 | `components/frontend/`、`chat/MessageItem.tsx`、`frontend-frame.spec.ts` |
-| 卡脚本 JSR 查看、运行与宿主桥 | ✅ 查看脚本树 + 沙箱 srcdoc + token 校验的 helper 应答；写面覆盖消息增删改/旋转、世界书读写、角色脚本树写与节点补丁、预设/人设写、全局正则、模型列表与生成/停止、MVU 直写（过守卫）、composer、iframe 广播；无法承载的作用域显式拒绝 | ✅ 资料库角色行「脚本」；单脚本运行/停止；读写与 GM 写面可用 | `tavern/scripts.ts`、`frontend/tavernHelperBridge.ts`、`library/CardScriptsDialog.tsx`、`card-scripts.spec.ts`、`card-scripts-bridge.spec.ts` |
+| 卡脚本 JSR 查看、运行与宿主桥 | ✅ 查看脚本树 + 沙箱 srcdoc + token 校验的 helper 应答；写面覆盖消息增删改/旋转、世界书读写、角色整卡 create/replace/delete/update、角色/预设/全局脚本树、character/message 变量、预设/人设写、全局正则、模型列表与生成/停止、MVU 直写（过守卫）、composer、iframe 广播；非 global 正则仍显式拒绝，未承载作用域不伪造成功 | ✅ 资料库角色行「脚本」；单脚本运行/停止；读写与 GM 写面可用 | `tavern/characters.ts`、`tavern/script-assets.ts`、`frontend/tavernHelperBridge.ts`、`library/CardScriptsDialog.tsx`、`card-scripts.spec.ts`、`card-scripts-bridge.spec.ts`、`tavern-library.test.ts`、`tavern-chat-actions.test.ts` |
 | EJS Prompt Template（preset + JSR EjsTemplate） | ✅ 预设模板照常执行；作者面是预设 prompt content / 世界书特殊条目 | ✅ 编辑 content；预设编辑器可对含 `<% %>` 的 prompt 做真实预览/错误展示 | `template/runtime.ts`、`template/prompt.ts`、`library/PresetsSection.tsx`、`preset-prompts.spec.ts` |
 | JSR generate / stop / slash / template.render | ✅ | 卡脚本经 helper 桥可用；主界面没有直接入口 | `handlers/script.ts`、`frontend/tavernHelperBridge.ts` |
 | 整库 ZIP 备份 / 恢复 | ✅ | ✅ 资料库「备份」页；合并或替换 | `tavern/backup.ts`、`components/library/BackupSection.tsx` |
@@ -50,7 +50,8 @@
 | --- | --- | --- |
 | 小说 / 写卡工作台 / 剧本游玩 / 数据银行面板之外的内容生产面 | 未迁移 | 上游体量大，浏览器主链路先保证角色扮演与资产管理 |
 | 游戏桥与 Mods | 未迁移 | 需要新的宿主编排与能力声明；不属于本轮 RP 主链路 |
-| JSR 无可承载存储的作用域 | 明确拒绝 | 角色卡资产写、预设/全局脚本树、message/character 变量、非 global 正则没有宿主存储；拒绝而不是伪造成功 |
+| JSR 无可承载存储的作用域 | 明确拒绝 | 非 global 正则写没有宿主存储；桥继续按 type 拒绝，而不是把 character/preset 正则偷写进全局表 |
+| JSR 完整面板 bundle | 未接入 | 面板垫片只提供现有 6 个 primitives（Button/Input/MarkdownText/Modal/Pill/Tooltip）；完整上游 panel bundle 还需要图标与 locale 服务，本轮没有硬塞假面板 |
 | 美化前端的外部资源开关 | 固定白名单 | `FrontendFrame` 的 CSP 只放行固定 CDN / https 资源，没有设置项 |
 | 向量 / 本地 ONNX embedding | 推迟 | 用户明确暂缓；数据银行与记忆只走词法 |
 | IM（QQ / 微信 / OneBot） | 推迟 | 用户明确暂缓；浏览器静态站不接长连接 |

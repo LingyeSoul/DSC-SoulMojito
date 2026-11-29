@@ -5,6 +5,15 @@
  * bags so an edit-save-export round trip stays lossless.
  */
 
+/** A JSR/TavernHelper JSON variable tree; it may nest objects and arrays. */
+export type ScriptVariableTree = Readonly<Record<string, unknown>>
+
+/** One JSR script-tree node (script or folder); unknown fields are preserved verbatim. */
+export type ScriptTreeNode = Readonly<Record<string, unknown>>
+
+/** The synthetic preset every fresh workspace starts with. */
+export const DEFAULT_PRESET_NAME = 'Default'
+
 /** Editable card fields. Unknown card data is preserved by the runtime on save. */
 export interface CharacterCardInput {
   readonly name: string
@@ -369,6 +378,40 @@ export interface TavernAssetMethodMap {
   readonly 'character.restore': { readonly params: { readonly name: string }; readonly result: CharacterView }
   /** Deletes the card and every chat stored under it. */
   readonly 'character.delete': { readonly params: { readonly name: string }; readonly result: null }
+  /**
+   * Creates a card from a JSR/TavernHelper character object; `created` is false
+   * when the name is already taken. The avatar, when present, must be PNG.
+   */
+  readonly 'character.createFromSt': {
+    readonly params: {
+      readonly name: string
+      readonly character: Readonly<Record<string, unknown>>
+      readonly avatar: Uint8Array | null
+    }
+    readonly result: { readonly created: boolean }
+  }
+  /** Replaces the given fields of a card from a JSR/TavernHelper character object, keeping the container. */
+  readonly 'character.replaceFromSt': {
+    readonly params: {
+      readonly name: string
+      readonly character: Readonly<Record<string, unknown>>
+      readonly avatar: Uint8Array | null
+    }
+    readonly result: CharacterView
+  }
+  /** Deletes a card, optionally keeping its chat directory; false when no such card exists. */
+  readonly 'character.deleteAsset': {
+    readonly params: { readonly name: string; readonly deleteChats: boolean }
+    readonly result: { readonly deleted: boolean }
+  }
+  readonly 'character.variables': {
+    readonly params: { readonly name: string }
+    readonly result: { readonly variables: ScriptVariableTree }
+  }
+  readonly 'character.variables.replace': {
+    readonly params: { readonly name: string; readonly variables: ScriptVariableTree }
+    readonly result: { readonly variables: ScriptVariableTree }
+  }
 
   readonly 'world.list': { readonly params: null; readonly result: readonly WorldView[] }
   readonly 'world.create': { readonly params: { readonly name: string }; readonly result: WorldDetailView }
@@ -400,6 +443,16 @@ export interface TavernAssetMethodMap {
   readonly 'preset.duplicate': { readonly params: { readonly name: string }; readonly result: PresetView }
   readonly 'preset.delete': { readonly params: { readonly name: string }; readonly result: null }
   readonly 'preset.export': { readonly params: { readonly name: string }; readonly result: FileJson }
+  /** The JSR script tree stored in `extensions.tavern_helper.scripts`; missing means empty. */
+  readonly 'preset.scripts': {
+    readonly params: { readonly name: string }
+    readonly result: { readonly scriptTrees: readonly ScriptTreeNode[] }
+  }
+  /** Replaces one preset's JSR script tree, keeping every other preset field. */
+  readonly 'preset.scripts.put': {
+    readonly params: { readonly name: string; readonly scriptTrees: readonly ScriptTreeNode[] }
+    readonly result: { readonly scriptTrees: readonly ScriptTreeNode[] }
+  }
 
   readonly 'persona.list': { readonly params: null; readonly result: readonly PersonaView[] }
   readonly 'persona.create': { readonly params: { readonly input: PersonaInput }; readonly result: PersonaView }

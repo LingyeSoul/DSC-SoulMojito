@@ -4,8 +4,27 @@
 
 import type { TavernParams } from '@dsc/contracts'
 import type { Decoder } from '../../protocol/decode.js'
-import { boolean, decode, nonEmptyString, nullable, integer, object, rawObject, string } from '../../protocol/decode.js'
-import { deleteMessage, editMessage, setMessageHidden, moveMessage, moveMessageTo, rotateMessages, mutateChatLog } from '../chat-actions.js'
+import {
+  boolean,
+  decode,
+  integer,
+  jsonObject,
+  nonEmptyString,
+  nullable,
+  object,
+  rawObject,
+  string,
+} from '../../protocol/decode.js'
+import {
+  deleteMessage,
+  editMessage,
+  rotateMessages,
+  replaceMessageVariables,
+  setMessageHidden,
+  moveMessage,
+  moveMessageTo,
+  mutateChatLog,
+} from '../chat-actions.js'
 import { isMvuPlainObject } from '../mvu-guard.js'
 import {
   type MvuJsonObject,
@@ -37,6 +56,13 @@ const addSchema: Decoder<TavernParams<'message.add'>> = object({
   text: nonEmptyString,
   isUser: boolean,
   isSystem: boolean,
+})
+
+const messageVariablesSchema: Decoder<TavernParams<'message.variables.replace'>> = object({
+  character: nonEmptyString,
+  chatId: nonEmptyString,
+  messageIndex: integer(0, null),
+  variables: jsonObject,
 })
 
 const chatTargetSchema: Decoder<{ readonly character: string; readonly chatId: string }> = object({
@@ -115,6 +141,14 @@ export const messageHandlers: TavernHandlerTable = {
     )
     const log = await editMessage(ctx, character, chatId, messageIndex, text, swipeIndex)
     return storedChatView(deps.logger, ctx, character, chatId, log)
+  },
+  'message.variables.replace': async (ctx, params) => {
+    const { character, chatId, messageIndex, variables } = decode(
+      params,
+      messageVariablesSchema,
+      'message.variables.replace.params'
+    )
+    return { variables: await replaceMessageVariables(ctx, character, chatId, messageIndex, variables) }
   },
   'message.delete': async (ctx, params, deps) => {
     const { character, chatId, messageIndex } = decode(params, messageSchema, 'message.delete.params')

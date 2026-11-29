@@ -649,6 +649,20 @@ export function buildIframeScript(
     };
   };
 
+  var snapshotReady = false;
+  var snapshotWaiters = [];
+  function markSnapshotReady() {
+    if (snapshotReady) return;
+    snapshotReady = true;
+    var waiters = snapshotWaiters;
+    snapshotWaiters = [];
+    for (var index = 0; index < waiters.length; index++) waiters[index]();
+  }
+  function whenSnapshotReady() {
+    if (snapshotReady) return Promise.resolve();
+    return new Promise(function (resolve) { snapshotWaiters.push(resolve); });
+  }
+
   function applySnapshot(snapshot) {
     state.characterName = snapshot.characterName || state.characterName;
     state.userName = snapshot.userName || state.userName;
@@ -700,6 +714,7 @@ export function buildIframeScript(
     var stat = last && last.data ? last.data.stat_data : undefined;
     if (stat === undefined && state.variables.chat) stat = state.variables.chat.stat_data;
     if (stat !== undefined) dispatchMvu(stat);
+    markSnapshotReady();
   }
 
   function emitLocally(type, args) {
@@ -1754,12 +1769,16 @@ export function buildIframeScript(
   window.updateScriptTreesWith = function (updater, option) {
     if (typeof updater !== 'function') return Promise.reject(new Error('DSH-SoulMojito: updateScriptTreesWith requires a function'));
     var type = scriptTreeType(option);
-    var draft = scriptTreesOf(type);
-    return Promise.resolve().then(function () {
-      return updater(draft);
-    }).then(function (next) {
-      if (!Array.isArray(next)) throw new Error('DSH-SoulMojito: updateScriptTreesWith updater must return an array of script nodes');
-      return persistScriptTrees(type, next);
+    // A newly mounted iframe has no snapshot yet; deriving from the empty seed
+    // would overwrite the stored tree with nothing.
+    return whenSnapshotReady().then(function () {
+      var draft = scriptTreesOf(type);
+      return Promise.resolve().then(function () {
+        return updater(draft);
+      }).then(function (next) {
+        if (!Array.isArray(next)) throw new Error('DSH-SoulMojito: updateScriptTreesWith updater must return an array of script nodes');
+        return persistScriptTrees(type, next);
+      });
     });
   };
 
@@ -2459,8 +2478,87 @@ export function buildIframeScript(
   };
   window.getCharacter = function (name) {
     var requested = name === undefined ? 'current' : String(name);
-    return call('character.get', { name: requested }).then(function (value) {
+    // Variable writes are queued behind the synchronous JSR surface; a read
+    // issued right after one must observe that write, not race ahead of it.
+    return variableWriteChain.then(function () {
+      return call('character.get', { name: requested });
+    }).then(function (value) {
       return value && value.character !== undefined ? value.character : null;
+    });
+  };
+  function characterDisplayName(name) {
+    return typeof name === 'string' && name.slice(-4) === '.png' ? name.slice(0, -4) : String(name || '');
+  }
+  function rememberCharacterName(name) {
+    var display = characterDisplayName(name);
+    if (display === '') return;
+    if (!state.characters || !Array.isArray(state.characters.names)) {
+      state.characters = { names: [], ids: [] };
+    }
+    if (state.characters.names.indexOf(display) === -1) state.characters.names.push(display);
+  }
+  function forgetCharacterName(name) {
+    var display = characterDisplayName(name);
+    if (!state.characters || !Array.isArray(state.characters.names)) return;
+    var index = state.characters.names.indexOf(display);
+    if (index !== -1) {
+      state.characters.names.splice(index, 1);
+      if (Array.isArray(state.characters.ids)) state.characters.ids.splice(index, 1);
+    }
+  }
+  window.createCharacter = function (name, character) {
+    var requested = typeof name === 'string' ? name.trim() : '';
+    if (requested === '' || requested === 'current') return Promise.resolve(false);
+    var payload = character && typeof character === 'object' ? Object.assign({}, character) : {};
+    return call('character.create', { name: requested, character: payload }).then(function (value) {
+      var created = !!(value && value.created);
+      if (created) rememberCharacterName(requested);
+      return created;
+    });
+  };
+  window.createOrReplaceCharacter = function (name, character, options) {
+    var requested = typeof name === 'string' ? name.trim() : '';
+    if (requested === '') return Promise.reject(new Error('DSH-SoulMojito: createOrReplaceCharacter requires a name'));
+    var payload = character && typeof character === 'object' ? Object.assign({}, character) : {};
+    return call('character.createOrReplace', { name: requested, character: payload, options: clone(options || {}) })
+      .then(function (value) {
+        var created = !!(value && value.created);
+        if (created) rememberCharacterName(requested);
+        return created;
+      });
+  };
+  window.deleteCharacter = function (name, options) {
+    var requested = typeof name === 'string' ? name.trim() : '';
+    if (requested === '') return Promise.resolve(false);
+    var deleteChats = !(options && options.delete_chats === false);
+    return call('character.delete', { name: requested, deleteChats: deleteChats }).then(function (value) {
+      var deleted = !!(value && value.deleted);
+      if (deleted) forgetCharacterName(requested === 'current' ? state.characterName : requested);
+      return deleted;
+    });
+  };
+  window.replaceCharacter = function (name, character) {
+    var requested = typeof name === 'string' ? name.trim() : '';
+    if (requested === '') return Promise.reject(new Error('DSH-SoulMojito: replaceCharacter requires a name'));
+    if (!character || typeof character !== 'object') {
+      return Promise.reject(new Error('DSH-SoulMojito: replaceCharacter requires a character object'));
+    }
+    return call('character.replace', { name: requested, character: Object.assign({}, character) }).then(function () {
+      return undefined;
+    });
+  };
+  window.updateCharacterWith = function (name, updater) {
+    if (typeof updater !== 'function') {
+      return Promise.reject(new Error('DSH-SoulMojito: updateCharacterWith requires a function'));
+    }
+    return window.getCharacter(name).then(function (current) {
+      if (current === null) return Promise.reject(new Error('DSH-SoulMojito: character "' + String(name) + '" does not exist'));
+      return Promise.resolve(updater(current)).then(function (next) {
+        if (!next || typeof next !== 'object') {
+          throw new Error('DSH-SoulMojito: updateCharacterWith updater must return a character object');
+        }
+        return window.replaceCharacter(name, next).then(function () { return next; });
+      });
     });
   };
   window.getCurrentCharacterName = function () { return state.characterName === '' ? null : state.characterName; };
@@ -2677,11 +2775,6 @@ export function buildIframeScript(
       throw new Error('TavernHelper.' + name + ' is not available in the DSH-SoulMojito sandbox: ' + reason);
     };
   }
-  unavailableSurface('createCharacter', 'character-card assets are panel/Agent-owned');
-  unavailableSurface('createOrReplaceCharacter', 'character-card assets are panel/Agent-owned');
-  unavailableSurface('deleteCharacter', 'character-card assets are panel/Agent-owned');
-  unavailableSurface('replaceCharacter', 'character-card assets are panel/Agent-owned');
-  unavailableSurface('updateCharacterWith', 'character-card assets are panel/Agent-owned');
   unavailableSurface('deletePersona', 'persona assets are panel-owned');
   unavailableSurface('deletePreset', 'preset assets are panel-owned');
   unavailableSurface('renamePreset', 'preset assets are panel-owned');

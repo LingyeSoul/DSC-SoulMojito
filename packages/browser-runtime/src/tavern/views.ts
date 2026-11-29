@@ -349,6 +349,18 @@ export const messageIsHidden = (message: ChatMessage): boolean =>
 const extraOf = (message: ChatMessage): Record<string, unknown> =>
   isRecord(message.extra) ? message.extra : {}
 
+/** JSR message variables for the selected swipe; older plain-object storage reads on swipe zero. */
+const messageVariablesOf = (
+  message: ChatMessage,
+  swipeId: number
+): Readonly<Record<string, unknown>> => {
+  const raw = message.variables
+  if (Array.isArray(raw)) {
+    return isRecord(raw[swipeId]) ? raw[swipeId] : {}
+  }
+  return isRecord(raw) ? raw : {}
+}
+
 /** The tool calls a managed reply stored; anything malformed is left out rather than rendered. */
 const toolStepsOf = (extra: Readonly<Record<string, unknown>>): readonly ChatToolStepView[] => {
   const raw = extra.tools
@@ -474,6 +486,7 @@ const toChatMessageView = (
     provider: textOrNull(swipeExtra.provider) ?? textOrNull(extra.api),
     usage: usageOf(swipeExtra.usage) ?? usageOf(extra.usage),
     tools: toolStepsOf(swipeExtra),
+    variables: messageVariablesOf(message, swipeId),
   }
 }
 

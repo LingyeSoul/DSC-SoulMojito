@@ -9,6 +9,7 @@ import type {
   AgentModeSettings,
   AgentToolExecution,
   AgentToolName,
+  ScriptTreeNode,
   TavernSettings,
   TavernSettingsPatch,
   WorldInfoSettings,
@@ -30,6 +31,8 @@ export interface TavernState {
   readonly scriptGlobals: Readonly<Record<string, StateVariable>>
   /** Per-script STscript variables, keyed by script id; never sent to a prompt. */
   readonly scriptLocals: Readonly<Record<string, Readonly<Record<string, StateVariable>>>>
+  /** Workspace-wide JSR script tree, stored with the settings file. */
+  readonly globalScriptTrees: readonly ScriptTreeNode[]
   /** Inline persona text written by older builds; migrated into a persona file on first use. */
   readonly persona: string
   readonly activeCharacter: string
@@ -83,6 +86,7 @@ export const defaultTavernState = (): TavernState => ({
   userName: 'User',
   scriptGlobals: {},
   scriptLocals: {},
+  globalScriptTrees: [],
   persona: '',
   activeCharacter: '',
   activeWorld: '',
@@ -169,6 +173,18 @@ const readVariables = (
     variables[key] = entry
   }
   return variables
+}
+
+/** The workspace-wide JSR script tree: an array of raw nodes. */
+const readScriptTrees = (record: Record<string, unknown>): readonly ScriptTreeNode[] => {
+  const value = record.globalScriptTrees
+  if (value === undefined) {
+    return []
+  }
+  if (!Array.isArray(value) || value.some((entry) => !isRecord(entry))) {
+    throw new StateFormatError('globalScriptTrees', 'an array of script-node objects')
+  }
+  return value as ScriptTreeNode[]
 }
 
 /** Per-script tables: script id → flat scalar map; a bad entry names its own path. */
@@ -335,6 +351,7 @@ export const decodeTavernState = (bytes: Uint8Array): TavernState => {
     userName: readString(parsed, 'userName', 'User') || 'User',
     scriptGlobals: readVariables(parsed, 'scriptGlobals'),
     scriptLocals: readScriptLocals(parsed),
+    globalScriptTrees: readScriptTrees(parsed),
     persona: readString(parsed, 'persona', ''),
     activeCharacter: readString(parsed, 'activeCharacter', ''),
     activeWorld: legacyWorld,
@@ -430,6 +447,7 @@ export const patchTavernState = async (
       userName: patch.userName === undefined ? state.userName : patch.userName.trim() || state.userName,
       scriptGlobals: state.scriptGlobals,
       scriptLocals: state.scriptLocals,
+      globalScriptTrees: state.globalScriptTrees,
       persona: state.persona,
       activeCharacter: patch.activeCharacter ?? state.activeCharacter,
       activeWorld: activeWorlds[0] ?? '',

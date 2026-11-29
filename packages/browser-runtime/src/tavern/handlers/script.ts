@@ -6,7 +6,16 @@
 import type { AgentProvider, ChatVariableValue, TavernParams } from '@dsc/contracts'
 import { isRecord } from '@dsc/contracts'
 import type { Decoder } from '../../protocol/decode.js'
-import { DecodeError, decode, nonEmptyString, nullable, object, rawObject, string } from '../../protocol/decode.js'
+import {
+  array,
+  DecodeError,
+  decode,
+  nonEmptyString,
+  nullable,
+  object,
+  rawObject,
+  string,
+} from '../../protocol/decode.js'
 import { readTavernState, updateTavernState } from '../state.js'
 import { renderChatTemplate } from '../../template/render.js'
 import { streamChatCompletion } from '../generate.js'
@@ -59,6 +68,10 @@ const variableMapSchema: Decoder<Readonly<Record<string, ChatVariableValue>>> = 
 const scriptVariablesSchema: Decoder<TavernParams<'script.variables.replace'>> = object({
   scriptId: nullable(nonEmptyString),
   variables: variableMapSchema,
+})
+
+const globalTreesPutSchema: Decoder<TavernParams<'script.globalTrees.put'>> = object({
+  scriptTrees: array(rawObject),
 })
 
 interface ScriptMessage {
@@ -143,6 +156,18 @@ export const scriptHandlers: TavernHandlerTable = {
   'script.slash': async (ctx, params, deps) => {
     const { command, character, chatId } = decode(params, slashSchema, 'script.slash.params')
     return runTavernScript({ ctx, character, chatId, logger: deps.logger }, command)
+  },
+  'script.globalTrees': async (ctx) => {
+    const state = await readTavernState(ctx)
+    return { scriptTrees: state.globalScriptTrees }
+  },
+  'script.globalTrees.put': async (ctx, params) => {
+    const { scriptTrees } = decode(params, globalTreesPutSchema, 'script.globalTrees.put.params')
+    await updateTavernState(ctx, (state) => ({
+      ...state,
+      globalScriptTrees: structuredClone(scriptTrees),
+    }))
+    return { scriptTrees }
   },
   'script.variables': async (ctx) => {
     const state = await readTavernState(ctx)

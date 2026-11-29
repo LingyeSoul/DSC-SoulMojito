@@ -5,6 +5,7 @@
 
 import type { AgentProvider, TokenUsage } from './index.js'
 import type { PROTOCOL_VERSION } from './index.js'
+import type { ScriptVariableTree } from './tavern-assets.js'
 
 export type ChatVariableValue = string | number | boolean
 
@@ -100,6 +101,8 @@ export interface ChatMessageView {
   readonly usage: TokenUsage | null
   /** Tool calls a managed generation ran for this message; empty for every other reply. */
   readonly tools: readonly ChatToolStepView[]
+  /** JSR message variables attached to the selected swipe; empty when none were written. */
+  readonly variables: ScriptVariableTree
 }
 
 export type ChatNoteRole = 'system' | 'user' | 'assistant'
@@ -380,6 +383,16 @@ export interface TavernChatMethodMap {
       readonly swipeIndex: number | null
     }
     readonly result: ChatView
+  }
+  /** Replaces the JSR variable tree of the selected swipe on one message. */
+  readonly 'message.variables.replace': {
+    readonly params: {
+      readonly character: string
+      readonly chatId: string
+      readonly messageIndex: number
+      readonly variables: ScriptVariableTree
+    }
+    readonly result: { readonly variables: ScriptVariableTree }
   }
   readonly 'message.delete': {
     readonly params: { readonly character: string; readonly chatId: string; readonly messageIndex: number }

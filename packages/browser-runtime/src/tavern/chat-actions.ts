@@ -8,6 +8,7 @@
  * conflict escapes.
  */
 
+import type { ScriptVariableTree } from '@dsc/contracts'
 import type { ChatLogIR, ChatMessage } from '@dsh-soulmojito/format'
 import { chatIdOf, parseChatLog, serializeChatLog, toCheckpoint } from '@dsh-soulmojito/format'
 import { RevisionConflictError } from '../fs/atomic.js'
@@ -128,6 +129,36 @@ const withMessage = (log: ChatLogIR, messageIndex: number, message: ChatMessage)
   header: log.header,
   messages: log.messages.map((current, index) => (index === messageIndex ? message : current)),
 })
+
+/**
+ * Replaces the JSR variable tree of the selected swipe. The per-swipe array is
+ * aligned with `swipes`; an older plain-object storage becomes swipe zero.
+ */
+export const replaceMessageVariables = async (
+  ctx: TavernContext,
+  character: string,
+  chatId: string,
+  messageIndex: number,
+  variables: ScriptVariableTree
+): Promise<ScriptVariableTree> => {
+  const stored = structuredClone(variables)
+  await mutateChatLog(ctx, character, chatId, (log) => {
+    const message = requireMessage(log, messageIndex)
+    const swipes = swipePoolOf(message) ?? [message.mes]
+    const selected = selectedSwipeOf(message, swipes) ?? 0
+    const existing = Array.isArray(message.variables)
+      ? message.variables
+      : isRecord(message.variables)
+        ? [message.variables]
+        : []
+    const next = swipes.map((_swipe, index) =>
+      isRecord(existing[index]) ? structuredClone(existing[index]) : {}
+    )
+    next[selected] = stored
+    return withMessage(log, messageIndex, { ...message, variables: next })
+  })
+  return stored
+}
 
 /** The log with its header metadata extended; later keys win. */
 const withMetadata = (log: ChatLogIR, metadata: Readonly<Record<string, unknown>>): ChatLogIR => ({
