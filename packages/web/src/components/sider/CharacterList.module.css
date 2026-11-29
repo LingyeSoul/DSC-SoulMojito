@@ -45,15 +45,16 @@
   border-radius: var(--mo-r-md);
 
   &:hover {
-    background-color: var(--mo-raised);
+    background-color: var(--mo-glass-hover);
   }
 }
 
 .rowActive,
 .rowActive:hover {
-  background-color: var(--mo-surface);
+  background-color: var(--mo-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--mo-accent-edge);
 
-  /* The one highlight of the rail: a lime marker naming the character in play. */
+  /* The one highlight of the rail: the accent marker naming the character in play. */
   &::before {
     content: '';
     position: absolute;
@@ -62,7 +63,8 @@
     bottom: 10px;
     width: 3px;
     border-radius: 0 3px 3px 0;
-    background-color: var(--mo-lime);
+    background-color: var(--mo-accent);
+    box-shadow: 0 0 8px var(--mo-accent-glow);
   }
 }
 
@@ -127,7 +129,7 @@
   transition: opacity var(--mo-dur) ease;
 
   &:hover {
-    background-color: var(--mo-line);
+    background-color: var(--mo-glass-hover);
     color: var(--mo-ink);
   }
 

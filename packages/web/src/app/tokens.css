@@ -1,103 +1,132 @@
 /*
- * SoulMojito design tokens.
+ * SoulMojito design tokens over the vendored Solid Glass theme.
  *
- * Colour tokens come in two sets: light on `body`, dark wherever `data-ds-dark-theme` is set
- * (app/theme.ts toggles that attribute on <body>; the design kit also sets it on a nested
- * wrapper, and `data-ds-theme="light"` pins a subtree back to light). Everything else is
- * theme independent and lives on :root.
+ * Solid Glass owns the raw material: --background, --panel, --card, --popover, --field,
+ * --glass-* and the accent-facing shadcn names. This file only aliases them into the
+ * --mo-* vocabulary the shell's components use, and derives the one accent from
+ * --mo-accent-raw, which app/accent.ts sets from the saved setting.
  *
- * Numerals in counters, timestamps and stats use:
- *   font-family: var(--mo-font-display); font-variant-numeric: tabular-nums;
+ * The aliases live on <body> (and not on :root) because Solid Glass swaps the raw tokens
+ * on `.dark`; a var() inside a custom property resolves on the element that declares it.
  */
 
-/* ---------- Light ---------- */
+/* ---------- Accent: the single colour of action ---------------------------------- */
+
+:root {
+  /* The fallback is the brand mint; app/accent.ts overrides both before first paint. */
+  --mo-accent-raw: #1d7657;
+  --mo-on-accent: #ffffff;
+}
+
+/* ---------- Light: panes in daylight -------------------------------------------- */
 
 body,
 [data-ds-theme='light'] {
-  /* Surfaces, from the app background up to the most raised step */
-  --mo-canvas: #f2f5f1;
-  --mo-surface: #ffffff;
-  --mo-sunken: #e8ede8;
-  --mo-raised: #fafbf9;
+  --mo-canvas: var(--background);
+  --mo-surface: var(--card);
+  --mo-sunken: var(--panel);
+  --mo-raised: var(--glass-control);
 
-  /* Ink: >= 7:1 / 4.5:1 / 4.5:1 on every surface */
-  --mo-ink: #15201b;
-  --mo-ink-2: #3d4c44;
-  --mo-ink-3: #5d6d64;
+  --mo-ink: var(--foreground);
+  --mo-ink-2: color-mix(in oklab, var(--foreground) 74%, var(--muted-foreground));
+  --mo-ink-3: var(--muted-foreground);
 
-  /* Lines: line decorates, line-strong outlines controls (>= 3:1 on every surface) */
-  --mo-line: #d6ded8;
-  --mo-line-strong: #798a80;
+  --mo-line: var(--border);
+  --mo-line-strong: color-mix(in oklab, var(--foreground) 30%, transparent);
 
-  /* Mint: primary action, links, selection, focus */
-  --mo-mint: #1d7657;
-  --mo-mint-hover: #19654b;
-  --mo-on-mint: #ffffff;
-  --mo-mint-soft: #dcefe5;
+  --mo-accent: var(--mo-accent-raw);
+  --mo-accent-hover: color-mix(in oklab, var(--mo-accent-raw) 84%, black);
+  --mo-accent-soft: color-mix(in oklab, var(--mo-accent-raw) 13%, transparent);
+  --mo-accent-edge: color-mix(in oklab, var(--mo-accent-raw) 46%, transparent);
+  --mo-accent-glow: color-mix(in oklab, var(--mo-accent-raw) 26%, transparent);
+  --mo-accent-ink: color-mix(in oklab, var(--mo-accent-raw) 62%, var(--foreground));
 
-  /* Lime: the single highlight. Fill only, always with --mo-on-lime on top */
-  --mo-lime: #8fd14f;
-  --mo-on-lime: #15201b;
+  --mo-rum: var(--status-interrupted);
+  --mo-rum-soft: color-mix(in oklab, var(--status-interrupted) 14%, transparent);
+  --mo-danger: var(--destructive);
+  --mo-danger-soft: color-mix(in oklab, var(--destructive) 12%, transparent);
+  --mo-on-danger: #ffffff;
 
-  /* Rum: the user's side, and warnings */
-  --mo-rum: #a2561a;
-  --mo-rum-soft: #f6e7d6;
-
-  /* Danger */
-  --mo-danger: #b3261e;
-  --mo-danger-soft: #fbe9e7;
-
-  /* 2px outline, 2px offset. Declared on both sets so a nested wrapper re-resolves it. */
-  --mo-focus-ring: var(--mo-mint);
-
-  --mo-scrim: rgba(21, 32, 27, 0.45);
-  /* Text and icons drawn over a scrim or a photo overlay. Never a themed ink. */
+  --mo-focus-ring: var(--mo-accent);
+  --mo-scrim: oklch(0.15 0 0 / 55%);
   --mo-on-scrim: #ffffff;
 
-  --mo-shadow-pop:
-    0 1px 2px rgba(21, 32, 27, 0.08),
-    0 8px 24px rgba(21, 32, 27, 0.12);
+  /* The material, named by thickness: panel < card < popover. */
+  --mo-glass-blur: var(--glass-blur);
+  --mo-glass-blur-control: var(--glass-blur-control);
+  --mo-glass-panel-bg: var(--panel);
+  --mo-glass-panel-shadow:
+    inset 0 1px 0 var(--glass-rim), inset 0 0 0 1px var(--glass-inner),
+    0 0 0 1px var(--glass-edge), 0 1px 2px var(--glass-contact),
+    0 14px 40px -18px var(--glass-shade);
+  --mo-glass-card-bg: var(--card);
+  --mo-glass-card-shadow:
+    inset 0 1px 0 var(--glass-rim), inset 0 0 0 1px var(--glass-inner),
+    0 0 0 1px var(--glass-edge), 0 1px 2px var(--glass-contact),
+    0 8px 22px -16px var(--glass-shade);
+  --mo-glass-pop-bg: var(--popover);
+  --mo-glass-pop-shadow:
+    inset 0 1px 0 var(--glass-rim), inset 0 -1px 0 var(--popover-under),
+    0 0 0 1px var(--popover-edge), 0 24px 60px -18px var(--glass-shade),
+    0 6px 16px -6px var(--glass-lift);
+  --mo-glass-control-bg: var(--glass-control);
+  --mo-glass-control-shadow:
+    inset 0 1px 0 var(--glass-control-rim), 0 0 0 1px var(--glass-edge),
+    0 1px 2px var(--glass-contact);
+  --mo-glass-state-bg: var(--glass-state);
+  --mo-glass-state-shadow:
+    inset 0 1px 0 var(--glass-state-rim), 0 0 0 1px var(--glass-state-edge);
+  --mo-glass-hover: var(--hover);
+  --mo-glass-hover-faint: var(--hover-faint);
+  --mo-glass-field-bg: var(--field);
+  --mo-glass-field-shadow:
+    inset 0 1px 0 var(--field-rim), 0 0 0 1px var(--field-edge);
+  --mo-glass-well-bg: var(--secondary);
+  --mo-glass-well-shadow:
+    inset 0 1px 2px var(--well-shade), inset 0 -1px 0 var(--well-rim);
+  --mo-glass-inset-line: inset 0 1px 0 var(--glass-rim);
+  --mo-glass-hairline: inset 0 -1px 0 var(--glass-edge);
+  --mo-shadow-pop: var(--mo-glass-pop-shadow);
+  --mo-shadow-accent:
+    inset 0 1px 0 rgb(255 255 255 / 24%), inset 0 -1px 0 rgb(0 0 0 / 18%),
+    0 1px 2px rgb(0 0 0 / 12%), 0 6px 18px -8px var(--mo-accent-glow);
+
+  /* Solid Glass names the same accent for its shadcn/ui surfaces. */
+  --brand: var(--mo-accent-raw);
+  --brand-foreground: var(--mo-on-accent);
+  --brand-muted: var(--mo-accent-soft);
+  --ring: var(--mo-accent-edge);
+  --primary: var(--mo-accent-raw);
+  --primary-foreground: var(--mo-on-accent);
+  --sidebar-primary: var(--mo-accent-raw);
+  --sidebar-primary-foreground: var(--mo-on-accent);
 }
 
-/* ---------- Dark ---------- */
+/* ---------- Dark: the same panes after dusk ------------------------------------- */
 
+body.dark,
 [data-ds-dark-theme] {
-  --mo-canvas: #111815;
-  --mo-surface: #17201c;
-  --mo-sunken: #0d1310;
-  --mo-raised: #1c2621;
+  --mo-ink-2: color-mix(in oklab, var(--foreground) 82%, var(--muted-foreground));
+  --mo-accent-hover: color-mix(in oklab, var(--mo-accent-raw) 82%, white);
+  --mo-accent-soft: color-mix(in oklab, var(--mo-accent-raw) 22%, transparent);
+  --mo-accent-edge: color-mix(in oklab, var(--mo-accent-raw) 58%, transparent);
+  --mo-accent-glow: color-mix(in oklab, var(--mo-accent-raw) 22%, transparent);
+  --mo-accent-ink: color-mix(in oklab, var(--mo-accent-raw) 58%, var(--foreground));
 
-  --mo-ink: #e7efea;
-  --mo-ink-2: #aebdb4;
-  --mo-ink-3: #8a9a90;
+  --mo-scrim: oklch(0 0 0 / 66%);
+  --mo-on-danger: #1b0f0d;
 
-  --mo-line: #26312b;
-  --mo-line-strong: #66786e;
-
-  --mo-mint: #4cc08f;
-  --mo-mint-hover: #63d0a2;
-  --mo-on-mint: #0c1410;
-  --mo-mint-soft: #1b3a2e;
-
-  --mo-lime: #8fd14f;
-  --mo-on-lime: #0c1410;
-
-  --mo-rum: #e3a566;
-  --mo-rum-soft: #3a2a1b;
-
-  --mo-danger: #f28b82;
-  --mo-danger-soft: #3b1f1d;
-
-  --mo-focus-ring: var(--mo-mint);
-
-  --mo-scrim: rgba(0, 0, 0, 0.6);
-
-  --mo-shadow-pop:
-    0 1px 2px rgba(0, 0, 0, 0.4),
-    0 8px 24px rgba(0, 0, 0, 0.5);
+  --brand: var(--mo-accent-raw);
+  --brand-foreground: var(--mo-on-accent);
+  --brand-muted: var(--mo-accent-soft);
+  --ring: var(--mo-accent-edge);
+  --primary: var(--mo-accent-raw);
+  --primary-foreground: var(--mo-on-accent);
+  --sidebar-primary: var(--mo-accent-raw);
+  --sidebar-primary-foreground: var(--mo-on-accent);
 }
 
-/* ---------- Theme independent ---------- */
+/* ---------- Theme independent --------------------------------------------------- */
 
 :root {
   /* Typography */
@@ -125,10 +154,11 @@ body,
   --mo-leading: 1.5; /* UI */
   --mo-leading-reading: 1.75; /* long-form prose */
 
-  /* Shape */
+  /* Shape: panes are a step rounder than the controls on them. */
   --mo-r-sm: 6px; /* small controls */
   --mo-r-md: 10px; /* inputs, menus */
   --mo-r-lg: 14px; /* cards, dialogs */
+  --mo-r-xl: calc(var(--radius) * 1.45); /* the shell's panes */
   --mo-r-pill: 999px;
 
   /* Space, 4px grid */

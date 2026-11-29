@@ -1,21 +1,28 @@
 .sider {
+  position: relative;
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
   box-sizing: border-box;
   width: var(--mo-sidebar-width);
   height: 100%;
-  background-color: var(--mo-sunken);
+  overflow: hidden;
+  border-radius: var(--mo-r-xl);
+  background-color: var(--sidebar);
+  box-shadow: var(--mo-glass-panel-shadow);
+  backdrop-filter: var(--mo-glass-blur);
+  -webkit-backdrop-filter: var(--mo-glass-blur);
   color: var(--mo-ink);
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: var(--mo-space-2);
   flex-shrink: 0;
+  gap: var(--mo-space-2);
   height: 56px;
-  padding: 0 var(--mo-space-3) 0 var(--mo-space-4);
+  padding: 0 var(--mo-space-2) 0 var(--mo-space-4);
+  box-shadow: inset 0 -1px 0 var(--glass-edge);
 }
 
 .wordmark {
@@ -36,9 +43,10 @@
   grid-template-columns: 1fr auto;
   gap: var(--mo-space-2);
   flex-shrink: 0;
-  padding: 0 var(--mo-space-3) var(--mo-space-3);
+  padding: var(--mo-space-3);
 }
 
+/* The one solid pane of accent in the rail. */
 .newChat {
   display: flex;
   align-items: center;
@@ -48,16 +56,19 @@
   padding: 0 var(--mo-space-3);
   border: none;
   border-radius: var(--mo-r-md);
-  background-color: var(--mo-mint);
-  color: var(--mo-on-mint);
+  background-color: var(--mo-accent);
+  box-shadow: var(--mo-shadow-accent);
+  color: var(--mo-on-accent);
   font: inherit;
   font-size: var(--mo-text-md);
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
-  transition: background-color var(--mo-dur) ease;
+  transition:
+    background-color var(--mo-dur) ease,
+    box-shadow var(--mo-dur) ease;
 
   &:hover:not(:disabled) {
-    background-color: var(--mo-mint-hover);
+    background-color: var(--mo-accent-hover);
   }
 
   &:disabled {
@@ -71,14 +82,19 @@
   place-items: center;
   width: 36px;
   height: 36px;
-  border: 1px solid var(--mo-line-strong);
+  border: none;
   border-radius: var(--mo-r-md);
-  background-color: transparent;
-  color: var(--mo-ink);
+  background-color: var(--mo-glass-control-bg);
+  box-shadow: var(--mo-glass-control-shadow);
+  color: var(--mo-ink-2);
   cursor: pointer;
+  transition:
+    background-color var(--mo-dur) ease,
+    color var(--mo-dur) ease;
 
   &:hover:not(:disabled) {
-    background-color: var(--mo-raised);
+    background-color: var(--mo-glass-hover);
+    color: var(--mo-ink);
   }
 
   &:disabled {
@@ -101,7 +117,7 @@
   flex-shrink: 0;
   margin-top: auto;
   padding: var(--mo-space-2) var(--mo-space-3);
-  border-top: 1px solid var(--mo-line);
+  box-shadow: inset 0 1px 0 var(--glass-edge);
 }
 
 .footerButton {
@@ -118,9 +134,12 @@
   font-size: var(--mo-text-md);
   text-align: left;
   cursor: pointer;
+  transition:
+    background-color var(--mo-dur) ease,
+    color var(--mo-dur) ease;
 
   &:hover {
-    background-color: var(--mo-raised);
+    background-color: var(--mo-glass-hover);
     color: var(--mo-ink);
   }
 }
@@ -142,10 +161,12 @@
   height: 40px;
   padding: 0 2px;
   box-sizing: border-box;
-  border: 1px solid var(--mo-line);
+  border: none;
   border-radius: var(--mo-r-pill);
-  background-color: var(--mo-surface);
-  box-shadow: var(--mo-shadow-pop);
+  background-color: var(--mo-glass-pop-bg);
+  box-shadow: var(--mo-glass-pop-shadow);
+  backdrop-filter: var(--mo-glass-blur);
+  -webkit-backdrop-filter: var(--mo-glass-blur);
 }
 
 .drawer {
@@ -154,6 +175,9 @@
   bottom: 0;
   left: 0;
   z-index: 800;
+  height: 100%;
+  padding: var(--mo-space-2) 0 var(--mo-space-2) var(--mo-space-2);
+  box-sizing: border-box;
 }
 
 .drawerMask {
@@ -161,11 +185,22 @@
   inset: 0;
   z-index: 799;
   background-color: var(--mo-scrim);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
 }
 
 .mobile {
   max-width: calc(100vw - 48px);
-  box-shadow: var(--mo-shadow-pop);
+  border-radius: var(--mo-r-xl);
+  /* The drawer covers the chat, so it needs an opaque body: glass rim, solid pane. */
+  background-color: var(--background);
+  background-image: linear-gradient(var(--mo-glass-pop-bg), var(--mo-glass-pop-bg));
+}
+
+@media not all and (min-width: 768px) {
+  .sider {
+    width: min(var(--mo-sidebar-width), calc(100vw - 56px));
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

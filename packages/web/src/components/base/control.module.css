@@ -7,16 +7,17 @@
   min-width: 0;
   min-height: 36px;
   margin: 0;
-  border: 1px solid var(--mo-line-strong);
+  border: none;
   border-radius: var(--mo-r-md);
-  background-color: var(--mo-surface);
+  background-color: var(--mo-glass-field-bg);
+  box-shadow: var(--mo-glass-field-shadow);
   color: var(--mo-ink);
   font: inherit;
   font-size: var(--mo-text-md);
   line-height: var(--mo-leading);
-  caret-color: var(--mo-mint);
+  caret-color: var(--mo-accent);
   transition:
-    border-color var(--mo-dur) ease,
+    box-shadow var(--mo-dur) ease,
     background-color var(--mo-dur) ease;
 
   &::placeholder {
@@ -25,30 +26,42 @@
   }
 
   &:hover:not(:disabled) {
-    border-color: var(--mo-ink-3);
+    box-shadow:
+      inset 0 1px 0 var(--field-rim),
+      0 0 0 1px color-mix(in oklab, var(--foreground) 22%, transparent);
   }
 
   &:focus-visible {
-    border-color: var(--mo-mint);
+    box-shadow:
+      var(--mo-glass-field-shadow),
+      0 0 0 1px var(--mo-accent-edge),
+      0 0 0 4px var(--mo-accent-glow);
   }
 
   &:disabled {
     color: var(--mo-ink-3);
-    background-color: var(--mo-sunken);
-    border-color: var(--mo-line);
+    background-color: var(--mo-glass-well-bg);
+    box-shadow: var(--mo-glass-well-shadow);
     cursor: not-allowed;
   }
 }
 
 .invalid {
-  border-color: var(--mo-danger);
+  box-shadow:
+    var(--mo-glass-field-shadow),
+    0 0 0 1px var(--mo-danger);
 
   &:hover:not(:disabled) {
-    border-color: var(--mo-danger);
+    box-shadow:
+      inset 0 1px 0 var(--field-rim),
+      0 0 0 1px var(--mo-danger);
   }
 
   &:focus-visible {
-    border-color: var(--mo-danger);
+    box-shadow:
+      var(--mo-glass-field-shadow),
+      0 0 0 1px var(--mo-danger),
+      0 0 0 4px var(--mo-danger-soft);
   }
 }
 

@@ -5,10 +5,24 @@ export type Locale = 'zh-CN' | 'en-US'
 /** Theme preference; follows the system unless the user picks one */
 export type ThemePreference = 'light' | 'dark' | 'system'
 
+/** The accent presets; the saved value is always a plain #rrggbb string, custom included. */
+export const ACCENT_PRESETS = [
+  { key: 'accentMint', color: '#1d7657' },
+  { key: 'accentTide', color: '#2f6fed' },
+  { key: 'accentIris', color: '#7c5cff' },
+  { key: 'accentRose', color: '#c2436b' },
+  { key: 'accentAmber', color: '#b8721f' },
+] as const
+
+const ACCENT_HEX = /^#[0-9a-f]{6}$/i
+
+export const isAccentColor = (value: string): boolean => ACCENT_HEX.test(value)
+
 /** Device-level preferences kept in local storage: language, theme, sidebar, send shortcut */
 interface Settings {
   readonly locale: Locale
   readonly themePreference: ThemePreference
+  readonly accentColor: string
   readonly siderCollapsed: boolean
   readonly sendWithEnter: boolean
 }
@@ -16,6 +30,7 @@ interface Settings {
 const KEYS = {
   locale: 'chat-demo:locale',
   themePreference: 'chat-demo:theme-preference',
+  accentColor: 'soulmojito:accent-color',
   siderCollapsed: 'chat-demo:sider-collapsed',
   sendWithEnter: 'soulmojito:send-with-enter',
 } as const
@@ -51,9 +66,15 @@ const initialThemePreference = (): ThemePreference => {
   return saved === 'light' || saved === 'dark' ? saved : 'system'
 }
 
+const initialAccentColor = (): string => {
+  const saved = read(KEYS.accentColor)
+  return saved !== null && isAccentColor(saved) ? saved : ACCENT_PRESETS[0].color
+}
+
 export const useSettings = create<Settings>(() => ({
   locale: initialLocale(),
   themePreference: initialThemePreference(),
+  accentColor: initialAccentColor(),
   siderCollapsed: read(KEYS.siderCollapsed) === 'true',
   sendWithEnter: read(KEYS.sendWithEnter) !== 'false',
 }))
@@ -66,6 +87,15 @@ export const setLocale = (locale: Locale): void => {
 export const setThemePreference = (themePreference: ThemePreference): void => {
   write(KEYS.themePreference, themePreference)
   useSettings.setState({ themePreference })
+}
+
+export const setAccentColor = (accentColor: string): void => {
+  if (!isAccentColor(accentColor)) {
+    throw new Error(`Invalid accent color "${accentColor}": expected a #rrggbb value`)
+  }
+  const normalized = accentColor.toLowerCase()
+  write(KEYS.accentColor, normalized)
+  useSettings.setState({ accentColor: normalized })
 }
 
 export const setSiderCollapsed = (siderCollapsed: boolean): void => {

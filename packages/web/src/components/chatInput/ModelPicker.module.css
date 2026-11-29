@@ -7,14 +7,15 @@
   padding: 0 var(--mo-space-2) 0 var(--mo-space-3);
   border: none;
   border-radius: var(--mo-r-pill);
-  background-color: var(--mo-sunken);
+  background-color: var(--mo-glass-control-bg);
+  box-shadow: var(--mo-glass-control-shadow);
   color: var(--mo-ink-2);
   font: inherit;
   font-size: var(--mo-text-sm);
   cursor: pointer;
 
   &:hover {
-    background-color: var(--mo-line);
+    background-color: var(--mo-glass-hover);
     color: var(--mo-ink);
   }
 
@@ -44,8 +45,8 @@
   flex-shrink: 0;
   padding: 0 6px;
   border-radius: var(--mo-r-pill);
-  background-color: var(--mo-mint-soft);
-  color: var(--mo-mint);
+  background-color: var(--mo-accent-soft);
+  color: var(--mo-accent-ink);
   font-size: var(--mo-text-xs);
   line-height: 18px;
 }

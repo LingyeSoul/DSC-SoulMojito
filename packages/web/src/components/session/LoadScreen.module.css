@@ -5,5 +5,5 @@
   align-items: center;
   justify-content: center;
   padding: var(--mo-space-6);
-  background-color: var(--mo-canvas);
+  background-color: transparent;
 }

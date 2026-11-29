@@ -19,8 +19,13 @@ body {
   line-height: var(--mo-leading);
   color: var(--mo-ink);
   background-color: var(--mo-canvas);
-  /* Solid Glass paints its own page; the shell keeps its flat canvas. */
-  background-image: none;
+  /* Solid Glass's page: an even canvas with three faint sources of light under it. */
+  background-image:
+    radial-gradient(62rem 42rem at 12% -6rem, var(--light-1), transparent 62%),
+    radial-gradient(52rem 38rem at 92% 4rem, var(--light-2), transparent 60%),
+    radial-gradient(64rem 46rem at 55% 110%, var(--light-3), transparent 62%);
+  background-repeat: no-repeat;
+  background-attachment: fixed;
   -webkit-text-size-adjust: none;
   -webkit-tap-highlight-color: transparent;
   font-feature-settings: 'kern';

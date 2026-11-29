@@ -1,5 +1,7 @@
 import { useId, type ReactNode } from 'react'
 import clsx from 'clsx'
+import { span as MotionSpan } from 'motion/react-m'
+import { spring } from '@animate-ui/react/utils/motion'
 import { hasContent } from './fieldContext.js'
 import focus from './focusRing.module.css'
 import styles from './Toggle.module.css'
@@ -40,7 +42,12 @@ export const Toggle = (props: ToggleProps) => {
         onClick={() => props.onChange(!props.checked)}
       >
         <span className={styles.track} aria-hidden="true">
-          <span className={styles.thumb} />
+          <MotionSpan
+            className={styles.thumb}
+            initial={false}
+            animate={{ x: props.checked ? 16 : 0 }}
+            transition={spring.thumb}
+          />
         </span>
       </button>
       <label className={styles.text} htmlFor={switchId}>

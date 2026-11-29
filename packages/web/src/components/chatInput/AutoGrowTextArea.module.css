@@ -39,7 +39,7 @@
   resize: none;
   background-color: transparent;
   color: var(--mo-ink);
-  caret-color: var(--mo-mint);
+  caret-color: var(--mo-accent);
 
   &::placeholder {
     color: var(--mo-ink-3);

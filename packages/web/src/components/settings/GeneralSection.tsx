@@ -13,6 +13,7 @@ import {
   type ThemePreference,
 } from '../../services/settings.js'
 import styles from './Settings.module.css'
+import { AccentField } from './AccentField.js'
 
 const NAME_MAX_LENGTH = 64
 
@@ -57,6 +58,7 @@ export const GeneralSection = () => {
           disabled={false}
         />
       </div>
+      <AccentField />
       <div className={styles.inline}>
         <span className={styles.inlineLabel}>{t('settingsLanguage')}</span>
         <SegmentedControl<Locale>

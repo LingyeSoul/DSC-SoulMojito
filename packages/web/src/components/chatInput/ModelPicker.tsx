@@ -92,7 +92,7 @@ export const ModelPicker = ({
         side="top"
         align="start"
         sideOffset={6}
-        className="glass-scope dark max-h-[min(70vh,520px)] w-[340px] max-w-[calc(100vw-1rem)] gap-0 overflow-hidden rounded-xl p-0"
+        className="glass-scope max-h-[min(70vh,520px)] w-[340px] max-w-[calc(100vw-1rem)] gap-0 overflow-hidden rounded-xl p-0"
       >
         <div className="flex items-center gap-2 border-b border-border px-4 py-2">
           <span className="flex text-brand" aria-hidden="true">

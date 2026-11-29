@@ -9,26 +9,31 @@
   background-color: transparent;
   cursor: pointer;
   font-size: 16px;
-  transition: background-color var(--ds-transition-duration) var(--ds-ease-in-out);
   outline: none;
+  transition:
+    background-color var(--mo-dur) ease,
+    color var(--mo-dur) ease;
 
   &:active:not(:disabled) {
-    background-color: var(--dsw-alias-interactive-bg-hover);
+    background-color: var(--mo-glass-state-bg);
+    box-shadow: var(--mo-glass-state-shadow);
   }
 
   @media (hover: hover) {
     &:hover:not(:disabled) {
-      background-color: var(--dsw-alias-interactive-bg-hover);
+      background-color: var(--mo-glass-hover);
+      box-shadow: var(--mo-glass-control-shadow);
     }
   }
 
   &:focus-visible {
-    box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
+    outline: 2px solid var(--mo-focus-ring);
+    outline-offset: 2px;
   }
 
   &:disabled {
     cursor: not-allowed;
-    color: var(--dsw-alias-label-caption);
+    color: var(--mo-ink-3);
   }
 }
 
@@ -48,9 +53,9 @@
 }
 
 .tertiary {
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--mo-ink-3);
 }
 
 .primary {
-  color: var(--dsw-alias-label-primary);
+  color: var(--mo-ink);
 }

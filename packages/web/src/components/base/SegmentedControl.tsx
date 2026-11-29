@@ -1,5 +1,7 @@
-import { useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import clsx from 'clsx'
+import { span as MotionSpan } from 'motion/react-m'
+import { spring } from '@animate-ui/react/utils/motion'
 import { ALL_ARROW_KEYS, rovingIndex } from './roving.js'
 import focus from './focusRing.module.css'
 import styles from './SegmentedControl.module.css'
@@ -31,6 +33,7 @@ export const SegmentedControl = <T extends string>({
   disabled,
 }: SegmentedControlProps<T>) => {
   const groupRef = useRef<HTMLDivElement>(null)
+  const highlightId = useId()
   const hasSelection = options.some((option) => option.value === value)
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
@@ -68,7 +71,15 @@ export const SegmentedControl = <T extends string>({
             onClick={() => onChange(option.value)}
             onKeyDown={(event) => onKeyDown(event, index)}
           >
-            {option.label}
+            {selected ? (
+              <MotionSpan
+                layoutId={highlightId}
+                className={styles.highlight}
+                transition={spring.selection}
+                aria-hidden="true"
+              />
+            ) : null}
+            <span className={styles.label}>{option.label}</span>
           </button>
         )
       })}

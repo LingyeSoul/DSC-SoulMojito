@@ -35,9 +35,10 @@
   align-items: center;
   gap: var(--mo-space-3);
   padding: var(--mo-space-3) var(--mo-space-4);
-  border: 1px solid var(--mo-line);
+  border: none;
   border-radius: var(--mo-r-lg);
-  background-color: var(--mo-raised);
+  background-color: var(--mo-glass-card-bg);
+  box-shadow: var(--mo-glass-card-shadow);
 }
 
 .info {

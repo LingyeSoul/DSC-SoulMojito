@@ -46,7 +46,7 @@
     left: 8px;
     height: 3px;
     border-radius: 3px 3px 0 0;
-    background-color: var(--mo-lime);
+    background-color: var(--mo-accent);
     opacity: 0;
     transition: opacity var(--mo-dur) ease;
   }

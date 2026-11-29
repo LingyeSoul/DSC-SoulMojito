@@ -1,9 +1,12 @@
+/* The shell floats two panes on the Solid Glass page: the rail and the stage. */
 .frame {
   position: absolute;
   inset: 0;
   display: flex;
+  gap: var(--mo-space-3);
   overflow: hidden;
-  background-color: var(--mo-canvas);
+  padding: var(--mo-space-3);
+  background-color: transparent;
 }
 
 .main {
@@ -12,6 +15,12 @@
   flex: 1;
   flex-direction: column;
   min-width: 0;
+  overflow: hidden;
+  border-radius: var(--mo-r-xl);
+  background-color: var(--mo-glass-card-bg);
+  box-shadow: var(--mo-glass-card-shadow);
+  backdrop-filter: var(--mo-glass-blur);
+  -webkit-backdrop-filter: var(--mo-glass-blur);
 }
 
 .content {
@@ -28,6 +37,15 @@
     bottom: auto;
     left: 0;
     height: var(--app-viewport-height, 100dvh);
+    gap: 0;
+    padding: 0;
+  }
+
+  .main {
+    border-radius: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 
   @supports not (height: 100dvh) {

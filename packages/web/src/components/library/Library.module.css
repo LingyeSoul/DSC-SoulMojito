@@ -31,9 +31,13 @@
   align-items: center;
   gap: var(--mo-space-3);
   padding: var(--mo-space-3) var(--mo-space-4);
-  border: 1px solid var(--mo-line);
+  border: none;
   border-radius: var(--mo-r-lg);
-  background-color: var(--mo-raised);
+  background-color: var(--mo-glass-card-bg);
+  box-shadow: var(--mo-glass-card-shadow);
+  transition:
+    background-color var(--mo-dur) ease,
+    box-shadow var(--mo-dur) ease;
 }
 
 /* A list row whose main part is the button that opens the item; the browser's button chrome is removed. */
@@ -52,7 +56,7 @@
   cursor: pointer;
 
   &:hover .rowLabel {
-    color: var(--mo-mint);
+    color: var(--mo-accent-ink);
   }
 
   &:focus-visible {
@@ -62,8 +66,10 @@
 }
 
 .rowActive {
-  border-color: var(--mo-mint);
-  background-color: var(--mo-mint-soft);
+  background-color: var(--mo-accent-soft);
+  box-shadow:
+    var(--mo-glass-card-shadow),
+    inset 0 0 0 1px var(--mo-accent-edge);
 }
 
 .rowText {
@@ -125,8 +131,10 @@
   gap: var(--mo-space-2);
   margin: var(--mo-space-2) calc(-1 * var(--mo-space-6)) calc(-1 * var(--mo-space-5));
   padding: var(--mo-space-3) var(--mo-space-6);
-  border-top: 1px solid var(--mo-line);
-  background-color: var(--mo-surface);
+  box-shadow: inset 0 1px 0 var(--glass-edge);
+  background-color: var(--mo-glass-panel-bg);
+  backdrop-filter: var(--mo-glass-blur);
+  -webkit-backdrop-filter: var(--mo-glass-blur);
 }
 
 .unsaved {
@@ -208,7 +216,7 @@
   cursor: pointer;
 
   &:hover {
-    background-color: var(--mo-raised);
+    background-color: var(--mo-glass-hover);
     color: var(--mo-ink);
   }
 
@@ -219,7 +227,7 @@
 }
 
 .splitItemActive {
-  background-color: var(--mo-mint-soft);
+  background-color: var(--mo-accent-soft);
   color: var(--mo-ink);
   font-weight: 500;
 }

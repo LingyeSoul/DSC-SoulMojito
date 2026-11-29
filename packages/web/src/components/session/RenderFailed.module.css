@@ -6,7 +6,7 @@
   min-height: 100%;
   padding: var(--mo-space-6);
   overflow: auto;
-  background-color: var(--mo-canvas);
+  background-color: transparent;
 }
 
 .error {
@@ -14,9 +14,10 @@
   max-width: 48ch;
   margin-top: var(--mo-space-3);
   padding: var(--mo-space-2) var(--mo-space-3);
-  border: 1px solid var(--mo-line);
+  border: none;
   border-radius: var(--mo-r-md);
-  background-color: var(--mo-surface);
+  background-color: var(--mo-glass-card-bg);
+  box-shadow: var(--mo-glass-card-shadow);
   color: var(--mo-ink-2);
   font-family: var(--mo-font-code);
   font-size: var(--mo-text-sm);

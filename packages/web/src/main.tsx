@@ -1,6 +1,9 @@
 import { createRoot } from 'react-dom/client'
+import { LazyMotion } from 'motion/react'
+import { ReducedMotionConfig } from '@animate-ui/react/utils/motion'
 import { App } from './app/App.js'
 import { setupTheme } from './app/theme.js'
+import { setupAccent } from './app/accent.js'
 import { loadDisplayFont } from './app/displayFont.js'
 import { ensureKatex } from './services/markdown/katex.js'
 import { ErrorBoundary } from './components/base/ErrorBoundary.js'
@@ -9,13 +12,21 @@ import './app/ui.css'
 import './app/theme.css'
 import './app/global.css'
 
+/** Layout, gestures and presence stay out of the first bundle; the shell paints before they land. */
+const loadMotionFeatures = () => import('motion/react').then((module) => module.domMax)
+
 ensureKatex()
 setupTheme()
+setupAccent()
 loadDisplayFont()
 
 // A rendering error anywhere reaches this last boundary: the page shows a way back instead of going blank.
 createRoot(document.getElementById('root') as HTMLElement).render(
-  <ErrorBoundary fallback={(error) => <RenderFailed error={error} />}>
-    <App />
-  </ErrorBoundary>
+  <LazyMotion features={loadMotionFeatures} strict>
+    <ReducedMotionConfig>
+      <ErrorBoundary fallback={(error) => <RenderFailed error={error} />}>
+        <App />
+      </ErrorBoundary>
+    </ReducedMotionConfig>
+  </LazyMotion>
 )

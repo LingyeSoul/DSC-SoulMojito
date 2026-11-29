@@ -1,4 +1,5 @@
 import clsx from 'clsx'
+import { button as MotionButton } from 'motion/react-m'
 import { useRef, type KeyboardEvent } from 'react'
 import type { ScriptGenerationMode } from '@dsc/contracts'
 import { useIsMobile } from '../../app/viewport.js'
@@ -22,6 +23,7 @@ import { IconStopFill16 } from '../base/icons.js'
 import { IconSend16, IconWand16 } from '../base/icons-extra.js'
 import { IconButton } from '../base/IconButton.js'
 import { AutoGrowTextArea } from './AutoGrowTextArea.js'
+import { usePressFeedback } from '../base/press.js'
 import { ModelPicker } from './ModelPicker.js'
 import styles from './Composer.module.css'
 
@@ -39,6 +41,7 @@ export const Composer = () => {
   const sendWithEnter = useSettings((state) => state.sendWithEnter)
   const draft = useDraft(sessionId)
   const boxRef = useRef<HTMLDivElement>(null)
+  const press = usePressFeedback()
   const providerReady = active !== null && toAgentProvider(active) !== null
 
   const submit = async (): Promise<void> => {
@@ -112,27 +115,29 @@ export const Composer = () => {
             onClick={() => void impersonate()}
           />
           {run !== undefined ? (
-            <button
+            <MotionButton
               type="button"
               data-testid="stop-message"
               className={clsx(styles.sendButton, run.stopping && styles.stopping)}
               aria-label={t('stop')}
               disabled={run.stopping}
               onClick={stopReply}
+              {...press}
             >
               <IconStopFill16 />
-            </button>
+            </MotionButton>
           ) : (
-            <button
+            <MotionButton
               type="button"
               data-testid="send-message"
               className={clsx(styles.sendButton, draft.trim() === '' && styles.sendDisabled)}
               aria-label={t('send')}
               aria-disabled={draft.trim() === ''}
               onClick={() => void submit()}
+              {...press}
             >
               <IconSend16 />
-            </button>
+            </MotionButton>
           )}
         </div>
       </div>

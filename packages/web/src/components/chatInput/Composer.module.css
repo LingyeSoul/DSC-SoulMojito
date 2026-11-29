@@ -6,20 +6,27 @@
   padding: 0 var(--mo-space-4);
 }
 
+/* The composer is a thick pane of glass: the one surface the keyboard works on. */
 .box {
-  border: 1px solid var(--mo-line-strong);
-  border-radius: var(--mo-r-lg);
-  background-color: var(--mo-surface);
+  border: none;
+  border-radius: var(--mo-r-xl);
+  background-color: var(--mo-glass-pop-bg);
+  box-shadow: var(--mo-glass-pop-shadow);
+  backdrop-filter: var(--mo-glass-blur);
+  -webkit-backdrop-filter: var(--mo-glass-blur);
   cursor: text;
-  transition: border-color var(--mo-dur) ease;
+  transition: box-shadow var(--mo-dur) ease;
 
   &:focus-within {
-    border-color: var(--mo-mint);
+    box-shadow:
+      var(--mo-glass-pop-shadow),
+      0 0 0 1px var(--mo-accent-edge),
+      0 0 0 4px var(--mo-accent-glow);
   }
 }
 
 .boxBusy {
-  border-color: var(--mo-line);
+  box-shadow: var(--mo-glass-panel-shadow);
 }
 
 .functionRow {
@@ -42,15 +49,16 @@
   margin-left: var(--mo-space-1);
   border: none;
   border-radius: 50%;
-  background-color: var(--mo-mint);
-  color: var(--mo-on-mint);
+  background-color: var(--mo-accent);
+  box-shadow: var(--mo-shadow-accent);
+  color: var(--mo-on-accent);
   cursor: pointer;
   transition:
     background-color var(--mo-dur) ease,
     opacity var(--mo-dur) ease;
 
   &:hover:not(:disabled) {
-    background-color: var(--mo-mint-hover);
+    background-color: var(--mo-accent-hover);
   }
 
   &:focus-visible {

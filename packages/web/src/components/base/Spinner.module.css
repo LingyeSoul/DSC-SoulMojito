@@ -4,7 +4,7 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  color: var(--mo-mint);
+  color: var(--mo-accent-ink);
 }
 
 .arc {

@@ -34,27 +34,27 @@ body {
 
   /* Surfaces */
   --dsw-alias-bg-base: var(--mo-canvas);
-  --dsw-alias-bg-layer-2: var(--mo-surface);
-  --dsw-alias-bg-layer-3: var(--mo-surface);
+  --dsw-alias-bg-layer-2: var(--mo-glass-panel-bg);
+  --dsw-alias-bg-layer-3: var(--mo-glass-pop-bg);
   --dsw-alias-bg-skeleton: var(--mo-sunken);
 
   /* Lines: l1 decorates, l2 and l3 outline controls and cards */
-  --dsw-alias-border-inverted: var(--mo-line);
-  --dsw-alias-border-l1: var(--mo-line);
+  --dsw-alias-border-inverted: var(--glass-edge);
+  --dsw-alias-border-l1: var(--glass-edge);
   --dsw-alias-border-l2-darkmode-thin: var(--mo-line);
   --dsw-alias-border-l2: var(--mo-line-strong);
   --dsw-alias-border-l3: var(--mo-line-strong);
 
   /* Brand: mint for fills, text and the tinted active state */
-  --dsw-alias-brand-primary: var(--mo-mint);
-  --dsw-alias-brand-primary-invert: var(--mo-mint);
-  --dsw-alias-brand-text: var(--mo-mint);
-  --dsw-alias-button-primary-fill: var(--mo-mint);
-  --dsw-alias-button-primary-hover: var(--mo-mint-hover);
-  --dsw-alias-label-primary-foreground: var(--mo-on-mint);
-  --dsw-alias-button-info-hover: var(--mo-mint);
-  --dsw-alias-button-ghost-active-border: var(--mo-mint);
-  --dsw-alias-button-ghost-active-fill: var(--mo-mint-soft);
+  --dsw-alias-brand-primary: var(--mo-accent);
+  --dsw-alias-brand-primary-invert: var(--mo-accent);
+  --dsw-alias-brand-text: var(--mo-accent-ink);
+  --dsw-alias-button-primary-fill: var(--mo-accent);
+  --dsw-alias-button-primary-hover: var(--mo-accent-hover);
+  --dsw-alias-label-primary-foreground: var(--mo-on-accent);
+  --dsw-alias-button-info-hover: var(--mo-accent);
+  --dsw-alias-button-ghost-active-border: var(--mo-accent);
+  --dsw-alias-button-ghost-active-fill: var(--mo-accent-soft);
   --dsw-alias-button-ghost-active-hover: var(--mo-line);
 
   /* Inverse chip: ink fill with canvas text */
@@ -64,9 +64,9 @@ body {
   --dsw-alias-button-elevated-fill: var(--mo-surface);
 
   /* Feedback fills */
-  --dsw-alias-interactive-bg-hover: var(--mo-sunken);
-  --dsw-alias-interactive-bg-active: var(--mo-line);
-  --dsw-alias-interactive-bg-hover-accent: var(--mo-line);
+  --dsw-alias-interactive-bg-hover: var(--mo-glass-hover);
+  --dsw-alias-interactive-bg-active: var(--mo-glass-state-bg);
+  --dsw-alias-interactive-bg-hover-accent: var(--mo-glass-hover);
   --dsw-alias-interactive-bg-hover-danger: var(--mo-danger-soft);
 
   /* Ink */
@@ -89,31 +89,31 @@ body {
   --dsw-alias-state-error-secondary: var(--mo-danger);
 
   /* Toast is a raised surface; the tooltip is an inverse slab in light */
-  --dsw-alias-toast-bg: var(--mo-surface);
-  --dsw-alias-tooltip-bg: var(--mo-ink);
+  --dsw-alias-toast-bg: var(--mo-glass-pop-bg);
+  --dsw-alias-tooltip-bg: var(--mo-glass-pop-bg);
 
   /* Specific */
   --dsw-specific-bubble: var(--mo-rum-soft);
   --dsw-specific-input-major: var(--mo-surface);
   --dsw-specific-login-input: var(--mo-sunken);
-  --dsw-specific-menu: var(--mo-surface);
-  --dsw-specific-selector: var(--mo-sunken);
-  --dsw-specific-sidebar-fill: var(--mo-sunken);
-  --dsw-specific-sidebar-nav-item-active-accent: var(--mo-mint-soft);
-  --dsw-specific-sidebar-nav-item-hover: var(--mo-raised);
+  --dsw-specific-menu: var(--mo-glass-pop-bg);
+  --dsw-specific-selector: var(--mo-glass-control-bg);
+  --dsw-specific-sidebar-fill: var(--sidebar);
+  --dsw-specific-sidebar-nav-item-active-accent: var(--mo-accent-soft);
+  --dsw-specific-sidebar-nav-item-hover: var(--mo-glass-hover);
 
   --dsw-shadow-lv3: var(--mo-shadow-pop);
 
   /* Legacy palette steps that components still reference by name */
-  --dsw-static-neutral-bluish-00: var(--mo-on-mint);
+  --dsw-static-neutral-bluish-00: var(--mo-on-accent);
   --dsw-static-neutral-100: var(--mo-ink);
   --dsw-static-neutral-300: var(--mo-line-strong);
   --dsw-static-neutral-550: var(--mo-line-strong);
   --dsw-static-neutral-bluish-150: var(--mo-line);
-  --dsw-static-blue-400: var(--mo-mint);
-  --dsw-static-blue-600: var(--mo-mint);
-  --dsw-static-green-400: var(--mo-mint);
-  --dsw-static-green-500: var(--mo-mint);
+  --dsw-static-blue-400: var(--mo-accent);
+  --dsw-static-blue-600: var(--mo-accent);
+  --dsw-static-green-400: var(--mo-accent);
+  --dsw-static-green-500: var(--mo-accent);
   --dsw-static-amber-400: var(--mo-rum);
   --dsw-static-amber-500: var(--mo-rum);
   --dsw-static-amber-600: var(--mo-rum);
@@ -137,8 +137,6 @@ body {
 
 body[data-ds-dark-theme] {
   /* In dark the hover and pill steps lift instead of sink */
-  --dsw-alias-interactive-bg-hover: var(--mo-raised);
-  --dsw-specific-selector: var(--mo-raised);
-  /* The tooltip text flips to ink in dark, so its slab can no longer be ink */
-  --dsw-alias-tooltip-bg: var(--mo-raised);
+  --dsw-alias-interactive-bg-hover: var(--mo-glass-hover);
+  --dsw-specific-selector: var(--mo-glass-control-bg);
 }

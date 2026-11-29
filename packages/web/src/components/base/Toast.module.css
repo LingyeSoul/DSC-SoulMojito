@@ -10,18 +10,19 @@
   width: fit-content;
   max-width: min(calc(100vw - 28px), 480px);
   margin: 0 auto;
-  padding: var(--mo-space-2) var(--mo-space-4);
-  border: 1px solid var(--mo-line);
-  border-radius: var(--mo-r-md);
-  background-color: var(--mo-raised);
-  box-shadow: var(--mo-shadow-pop);
+  padding: var(--mo-space-3) var(--mo-space-4);
+  border: none;
+  border-radius: var(--mo-r-lg);
+  background-color: var(--mo-glass-pop-bg);
+  box-shadow: var(--mo-glass-pop-shadow);
+  backdrop-filter: var(--mo-glass-blur);
+  -webkit-backdrop-filter: var(--mo-glass-blur);
   color: var(--mo-ink);
   font-size: var(--mo-text-md);
   line-height: var(--mo-leading);
   text-align: center;
   overflow-wrap: anywhere;
   pointer-events: none;
-  animation: enter var(--mo-dur) ease;
 }
 
 /* With an icon the icon leads and the text is left-aligned; the whole toast still centres. */
@@ -48,7 +49,7 @@
 
 /* The toast itself never takes a click; only the link can be followed. */
 .link {
-  color: var(--mo-mint);
+  color: var(--mo-accent-ink);
   text-decoration: none;
   pointer-events: auto;
 
@@ -57,15 +58,4 @@
   }
 }
 
-@keyframes enter {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-}
 
-@media (prefers-reduced-motion: reduce) {
-  .toast {
-    animation: none;
-  }
-}

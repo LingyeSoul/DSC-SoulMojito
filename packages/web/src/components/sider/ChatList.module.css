@@ -4,7 +4,7 @@
   flex-direction: column;
   min-height: 0;
   padding: var(--mo-space-2) var(--mo-space-2) 0;
-  border-top: 1px solid var(--mo-line);
+  box-shadow: inset 0 1px 0 var(--glass-edge);
 }
 
 .header {
@@ -41,7 +41,7 @@
   cursor: pointer;
 
   &:hover {
-    background-color: var(--mo-raised);
+    background-color: var(--mo-glass-hover);
     color: var(--mo-ink);
   }
 
@@ -66,13 +66,14 @@
   border-radius: var(--mo-r-md);
 
   &:hover {
-    background-color: var(--mo-raised);
+    background-color: var(--mo-glass-hover);
   }
 }
 
 .rowActive,
 .rowActive:hover {
-  background-color: var(--mo-surface);
+  background-color: var(--mo-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--mo-accent-edge);
 
   &::before {
     content: '';
@@ -82,7 +83,8 @@
     bottom: 8px;
     width: 3px;
     border-radius: 0 3px 3px 0;
-    background-color: var(--mo-lime);
+    background-color: var(--mo-accent-ink);
+    box-shadow: 0 0 8px var(--mo-accent-glow);
   }
 }
 
@@ -126,8 +128,8 @@
   width: 20px;
   height: 20px;
   border-radius: var(--mo-r-sm);
-  background-color: var(--mo-mint-soft);
-  color: var(--mo-mint);
+  background-color: var(--mo-accent-soft);
+  color: var(--mo-accent-ink);
 }
 
 .empty {

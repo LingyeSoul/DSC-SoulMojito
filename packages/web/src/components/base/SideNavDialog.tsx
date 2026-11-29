@@ -1,4 +1,6 @@
 import clsx from 'clsx'
+import { div as MotionDiv } from 'motion/react-m'
+import { transition as motionTransition } from '@animate-ui/react/utils/motion'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
 import { Modal } from './Modal.js'
@@ -99,7 +101,14 @@ export const SideNavDialog = <T extends string>({
           })}
         </div>
         <div role="tabpanel" className={styles.content}>
-          {children}
+          <MotionDiv
+            key={section}
+            initial={{ opacity: 0, transform: 'translateY(4px)' }}
+            animate={{ opacity: 1, transform: 'translateY(0px)' }}
+            transition={motionTransition.reveal}
+          >
+            {children}
+          </MotionDiv>
         </div>
       </div>
     </Modal>

@@ -15,16 +15,17 @@
   height: 36px;
   margin: 0;
   padding: 0 40px;
-  border: 1px solid transparent;
+  border: none;
   border-radius: var(--mo-r-pill);
-  background-color: var(--mo-sunken);
+  background-color: var(--mo-glass-field-bg);
+  box-shadow: var(--mo-glass-field-shadow);
   color: var(--mo-ink);
   font: inherit;
   font-size: inherit;
   line-height: var(--mo-leading);
-  caret-color: var(--mo-mint);
+  caret-color: var(--mo-accent);
   transition:
-    border-color var(--mo-dur) ease,
+    box-shadow var(--mo-dur) ease,
     background-color var(--mo-dur) ease;
 
   /* The field draws its own clear button. */
@@ -40,12 +41,16 @@
   }
 
   &:hover:not(:disabled) {
-    background-color: var(--mo-line);
+    box-shadow:
+      inset 0 1px 0 var(--field-rim),
+      0 0 0 1px color-mix(in oklab, var(--foreground) 22%, transparent);
   }
 
   &:focus-visible {
-    background-color: var(--mo-surface);
-    border-color: var(--mo-mint);
+    box-shadow:
+      var(--mo-glass-field-shadow),
+      0 0 0 1px var(--mo-accent-edge),
+      0 0 0 4px var(--mo-accent-glow);
   }
 
   &:disabled {
@@ -80,7 +85,7 @@
   transition: background-color var(--mo-dur) ease;
 
   &:hover:not(:disabled) {
-    background-color: var(--mo-line);
+    background-color: var(--mo-glass-hover);
     color: var(--mo-ink);
   }
 }

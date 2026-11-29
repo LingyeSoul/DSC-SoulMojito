@@ -1,5 +1,11 @@
 import clsx from 'clsx'
+import { AnimatePresence } from 'motion/react'
+import { div as MotionDiv } from 'motion/react-m'
 import { useRef, useState } from 'react'
+import {
+  transition as motionTransition,
+  useShouldReduceMotion,
+} from '@animate-ui/react/utils/motion'
 import { useTranslate } from '../../i18n/index.js'
 import { closeChat, importCharacterCard, useChatStore } from '../../services/chat/store.js'
 import { setSiderCollapsed } from '../../services/settings.js'
@@ -120,15 +126,39 @@ export const Sider = ({ mobile }: { mobile: boolean }) => {
 /** Mobile drawer: the rail floats above the page and closes on the mask. */
 export const MobileSider = () => {
   const open = useMobileSider((state) => state.open)
-  if (!open) {
-    return null
-  }
+  const reduce = useShouldReduceMotion()
   return (
-    <>
-      <div className={styles.drawerMask} onClick={closeMobileSider} />
-      <div className={styles.drawer}>
-        <Sider mobile />
-      </div>
-    </>
+    <AnimatePresence>
+      {open ? (
+        <MotionDiv
+          key="mask"
+          className={styles.drawerMask}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0, transition: motionTransition.dismiss }}
+          transition={motionTransition.overlay}
+          onClick={closeMobileSider}
+        />
+      ) : null}
+      {open ? (
+        <MotionDiv
+          key="drawer"
+          className={styles.drawer}
+          initial={{
+            opacity: 0,
+            transform: reduce ? 'translateX(0%)' : 'translateX(-100%)',
+          }}
+          animate={{ opacity: 1, transform: 'translateX(0%)' }}
+          exit={{
+            opacity: 0,
+            transform: reduce ? 'translateX(0%)' : 'translateX(-100%)',
+            transition: motionTransition.drawerOut,
+          }}
+          transition={motionTransition.drawer}
+        >
+          <Sider mobile />
+        </MotionDiv>
+      ) : null}
+    </AnimatePresence>
   )
 }

@@ -5,8 +5,8 @@
   box-sizing: border-box;
   min-width: 72px;
   padding: 0 14px;
+  border: none;
   border-radius: 4096px;
-  border: 1px solid transparent;
   font: inherit;
   font-size: 14px;
   line-height: 22px;
@@ -16,11 +16,14 @@
   user-select: none;
   outline: none;
   transition:
-    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
-    opacity var(--ds-transition-duration) var(--ds-ease-in-out);
+    background-color var(--mo-dur) ease,
+    box-shadow var(--mo-dur) ease,
+    color var(--mo-dur) ease,
+    opacity var(--mo-dur) ease;
 
   &:focus-visible {
-    box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
+    outline: 2px solid var(--mo-focus-ring);
+    outline-offset: 2px;
   }
 
   &:disabled {
@@ -52,46 +55,61 @@
   width: 100%;
 }
 
+/* A solid pane the colour of the accent, lit along its top edge. */
 .primary {
-  color: var(--dsw-alias-label-primary-foreground);
-  background-color: var(--dsw-alias-button-primary-fill);
+  color: var(--mo-on-accent);
+  background-color: var(--mo-accent);
+  box-shadow: var(--mo-shadow-accent);
+  font-weight: 600;
 
   &:hover:not(:disabled) {
-    background-color: var(--dsw-alias-button-primary-hover);
+    background-color: var(--mo-accent-hover);
   }
 }
 
+/* Clear glass: the rim and the shadow carry it, not a drawn border. */
 .outlined {
-  color: var(--dsw-alias-label-primary);
-  background-color: transparent;
-  border-color: var(--dsw-alias-border-l2);
-  font-weight: 400;
+  color: var(--mo-ink);
+  background-color: var(--mo-glass-control-bg);
+  box-shadow: var(--mo-glass-control-shadow);
+  font-weight: 500;
 
   &:hover:not(:disabled) {
-    background-color: var(--dsw-alias-interactive-bg-hover);
+    background-color: var(--mo-glass-hover);
+    box-shadow:
+      inset 0 1px 0 var(--glass-control-rim),
+      0 0 0 1px var(--glass-edge),
+      0 2px 4px var(--glass-contact);
   }
 }
 
 .danger {
-  color: var(--dsw-static-neutral-bluish-00);
-  background-color: var(--dsw-alias-state-error-primary);
+  color: var(--mo-on-danger);
+  background-color: var(--mo-danger);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 22%),
+    inset 0 -1px 0 rgb(0 0 0 / 18%),
+    0 1px 2px rgb(0 0 0 / 14%);
+  font-weight: 600;
 
   &:hover:not(:disabled) {
-    background-color: var(--dsw-alias-state-error-secondary);
+    background-color: color-mix(in oklab, var(--mo-danger) 88%, var(--mo-ink));
   }
 }
 
 .dangerOutlined {
-  color: var(--dsw-alias-state-error-primary);
-  background-color: transparent;
-  border-color: var(--dsw-alias-state-error-primary);
-  font-weight: 400;
+  color: var(--mo-danger);
+  background-color: var(--mo-glass-control-bg);
+  box-shadow:
+    inset 0 1px 0 var(--glass-control-rim),
+    0 0 0 1px color-mix(in oklab, var(--mo-danger) 48%, transparent);
+  font-weight: 500;
 
   &:hover:not(:disabled) {
-    background-color: var(--dsw-alias-interactive-bg-hover-danger);
+    background-color: var(--mo-danger-soft);
   }
 
   &:focus-visible {
-    box-shadow: 0 0 0 2px var(--dsw-alias-state-error-primary);
+    outline-color: var(--mo-danger);
   }
 }

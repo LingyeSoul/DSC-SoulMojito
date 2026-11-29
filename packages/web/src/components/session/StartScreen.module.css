@@ -4,7 +4,7 @@
   display: flex;
   flex-direction: column;
   overflow-y: auto;
-  background-color: var(--mo-canvas);
+  background-color: transparent;
 }
 
 .stage {
@@ -87,9 +87,12 @@
   box-sizing: border-box;
   margin-bottom: var(--mo-space-6);
   padding: var(--mo-space-3) var(--mo-space-4);
-  border-left: 3px solid var(--mo-rum);
-  border-radius: 0 var(--mo-r-md) var(--mo-r-md) 0;
+  border: none;
+  border-radius: var(--mo-r-lg);
   background-color: var(--mo-rum-soft);
+  box-shadow:
+    var(--mo-glass-card-shadow),
+    inset 3px 0 0 var(--mo-rum);
 }
 
 .noticeSpaced {
@@ -141,9 +144,10 @@
   width: 100%;
   box-sizing: border-box;
   padding: var(--mo-space-3) var(--mo-space-4);
-  border: 1px solid var(--mo-line);
+  border: none;
   border-radius: var(--mo-r-lg);
-  background-color: var(--mo-surface);
+  background-color: var(--mo-glass-card-bg);
+  box-shadow: var(--mo-glass-card-shadow);
   color: var(--mo-ink);
   font: inherit;
   text-align: left;
@@ -153,7 +157,7 @@
     background-color var(--mo-dur) ease;
 
   &:hover:not(:disabled) {
-    border-color: var(--mo-mint);
+    background-color: var(--mo-glass-hover);
   }
 
   &:focus-visible {
@@ -167,8 +171,10 @@
 }
 
 .greetingBusy {
-  border-color: var(--mo-mint);
-  background-color: var(--mo-mint-soft);
+  background-color: var(--mo-accent-soft);
+  box-shadow:
+    var(--mo-glass-card-shadow),
+    inset 0 0 0 1px var(--mo-accent-edge);
 }
 
 .greetingText {
