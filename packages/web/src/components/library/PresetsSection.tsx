@@ -138,7 +138,6 @@ const PresetEditor = ({ name, onBack }: EditorProps) => {
     { key: 'repetitionPenalty', label: 'libraryPresetRepetitionPenalty', min: 0.1, max: 4, step: 0.05, tokens: false },
     { key: 'maxContextTokens', label: 'libraryPresetMaxContext', min: 256, max: 2_000_000, step: 256, tokens: true },
     { key: 'maxResponseTokens', label: 'libraryPresetMaxResponse', min: 1, max: 131_072, step: 1, tokens: true },
-    { key: 'seed', label: 'libraryPresetSeed', min: -1, max: 2_147_483_647, step: 1, tokens: false },
   ]
 
   return (

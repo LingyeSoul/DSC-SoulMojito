@@ -91,13 +91,15 @@ const completionChunk = (
   created: number,
   model: string,
   delta: JsonRecord,
-  finishReason: 'stop' | 'tool_calls' | null
+  finishReason: 'stop' | 'tool_calls' | null,
+  usage?: JsonRecord
 ): JsonRecord => ({
   id,
   object: 'chat.completion.chunk',
   created,
   model,
   choices: [{ index: 0, delta, finish_reason: finishReason }],
+  ...(usage === undefined ? {} : { usage }),
 })
 
 const emitSse = async (res: ServerResponse, payload: JsonRecord | '[DONE]'): Promise<boolean> => {
@@ -215,7 +217,14 @@ const streamTextTurn = async (
     }
   }
 
-  const finished = await emitSse(res, completionChunk(id, created, model, {}, 'stop'))
+  // The final chunk reports usage the way OpenAI does: cached prompt tokens are a detail of prompt_tokens.
+  const usage = {
+    prompt_tokens: 1024,
+    completion_tokens: 32,
+    total_tokens: 1056,
+    prompt_tokens_details: { cached_tokens: 896 },
+  }
+  const finished = await emitSse(res, completionChunk(id, created, model, {}, 'stop', usage))
   if (!finished) {
     return
   }

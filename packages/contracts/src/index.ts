@@ -39,10 +39,15 @@ export interface FauxProvider {
 
 export type AgentProvider = OpenAiCompatibleProvider | FauxProvider
 
-/** Token usage of one generation as reported by the provider. */
+/**
+ * Token usage of one generation as reported by the provider. `input` is the
+ * uncached prompt; `total` includes cache reads and writes.
+ */
 export interface TokenUsage {
   readonly input: number
   readonly output: number
+  readonly cacheRead: number
+  readonly cacheWrite: number
   readonly total: number
 }
 

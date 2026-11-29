@@ -87,6 +87,7 @@ export const MessageItem = ({
         pending && styles.pending
       )}
       data-testid={`message-${String(message.index)}`}
+      data-message-row="true"
     >
       {collapsedHidden ? (
         <div className={styles.hiddenBar}>

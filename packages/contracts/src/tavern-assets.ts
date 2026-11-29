@@ -190,7 +190,6 @@ export interface PresetSampler {
   readonly maxContextTokens: number | null
   readonly maxResponseTokens: number | null
   readonly stream: boolean | null
-  readonly seed: number | null
   readonly stop: readonly string[] | null
   readonly squashSystemMessages: boolean | null
   readonly wiFormat: string | null

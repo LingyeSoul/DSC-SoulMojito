@@ -20,6 +20,7 @@ import type {
   ConversationGuideView,
   PresetView,
   SwipeInfoView,
+  TokenUsage,
   WorldView,
 } from '@dsc/contracts'
 import type { PresetSummary, WorldSummary } from './store.js'
@@ -208,6 +209,29 @@ const textOrNull = (value: unknown): string | null => (typeof value === 'string'
 const numberOrNull = (value: unknown): number | null =>
   typeof value === 'number' && Number.isFinite(value) ? value : null
 
+/** A complete provider usage record; an older or partial one reads as absent. */
+const usageOf = (value: unknown): TokenUsage | null => {
+  if (!isRecord(value)) {
+    return null
+  }
+  const input = numberOrNull(value.input)
+  const output = numberOrNull(value.output)
+  const cacheRead = numberOrNull(value.cacheRead)
+  const cacheWrite = numberOrNull(value.cacheWrite)
+  const total = numberOrNull(value.total)
+  if (
+    input === null ||
+    output === null ||
+    cacheRead === null ||
+    cacheWrite === null ||
+    total === null ||
+    total <= 0
+  ) {
+    return null
+  }
+  return { input, output, cacheRead, cacheWrite, total }
+}
+
 const toSwipeInfo = (message: ChatMessage, swipeIndex: number): SwipeInfoView | null => {
   const present = message.swipe_info?.[swipeIndex]
   if (!isRecord(present)) {
@@ -265,6 +289,8 @@ const toChatMessageView = (
     reasoning: textOrNull(swipeExtra.reasoning) ?? textOrNull(extra.reasoning),
     tokenCount: numberOrNull(swipeExtra.tokenCount) ?? numberOrNull(extra.tokenCount),
     model: textOrNull(swipeExtra.model) ?? textOrNull(extra.model),
+    provider: textOrNull(swipeExtra.provider) ?? textOrNull(extra.api),
+    usage: usageOf(swipeExtra.usage) ?? usageOf(extra.usage),
   }
 }
 

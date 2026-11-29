@@ -1,0 +1,115 @@
+/* The usage pill rides in the message action row, quieter than the icon controls. */
+.trigger {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  margin-left: var(--mo-space-2);
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--mo-r-pill);
+  background-color: var(--mo-glass-control-bg);
+  box-shadow: var(--mo-glass-control-shadow);
+  color: var(--mo-ink-3);
+  font-family: var(--mo-font-display);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--mo-text-xs);
+  line-height: var(--mo-leading);
+  white-space: nowrap;
+  cursor: pointer;
+  outline: none;
+  transition:
+    color var(--mo-dur) ease,
+    background-color var(--mo-dur) ease;
+
+  &:hover,
+  &[aria-expanded='true'],
+  &[data-popup-open] {
+    color: var(--mo-ink);
+    background-color: var(--mo-glass-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mo-focus-ring);
+    outline-offset: 2px;
+  }
+
+  svg {
+    flex: none;
+  }
+}
+
+.triggerText {
+  user-select: none;
+}
+
+/* The Solid Glass popover supplies the surface; the card only sets its width and rhythm. */
+.card {
+  width: 320px;
+  max-width: calc(100vw - 16px);
+  gap: 0;
+  padding: 12px 14px;
+  border-radius: var(--mo-r-lg);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mo-space-3);
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--mo-line);
+}
+
+.headerLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--mo-text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.headerTotal {
+  font-family: var(--mo-font-display);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--mo-text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.rows {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 7px var(--mo-space-4);
+  padding-top: 9px;
+  font-size: var(--mo-text-xs);
+  line-height: var(--mo-leading);
+}
+
+.label {
+  color: var(--mo-ink-3);
+  white-space: nowrap;
+}
+
+.value {
+  color: var(--mo-ink);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--mo-ink-3);
+  font-size: var(--mo-text-xs);
+  line-height: 1.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trigger {
+    transition: none;
+  }
+}

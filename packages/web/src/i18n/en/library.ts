@@ -109,7 +109,6 @@ export const libraryEn: Record<keyof typeof libraryZh, string> = {
   libraryPresetMaxContext: 'Max context tokens',
   libraryPresetMaxResponse: 'Max reply tokens',
   libraryPresetStream: 'Stream requests',
-  libraryPresetSeed: 'Seed',
   libraryPresetStop: 'Stop sequences',
   libraryPresetStopHint: 'One per line',
   libraryPresetActivate: 'Set as default preset',

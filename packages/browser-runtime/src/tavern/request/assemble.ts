@@ -135,9 +135,6 @@ const extractSampling = (
   if (sampler['stop'] !== undefined) {
     warnings.push('Sampler field "stop" is not supported by the active provider adapter and was not sent')
   }
-  if (sampler['seed'] !== undefined) {
-    warnings.push('Sampler field "seed" is not supported by the active provider adapter and was not sent')
-  }
   return {
     temperature: numberOrNull(sampler['temperature']),
     maxTokens: numberOrNull(sampler['openai_max_tokens']) ?? fallbackMaxTokens,

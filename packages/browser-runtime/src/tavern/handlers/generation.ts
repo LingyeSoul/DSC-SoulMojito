@@ -14,6 +14,7 @@ import type {
   PromptParamValue,
   TavernChatEvent,
   TavernParams,
+  TokenUsage,
 } from '@dsc/contracts'
 import { createProviderRuntime } from '../../agent/providers.js'
 import type { Decoder } from '../../protocol/decode.js'
@@ -144,11 +145,13 @@ const replyWrite = (
   request: StoredRequest,
   reply: FinalReply,
   model: string,
+  usage: TokenUsage | null,
   feedback: string | null,
   now: string
 ): SwipeWrite => {
   const api = providerLabel(provider)
   const reasoning = reply.reasoning === '' ? {} : { reasoning: reply.reasoning }
+  const used = usage === null ? {} : { usage }
   const variables = promptVariables(request)
   return {
     sendDate: now,
@@ -157,6 +160,7 @@ const replyWrite = (
         provider: api,
         model,
         ...reasoning,
+        ...used,
         tokenCount: estimateMessageTokens(storedText),
         ...(feedback === null ? {} : { feedback }),
       },
@@ -164,6 +168,7 @@ const replyWrite = (
         api,
         model,
         ...reasoning,
+        ...used,
         tokenCount: estimateMessageTokens(storedText),
         activatedLore: request.lore.activated.map((entry) => entry.entryId),
       },
@@ -237,7 +242,15 @@ const runGeneration = async (
       throw new Error('The model returned no text')
     }
     const reply = finalizeReply(request, generated)
-    const write = replyWrite(params.provider, request, reply, generated.model, input.feedback, new Date().toISOString())
+    const write = replyWrite(
+      params.provider,
+      request,
+      reply,
+      generated.model,
+      generated.usage,
+      input.feedback,
+      new Date().toISOString()
+    )
     const updated = await input.store(ctx, reply.text, write)
     deps.logger.info('chat.generate.finish', { runId, chatId, usage: generated.usage })
     emit({

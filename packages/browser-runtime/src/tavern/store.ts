@@ -427,12 +427,18 @@ export const exportWorld = async (
   return { fileName: `${name}.json`, json: serializeWorldInfoFile(world) }
 }
 
+/** A stored preset without the seed the provider adapter cannot send. */
+const withoutPresetSeed = (raw: Record<string, unknown>): Record<string, unknown> => {
+  const { seed: _seed, openai_seed: _openaiSeed, ...rest } = raw
+  return rest
+}
+
 export const exportPreset = async (
   ctx: TavernContext,
   name: string
 ): Promise<{ fileName: string; json: Record<string, unknown> }> => ({
   fileName: `${name}.json`,
-  json: await readPresetRaw(ctx, name),
+  json: withoutPresetSeed(await readPresetRaw(ctx, name)),
 })
 
 export const importWorld = async (
@@ -548,7 +554,7 @@ export const importPreset = async (
   raw: Record<string, unknown>
 ): Promise<PresetSummary> => {
   const safe = safeSegment(name, 'preset name')
-  const stored = storedPresetObject(raw)
+  const stored = withoutPresetSeed(storedPresetObject(raw))
   await writePresetRaw(ctx, safe, stored)
   return toPresetSummary(safe, stored)
 }

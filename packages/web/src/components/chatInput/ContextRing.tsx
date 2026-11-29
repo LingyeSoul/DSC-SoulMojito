@@ -4,6 +4,8 @@ import { useMotionTokens, useShouldReduceMotion } from '@animate-ui/react/utils/
 import type { ChatMessageView } from '@dsc/contracts'
 import { useTranslate } from '../../i18n/index.js'
 import { selectActiveChat, useChatStore } from '../../services/chat/store.js'
+import { useSettings } from '../../services/settings.js'
+import { formatCount, formatExactCount } from '../../utils/datetime.js'
 import { Tooltip } from '../base/Tooltip.js'
 import styles from './ContextRing.module.css'
 
@@ -15,7 +17,6 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS
 const TOKENS_PER_CHARACTER = 3.5
 const EMPTY = 0
 const FULL = 1
-const TOKEN_FORMAT = new Intl.NumberFormat('en-US')
 
 /** The request builder's token rule, so the same chat always yields the same number. */
 const tokensOfText = (text: string): number => Math.ceil(text.length / TOKENS_PER_CHARACTER)
@@ -29,6 +30,28 @@ const historyTokens = (messages: readonly ChatMessageView[]): number =>
     return total + tokensOfText(message.text)
   }, EMPTY)
 
+interface SessionCache {
+  readonly cacheRead: number
+  readonly uncachedInput: number
+}
+
+/** Provider-reported prompt tokens across the selected swipes; null before any reply recorded usage. */
+const sessionCache = (messages: readonly ChatMessageView[]): SessionCache | null => {
+  let cacheRead = EMPTY
+  let uncachedInput = EMPTY
+  let recorded = false
+  for (const message of messages) {
+    const usage = message.usage
+    if (usage === null) {
+      continue
+    }
+    recorded = true
+    cacheRead += usage.cacheRead
+    uncachedInput += usage.input
+  }
+  return recorded ? { cacheRead, uncachedInput } : null
+}
+
 /**
  * The context lens beside the model chip: a deterministic token count of the
  * stored chat history against the configured context budget. The arc retargets
@@ -37,12 +60,14 @@ const historyTokens = (messages: readonly ChatMessageView[]): number =>
  */
 export const ContextRing = () => {
   const t = useTranslate()
+  const locale = useSettings((state) => state.locale)
   const chat = useChatStore(selectActiveChat)
   const limit = useChatStore((state) => state.settings?.defaultContextTokens ?? EMPTY)
   const reduce = useShouldReduceMotion()
   const { spring, transition } = useMotionTokens()
   // The draft re-renders the composer on every keystroke; only a new chat object needs another sum.
   const used = useMemo(() => (chat === undefined ? EMPTY : historyTokens(chat.messages)), [chat])
+  const cache = useMemo(() => (chat === undefined ? null : sessionCache(chat.messages)), [chat])
 
   if (chat === undefined || limit <= EMPTY) {
     return null
@@ -53,9 +78,16 @@ export const ContextRing = () => {
   const over = rawRatio > FULL
   const offset = CIRCUMFERENCE * (FULL - ratio)
   const value = t('contextRingValue', {
-    used: TOKEN_FORMAT.format(used),
-    limit: TOKEN_FORMAT.format(limit),
+    used: formatExactCount(used, locale),
+    limit: formatExactCount(limit, locale),
   })
+  const cachePrompt = cache === null ? EMPTY : cache.cacheRead + cache.uncachedInput
+  const cachePercent =
+    cache === null || cachePrompt === EMPTY ? null : (cache.cacheRead / cachePrompt) * 100
+  const cacheLabel =
+    cachePercent === null
+      ? null
+      : `${Number.isInteger(cachePercent) ? String(cachePercent) : cachePercent.toFixed(1)}%`
 
   return (
     <Tooltip
@@ -69,6 +101,20 @@ export const ContextRing = () => {
             </span>
           </span>
           <span className={styles.tipValue}>{value}</span>
+          {cache === null || cacheLabel === null ? null : (
+            <span className={styles.tipSection}>
+              <span className={styles.tipHead}>
+                <span className={styles.tipTitle}>{t('contextCacheHit')}</span>
+                <span className={styles.tipPercent}>{cacheLabel}</span>
+              </span>
+              <span className={styles.tipValue}>
+                {t('contextCacheSummary', {
+                  cached: formatCount(cache.cacheRead),
+                  uncached: formatCount(cache.uncachedInput),
+                })}
+              </span>
+            </span>
+          )}
         </span>
       }
     >
@@ -79,11 +125,19 @@ export const ContextRing = () => {
         aria-valuemin={EMPTY}
         aria-valuemax={limit}
         aria-valuenow={Math.min(used, limit)}
-        aria-valuetext={t('contextRingLabel', {
-          percent,
-          used: TOKEN_FORMAT.format(used),
-          limit: TOKEN_FORMAT.format(limit),
-        })}
+        aria-valuetext={
+          cacheLabel === null
+            ? t('contextRingLabel', {
+                percent,
+                used: formatExactCount(used, locale),
+                limit: formatExactCount(limit, locale),
+              })
+            : `${t('contextRingLabel', {
+                percent,
+                used: formatExactCount(used, locale),
+                limit: formatExactCount(limit, locale),
+              })} · ${t('contextCacheHit')} ${cacheLabel}`
+        }
         data-testid="context-ring"
         data-percent={percent}
         data-over={over}

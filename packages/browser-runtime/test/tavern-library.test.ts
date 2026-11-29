@@ -187,6 +187,24 @@ describe('library assets over RPC', () => {
     expect((await rpc('settings.read', null)).activePreset).toBe('')
   })
 
+  it('drops a preset seed on import and export instead of carrying it', async () => {
+    const { rpc } = await createHarness()
+    const json = {
+      prompts: [{ name: 'Main', identifier: 'main', role: 'system', content: 'Stay in character.' }],
+      prompt_order: [],
+      temperature: 0.7,
+      seed: -1,
+    }
+    await rpc('preset.import', { name: 'Seeded', json })
+
+    const detail = await rpc('preset.read', { name: 'Seeded' })
+    expect(detail.sampler.temperature).toBe(0.7)
+    expect(detail.sampler.extra).not.toHaveProperty('seed')
+
+    const exported = await rpc('preset.export', { name: 'Seeded' })
+    expect(exported.json).not.toHaveProperty('seed')
+  })
+
   it('reads a preset whose prompt uses the Gemini "model" role', async () => {
     const { rpc } = await createHarness()
     const json = {

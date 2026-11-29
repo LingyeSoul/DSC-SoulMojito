@@ -134,15 +134,21 @@ export const streamRuntime = async (
     }
     if (event.type === 'done') {
       const usage = event.message.usage
+      const reported = usage.input + usage.output + usage.cacheRead + usage.cacheWrite
       return {
         text: textOf(event.message),
         reasoning: reasoningOf(event.message),
         model: model.id,
-        usage: {
-          input: usage.input,
-          output: usage.output,
-          total: usage.totalTokens,
-        },
+        usage:
+          reported === 0
+            ? null
+            : {
+                input: usage.input,
+                output: usage.output,
+                cacheRead: usage.cacheRead,
+                cacheWrite: usage.cacheWrite,
+                total: usage.totalTokens > 0 ? usage.totalTokens : reported,
+              },
       }
     }
   }

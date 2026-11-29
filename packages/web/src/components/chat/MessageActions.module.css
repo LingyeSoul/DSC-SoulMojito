@@ -9,8 +9,8 @@
 }
 
 .always,
-.message:hover .actions,
-.message:focus-within .actions {
+:global([data-message-row]:hover) .actions,
+:global([data-message-row]:focus-within) .actions {
   opacity: 1;
 }
 
@@ -39,26 +39,9 @@
   margin-right: var(--mo-space-1);
 }
 
-.tokens {
-  flex-shrink: 0;
-  margin-left: var(--mo-space-2);
-  font-family: var(--mo-font-display);
-  font-variant-numeric: tabular-nums;
-  font-size: var(--mo-text-xs);
-  line-height: var(--mo-leading);
-  color: var(--mo-ink-3);
-  white-space: nowrap;
-  user-select: none;
-}
-
 @media not all and (min-width: 768px) {
   .time {
     padding-left: 0;
-  }
-
-  /* The action row is narrow on phones; the token count is a desktop nicety. */
-  .tokens {
-    display: none;
   }
 }
 

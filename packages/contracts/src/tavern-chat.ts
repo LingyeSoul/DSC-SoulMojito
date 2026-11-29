@@ -37,6 +37,10 @@ export interface ChatMessageView {
   /** Estimated tokens of the selected swipe; null when it was never estimated. */
   readonly tokenCount: number | null
   readonly model: string | null
+  /** Provider/service label the selected swipe was generated with. */
+  readonly provider: string | null
+  /** Tokens the provider reported for the selected swipe; null before usage was recorded. */
+  readonly usage: TokenUsage | null
 }
 
 export type ChatNoteRole = 'system' | 'user' | 'assistant'

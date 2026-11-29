@@ -163,7 +163,8 @@ flowchart LR
 | `temperature` | `StreamOptions.temperature` | 全 provider |
 | `maxTokens` | `StreamOptions.maxTokens` | 全 provider |
 | `top_p` / `top_k` / `min_p` / `repetition_penalty` | `samplingParams` | 仅 OpenAI 兼容适配器 |
-| `stop` / `seed` / `logit_bias` | 供应商专属；pi-ai 未建模 | 不支持时在 UI 显式报错，不静默丢弃 |
+| `stop` / `logit_bias` | 供应商专属；pi-ai 未建模 | 不支持时在 UI 显式报错，不静默丢弃 |
+| `seed` | 当前适配器不支持 | 直接从预设中淘汰，不发送也不告警 |
 
 ST 的提示词装配仍走 `tavern-pipeline`；Agent 模式的 system 分面与预注入走我们现有的组合器。
 

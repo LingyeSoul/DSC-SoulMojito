@@ -80,6 +80,27 @@ test('the shell configures a model service, imports a card, chats, triggers, and
   await page.reload()
   await expect(messageBodies(page)).toHaveCount(4, { timeout: 30_000 })
   await expect(testId(page, 'active-character')).toHaveText('E2E Bard')
+
+  // Provider usage is stored with the reply, so the breakdown survives the reload.
+  // Hovering an older reply reveals its action row and usage pill.
+  await testId(page, 'message-2').hover()
+  await expect(testId(page, 'message-2').getByTestId('message-actions')).toHaveCSS('opacity', '1')
+  await expect(testId(page, 'message-2').getByTestId('message-usage')).toContainText('1.1k token')
+
+  await testId(page, 'message-3').hover()
+  const usage = page.getByTestId('message-usage').last()
+  await expect(usage).toContainText('1.1k token')
+  await usage.hover()
+  await expect(testId(page, 'message-usage-card')).toContainText('87.5%')
+  await expect(testId(page, 'message-usage-card')).toContainText('1,056 token')
+  await page.keyboard.press('Escape')
+  await expect(testId(page, 'message-usage-card')).toHaveCount(0)
+
+  // The pill still opens the card for touch and keyboard users.
+  await usage.click()
+  await expect(testId(page, 'message-usage-card')).toContainText('1,056 token')
+  await page.keyboard.press('Escape')
+
   await expect(pageErrors).toEqual([])
 })
 

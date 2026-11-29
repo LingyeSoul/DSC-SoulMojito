@@ -14,7 +14,7 @@ import {
   useChatStore,
 } from '../../services/chat/store.js'
 import { copyText } from '../../utils/clipboard.js'
-import { formatClock, formatCount } from '../../utils/datetime.js'
+import { formatClock } from '../../utils/datetime.js'
 import { showToast } from '../base/toastState.js'
 import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
@@ -29,6 +29,7 @@ import {
   IconSplit16,
   IconTrash16,
 } from '../base/icons-extra.js'
+import { MessageUsage } from './MessageUsage.js'
 import { SwipeBar } from './SwipeBar.js'
 import styles from './MessageActions.module.css'
 
@@ -156,9 +157,7 @@ export const MessageActions = ({ message, isLast, busy, onEdit, onDelete }: Mess
           />
         )}
       </Menu>
-      {!message.isUser && message.tokenCount !== null ? (
-        <span className={styles.tokens}>{t('messageTokens', { count: formatCount(message.tokenCount) })}</span>
-      ) : null}
+      {!message.isUser ? <MessageUsage message={message} /> : null}
     </div>
   )
 }

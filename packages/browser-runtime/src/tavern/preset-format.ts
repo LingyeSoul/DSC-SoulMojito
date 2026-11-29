@@ -53,7 +53,6 @@ const SAMPLER_SPECS: Readonly<Record<SamplerField, SamplerSpec>> = {
   maxContextTokens: { fileKey: 'openai_max_context', kind: 'number' },
   maxResponseTokens: { fileKey: 'openai_max_tokens', kind: 'number' },
   stream: { fileKey: 'stream', kind: 'boolean' },
-  seed: { fileKey: 'seed', kind: 'number' },
   stop: { fileKey: 'stop', kind: 'string[]' },
   squashSystemMessages: { fileKey: 'squash_system_messages', kind: 'boolean' },
   wiFormat: { fileKey: 'wi_format', kind: 'string' },
@@ -98,6 +97,9 @@ const decidingKeyOf = (sampler: Readonly<Record<string, unknown>>, field: Sample
   return Object.hasOwn(sampler, prefixed) ? prefixed : null
 }
 
+/** Preset keys the app never carries: the provider adapter cannot send a seed. */
+const DROPPED_SAMPLER_KEYS = { seed: true, openai_seed: true } as const
+
 /** Every carryable top-level value except the keys that were consumed into named fields. */
 const carryableOf = (
   values: Readonly<Record<string, unknown>>,
@@ -105,7 +107,7 @@ const carryableOf = (
 ): Readonly<Record<string, SamplerValue>> => {
   const extra: Record<string, SamplerValue> = {}
   for (const [key, value] of Object.entries(values)) {
-    if (!consumed.has(key) && isSamplerValue(value)) {
+    if (!consumed.has(key) && !Object.hasOwn(DROPPED_SAMPLER_KEYS, key) && isSamplerValue(value)) {
       extra[key] = value
     }
   }
@@ -145,7 +147,6 @@ export const toPresetSampler = (sampler: Readonly<Record<string, unknown>>): Pre
   const maxContextTokens = pick('maxContextTokens', readNumber)
   const maxResponseTokens = pick('maxResponseTokens', readNumber)
   const stream = pick('stream', readBoolean)
-  const seed = pick('seed', readNumber)
   const stop = pick('stop', readStringArray)
   const squashSystemMessages = pick('squashSystemMessages', readBoolean)
   const wiFormat = pick('wiFormat', readString)
@@ -163,7 +164,6 @@ export const toPresetSampler = (sampler: Readonly<Record<string, unknown>>): Pre
     maxContextTokens,
     maxResponseTokens,
     stream,
-    seed,
     stop,
     squashSystemMessages,
     wiFormat,
@@ -185,7 +185,6 @@ const EMPTY_SAMPLER: Omit<PresetSampler, 'extra'> = {
   maxContextTokens: null,
   maxResponseTokens: null,
   stream: null,
-  seed: null,
   stop: null,
   squashSystemMessages: null,
   wiFormat: null,
@@ -450,7 +449,6 @@ const presetSamplerSchema: Decoder<PresetSampler> = object({
   maxContextTokens: nullable(number),
   maxResponseTokens: nullable(number),
   stream: nullable(boolean),
-  seed: nullable(number),
   stop: nullable(array(string)),
   squashSystemMessages: nullable(boolean),
   wiFormat: nullable(string),

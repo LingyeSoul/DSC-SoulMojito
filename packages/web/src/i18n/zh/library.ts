@@ -104,7 +104,6 @@ export const libraryZh = {
   libraryPresetMaxContext: '最大上下文 tokens',
   libraryPresetMaxResponse: '最大回复 tokens',
   libraryPresetStream: '流式请求',
-  libraryPresetSeed: '随机种子',
   libraryPresetStop: '停止词',
   libraryPresetStopHint: '每行一个',
   libraryPresetActivate: '设为默认预设',
