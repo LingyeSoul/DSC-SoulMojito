@@ -5,6 +5,7 @@ import { Toggle } from '../base/Toggle.js'
 import { useTranslate } from '../../i18n/index.js'
 import { patchSettings, useChatStore } from '../../services/chat/store.js'
 import {
+  setAutoExpandReasoning,
   setLocale,
   setSendWithEnter,
   setThemePreference,
@@ -28,6 +29,7 @@ export const GeneralSection = () => {
   const themePreference = useSettings((state) => state.themePreference)
   const locale = useSettings((state) => state.locale)
   const sendWithEnter = useSettings((state) => state.sendWithEnter)
+  const autoExpandReasoning = useSettings((state) => state.autoExpandReasoning)
   const userName = useChatStore((state) => state.settings?.userName ?? null)
   const [name, setName] = useState(userName ?? '')
   useEffect(() => setName(userName ?? ''), [userName])
@@ -80,6 +82,14 @@ export const GeneralSection = () => {
         description={t('settingsSendWithEnterHint')}
         disabled={false}
         testId="setting-send-with-enter"
+      />
+      <Toggle
+        checked={autoExpandReasoning}
+        onChange={setAutoExpandReasoning}
+        label={t('settingsAutoExpandReasoning')}
+        description={t('settingsAutoExpandReasoningHint')}
+        disabled={false}
+        testId="setting-auto-expand-reasoning"
       />
       <TextField
         value={name}

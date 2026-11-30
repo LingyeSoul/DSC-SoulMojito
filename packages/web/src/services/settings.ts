@@ -25,6 +25,8 @@ interface Settings {
   readonly accentColor: string
   readonly siderCollapsed: boolean
   readonly sendWithEnter: boolean
+  /** Open every reasoning block as it appears, instead of leaving it folded. */
+  readonly autoExpandReasoning: boolean
   /** True once the user has accepted the current pre-use disclaimer. */
   readonly disclaimerAccepted: boolean
 }
@@ -38,6 +40,7 @@ const KEYS = {
   accentColor: 'soulmojito:accent-color',
   siderCollapsed: 'chat-demo:sider-collapsed',
   sendWithEnter: 'soulmojito:send-with-enter',
+  autoExpandReasoning: 'soulmojito:auto-expand-reasoning',
   disclaimerVersion: 'soulmojito:disclaimer-version',
 } as const
 
@@ -83,6 +86,7 @@ export const useSettings = create<Settings>(() => ({
   accentColor: initialAccentColor(),
   siderCollapsed: read(KEYS.siderCollapsed) === 'true',
   sendWithEnter: read(KEYS.sendWithEnter) !== 'false',
+  autoExpandReasoning: read(KEYS.autoExpandReasoning) === 'true',
   disclaimerAccepted: read(KEYS.disclaimerVersion) === DISCLAIMER_VERSION,
 }))
 
@@ -113,6 +117,11 @@ export const setSiderCollapsed = (siderCollapsed: boolean): void => {
 export const setSendWithEnter = (sendWithEnter: boolean): void => {
   write(KEYS.sendWithEnter, String(sendWithEnter))
   useSettings.setState({ sendWithEnter })
+}
+
+export const setAutoExpandReasoning = (autoExpandReasoning: boolean): void => {
+  write(KEYS.autoExpandReasoning, String(autoExpandReasoning))
+  useSettings.setState({ autoExpandReasoning })
 }
 
 /** Remembers the accepted disclaimer across reloads; bumping its version shows it again. */

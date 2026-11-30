@@ -30,6 +30,12 @@ export interface ChatRun {
   /** Index of the message a regenerate or continue rewrites; the transcript streams in its place. */
   readonly targetIndex: number | null
   readonly startedAt: number
+  /** When the first output token arrived, reasoning included; null while the request is still being prepared or the model is silent. */
+  readonly firstTokenAt: number | null
+  /** When the newest output token arrived, reasoning included; null before the first one. */
+  readonly lastTokenAt: number | null
+  /** Characters of reply text and reasoning this run produced; a continue starts from zero. */
+  readonly outputChars: number
 }
 
 export interface ChatState {

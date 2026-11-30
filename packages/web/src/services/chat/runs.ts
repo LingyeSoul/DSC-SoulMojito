@@ -30,6 +30,9 @@ interface LiveRun {
   text: string
   trace: readonly ChatTraceEntry[]
   frame: number
+  firstTokenAt: number | null
+  lastTokenAt: number | null
+  outputChars: number
 }
 
 interface TokenBudgets {
@@ -67,6 +70,9 @@ const runView = (run: LiveRun): ChatRun => ({
   outgoingText: run.start.outgoingText,
   targetIndex: run.start.targetIndex,
   startedAt: run.startedAt,
+  firstTokenAt: run.firstTokenAt,
+  lastTokenAt: run.lastTokenAt,
+  outputChars: run.outputChars,
 })
 
 /** The runs in flight for one character. */
@@ -86,7 +92,17 @@ const writeRunText = (run: LiveRun): void => {
       return state
     }
     return {
-      runs: { ...state.runs, [run.sessionId]: { ...current, text: run.text, trace: run.trace } },
+      runs: {
+        ...state.runs,
+        [run.sessionId]: {
+          ...current,
+          text: run.text,
+          trace: run.trace,
+          firstTokenAt: run.firstTokenAt,
+          lastTokenAt: run.lastTokenAt,
+          outputChars: run.outputChars,
+        },
+      },
     }
   })
 }
@@ -170,6 +186,13 @@ tavernRpc.subscribeChatEvents((event) => {
   }
   switch (event.type) {
     case 'tavern.chat.delta': {
+      if (event.delta !== '') {
+        // The speed window spans every generated token: reasoning counts, not just reply text.
+        const at = Date.now()
+        run.firstTokenAt ??= at
+        run.lastTokenAt = at
+        run.outputChars += event.delta.length
+      }
       if (event.channel === 'reasoning') {
         run.trace = withReasoningDelta(run.trace, event.delta)
       } else {
@@ -383,6 +406,9 @@ const claimRun = (sessionId: string, chat: ChatView, start: RunStart): LiveRun |
     text: start.text,
     trace: [],
     frame: 0,
+    firstTokenAt: null,
+    lastTokenAt: null,
+    outputChars: 0,
   }
   liveRuns.set(run.runId, run)
   set((state) => ({ runs: { ...state.runs, [sessionId]: runView(run) } }))

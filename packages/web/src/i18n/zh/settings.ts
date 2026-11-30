@@ -24,6 +24,8 @@ export const settingsZh = {
   settingsLanguageEn: 'English',
   settingsSendWithEnter: '按 Enter 发送',
   settingsSendWithEnterHint: '关闭后 Enter 换行，Ctrl + Enter 发送',
+  settingsAutoExpandReasoning: '自动展开思考内容',
+  settingsAutoExpandReasoningHint: '模型思考时直接展开思考块；关闭后保持折叠，点一下再展开',
   settingsUserName: '我的名字',
   settingsUserNameHint: '对话里代表你的称呼，也会用于 {{user}} 宏',
   modelsEmptyTitle: '还没有模型服务',

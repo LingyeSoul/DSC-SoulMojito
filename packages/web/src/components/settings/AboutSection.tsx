@@ -2,7 +2,7 @@ import { useTranslate, type TranslationKey } from '../../i18n/index.js'
 import { Logo } from '../base/Logo.js'
 import styles from './Settings.module.css'
 
-const REPOSITORY_URL = 'https://github.com/LingyeSoul/SoulMojito'
+const REPOSITORY_URL = 'https://github.com/LingyeSoul/DSC-SoulMojito'
 const AUTHOR = '泠夜Soul'
 
 /** License notes shown under the project's own GPL statement, in reading order. */

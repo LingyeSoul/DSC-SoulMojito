@@ -1,0 +1,49 @@
+/*
+ * The live speed: a quiet readout beside the context ring, on the composer's
+ * glass face. Tabular numerals keep the row from twitching as the number moves.
+ */
+
+.speed {
+  flex-shrink: 0;
+  color: var(--mo-ink-3);
+  font-size: var(--mo-text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.tip {
+  display: grid;
+  gap: 2px;
+  min-width: 180px;
+}
+
+.tipHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tipTitle {
+  color: var(--mo-ink-3);
+}
+
+.tipValue {
+  color: var(--mo-ink);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.tipSummary {
+  color: var(--mo-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tipHint {
+  max-width: 200px;
+  color: var(--mo-ink-3);
+  white-space: normal;
+}

@@ -38,6 +38,7 @@ import { MemberPicker } from './MemberPicker.js'
 import { usePressFeedback } from '../base/press.js'
 import { ContextRing } from './ContextRing.js'
 import { ModelPicker } from './ModelPicker.js'
+import { OutputSpeed } from './OutputSpeed.js'
 import { PanelSlot } from '../panel/PanelSlot.js'
 import styles from './Composer.module.css'
 
@@ -162,6 +163,7 @@ export const Composer = () => {
           )}
           <ModelPicker active={active} providerReady={providerReady} />
           <ContextRing />
+          <OutputSpeed />
           <div className={styles.spacer} />
           {quickReplySets.length === 0 ? null : (
             <Menu

@@ -26,6 +26,8 @@ export const settingsEn: Record<keyof typeof settingsZh, string> = {
   settingsLanguageEn: 'English',
   settingsSendWithEnter: 'Send with Enter',
   settingsSendWithEnterHint: 'When off, Enter adds a line and Ctrl + Enter sends',
+  settingsAutoExpandReasoning: 'Auto-expand thinking',
+  settingsAutoExpandReasoningHint: 'Open the thinking block while the model thinks; when off, it stays folded until clicked',
   settingsUserName: 'My name',
   settingsUserNameHint: 'How you are called in chats; also fills the {{user}} macro',
   modelsEmptyTitle: 'No model service yet',

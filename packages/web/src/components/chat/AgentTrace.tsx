@@ -2,6 +2,7 @@ import { cn } from 'cn'
 import type { ChatToolStepView, ChatTraceEntry } from '@dsc/contracts'
 import { isRecord } from '@dsc/contracts'
 import { useTranslate, type Translate } from '../../i18n/index.js'
+import { useSettings } from '../../services/settings.js'
 import { Reasoning } from '../ui/reasoning.js'
 import { StepItem, type Step, type StepStatus, type StepText } from '../ui/tool-steps.js'
 
@@ -105,6 +106,7 @@ const labelsOf = (t: Translate): StepText => ({
 /** The reasoning and tool calls of one turn, interleaved in the order the model produced them. */
 export const AgentTrace = ({ trace, live, thinking, className }: AgentTraceProps) => {
   const t = useTranslate()
+  const autoExpand = useSettings((state) => state.autoExpandReasoning)
   const visible = trace.filter((entry) => entry.kind === 'tool' || entry.text.trim() !== '')
   if (visible.length === 0) {
     return null
@@ -119,9 +121,10 @@ export const AgentTrace = ({ trace, live, thinking, className }: AgentTraceProps
             <Reasoning
               key={`reasoning-${String(index)}`}
               thinking={live && thinking && last}
-              defaultOpen={false}
+              defaultOpen={autoExpand && live}
               label={t('reasoning')}
               thinkingLabel={t('reasoningStreaming')}
+              previewText={entry.text}
               testId="reasoning"
             >
               {entry.text}

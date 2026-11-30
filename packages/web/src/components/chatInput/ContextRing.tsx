@@ -6,6 +6,7 @@ import { useTranslate } from '../../i18n/index.js'
 import { selectActiveChat, useChatStore } from '../../services/chat/store.js'
 import { useSettings } from '../../services/settings.js'
 import { formatCount, formatExactCount } from '../../utils/datetime.js'
+import { estimateTokens } from '../../utils/tokens.js'
 import { Tooltip } from '../base/Tooltip.js'
 import styles from './ContextRing.module.css'
 
@@ -14,12 +15,8 @@ const SIZE = 16
 const STROKE = 2
 const RADIUS = (SIZE - STROKE) / 2
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS
-const TOKENS_PER_CHARACTER = 3.5
 const EMPTY = 0
 const FULL = 1
-
-/** The request builder's token rule, so the same chat always yields the same number. */
-const tokensOfText = (text: string): number => Math.ceil(text.length / TOKENS_PER_CHARACTER)
 
 /** Token count of the messages a generation would see; hidden messages never reach the prompt. */
 const historyTokens = (messages: readonly ChatMessageView[]): number =>
@@ -27,7 +24,7 @@ const historyTokens = (messages: readonly ChatMessageView[]): number =>
     if (message.isHidden) {
       return total
     }
-    return total + tokensOfText(message.text)
+    return total + estimateTokens(message.text.length)
   }, EMPTY)
 
 interface SessionCache {
