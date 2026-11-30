@@ -75,6 +75,11 @@ export interface ChatMemoryView {
   readonly createdAt: string
 }
 
+/** One step of a managed turn in the order it happened: a reasoning segment or a tool call. */
+export type ChatTraceEntry =
+  | { readonly kind: 'reasoning'; readonly text: string }
+  | { readonly kind: 'tool'; readonly step: ChatToolStepView }
+
 export interface ChatMessageView {
   readonly index: number
   readonly name: string
@@ -101,6 +106,8 @@ export interface ChatMessageView {
   readonly usage: TokenUsage | null
   /** Tool calls a managed generation ran for this message; empty for every other reply. */
   readonly tools: readonly ChatToolStepView[]
+  /** Reasoning and tool calls in the order they happened; the reply text itself is not a trace entry. */
+  readonly trace: readonly ChatTraceEntry[]
   /** JSR message variables attached to the selected swipe; empty when none were written. */
   readonly variables: ScriptVariableTree
 }

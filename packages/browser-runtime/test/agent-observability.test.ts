@@ -67,6 +67,13 @@ describe('managed tool observability', () => {
     const reply = finished.messages.at(-1)
     expect(reply?.isUser).toBe(false)
     expect(reply?.text).toBe('faux tool loop complete')
+    expect(reply?.trace.map((entry) => entry.kind)).toEqual(['reasoning', 'tool', 'tool', 'tool'])
+    expect(reply?.trace.map((entry) => (entry.kind === 'tool' ? entry.step.toolName : ''))).toEqual([
+      '',
+      'store_write',
+      'store_read',
+      'store_hash',
+    ])
 
     // The managed tool set has no store_write, so that call is recorded as a failed step.
     expect(reply?.tools.length).toBeGreaterThan(0)
@@ -93,6 +100,8 @@ describe('managed tool observability', () => {
       | undefined
     expect(Array.isArray(storedSwipeExtra?.['tools'])).toBe(true)
     expect((storedSwipeExtra?.['tools'] as readonly unknown[]).length).toBe(3)
+    expect(Array.isArray(storedSwipeExtra?.['trace'])).toBe(true)
+    expect((storedSwipeExtra?.['trace'] as readonly unknown[]).length).toBe(4)
     // Nothing leaks onto the message, where every swipe would read it.
     expect(storedMessage?.extra?.['tools']).toBeUndefined()
 
@@ -102,6 +111,7 @@ describe('managed tool observability', () => {
       'store_read',
       'store_hash',
     ])
+    expect(reread.messages.at(-1)?.trace.map((entry) => entry.kind)).toEqual(['reasoning', 'tool', 'tool', 'tool'])
   })
 
   it('keeps each swipe’s tool steps with that swipe', async () => {

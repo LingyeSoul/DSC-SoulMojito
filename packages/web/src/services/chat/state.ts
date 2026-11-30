@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import type {
   CharacterView,
   ChatSummaryView,
-  ChatToolStepView,
+  ChatTraceEntry,
   ChatView,
   CharacterSummary,
   GroupSummaryView,
@@ -16,16 +16,15 @@ import type {
 /** How a run reaches the chat: `send` adds a user message first, `trigger` answers as the chat stands. */
 export type RunMode = 'send' | 'trigger' | 'regenerate' | 'continue' | 'impersonate'
 
-/** A generation in flight for one chat. Text and reasoning grow as deltas arrive. */
+/** A generation in flight for one chat. Text grows as deltas arrive; the trace records what happened in order. */
 export interface ChatRun {
   readonly runId: string
   readonly mode: RunMode
   /** True once the user asked to stop and the runtime has not confirmed yet. */
   readonly stopping: boolean
   readonly text: string
-  readonly reasoning: string
-  /** Tool calls of a managed run, in start order; empty on the plain ST path. */
-  readonly tools: readonly ChatToolStepView[]
+  /** Reasoning and tool calls in the order they happened; empty on the plain ST path. */
+  readonly trace: readonly ChatTraceEntry[]
   /** The user message this run sends; shown before the stored chat contains it. */
   readonly outgoingText: string | null
   /** Index of the message a regenerate or continue rewrites; the transcript streams in its place. */

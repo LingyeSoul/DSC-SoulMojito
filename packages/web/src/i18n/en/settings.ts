@@ -90,7 +90,7 @@ export const settingsEn: Record<keyof typeof settingsZh, string> = {
   defaultsResponseTokensHint: 'A preset with its own values takes precedence; accepts 8k / 1M, saved when you leave the field',
   defaultsStream: 'Stream replies',
   defaultsAgentMode: 'New chats use the managed Agent',
-  defaultsAgentModeHint: 'Context is rebuilt from the stored chat each turn and the model may call chat tools. Each chat can switch later in its Session tab.',
+  defaultsAgentModeHint: 'Context is rebuilt from the stored chat each turn and the model may call chat tools (a tool-capable model is required). Each chat can switch later in its Session tab.',
   defaultsAgentMaxToolCalls: 'Tool calls per turn',
   defaultsAgentMaxToolCallsHint: 'After the cap, further calls are blocked and the model must answer with what it has; 1–64.',
   defaultsAgentHistoryRounds: 'Loaded rounds',

@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { ChatMessageView } from '@dsc/contracts'
 import { useTranslate } from '../../i18n/index.js'
 import { useSettings } from '../../services/settings.js'
@@ -7,7 +7,6 @@ import { deleteMessage, editMessage, setMessageHidden, type ChatRun } from '../.
 import { formatClock } from '../../utils/datetime.js'
 import { Avatar } from '../base/Avatar.js'
 import { Button } from '../base/Button.js'
-import { Collapsible } from '../base/Collapsible.js'
 import { ConfirmDialog } from '../base/ConfirmDialog.js'
 import { IconButton } from '../base/IconButton.js'
 import { IconEye16 } from '../base/icons-extra.js'
@@ -16,7 +15,7 @@ import { AutoGrowTextArea } from '../chatInput/AutoGrowTextArea.js'
 import { detectFrontendDocument } from '../frontend/detectFrontendDocument.js'
 import { FrontendFrame } from '../frontend/FrontendFrame.js'
 import { MessageActions } from './MessageActions.js'
-import { ToolActivity } from './ToolActivity.js'
+import { AgentTrace } from './AgentTrace.js'
 import styles from './MessageItem.module.css'
 
 interface MessageItemProps {
@@ -38,7 +37,7 @@ interface MessageItemProps {
 const EDIT_MIN_ROWS = 3
 const EDIT_MAX_ROWS = 14
 
-/** One message of the transcript: who spoke, the text, its reasoning, and the actions below it. */
+/** One message of the transcript: who spoke, the reply, the ordered trace, and the actions below it. */
 export const MessageItem = ({
   message,
   streamed,
@@ -57,24 +56,15 @@ export const MessageItem = ({
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [revealed, setRevealed] = useState(false)
-  const reasoningStreaming = streamed !== null && streamed.reasoning !== ''
-  const [reasoningOpen, setReasoningOpen] = useState(reasoningStreaming)
   const streaming = streamed !== null && streamed.text !== ''
-  const waiting = streamed !== null && streamed.text === '' && streamed.reasoning === ''
   const text = streamed === null ? message.displayText : streamed.text
-  const reasoning = streamed === null ? message.reasoning : streamed.reasoning || message.reasoning
-  // A live run owns its calls until it finishes; afterwards the stored reply carries them.
-  const tools = streamed === null ? message.tools : streamed.tools
+  // A live run owns its trace until it finishes; afterwards the stored reply carries it.
+  const trace = streamed === null ? message.trace : streamed.trace
+  const thinking = streamed !== null && streamed.text === ''
+  const waiting = streamed !== null && streamed.text === '' && trace.length === 0
   const clock = formatClock(message.sendDate, locale)
   const displayName = speakerName == null ? characterName : speakerName
   const displayAvatar = speakerName == null ? avatarUrl : (speakerAvatarUrl ?? null)
-
-  // Reasoning shows while it streams and folds away once the reply is complete.
-  useEffect(() => {
-    if (reasoningStreaming) {
-      setReasoningOpen(true)
-    }
-  }, [reasoningStreaming])
 
   const save = async (): Promise<void> => {
     if (saving || draft.trim() === '') {
@@ -105,6 +95,7 @@ export const MessageItem = ({
         styles.message,
         isCharacter && styles.character,
         message.isUser && styles.user,
+        message.isUser && !message.isHidden && !isLast && !pending && styles.userSettled,
         message.isSystem && styles.system,
         pending && styles.pending
       )}
@@ -146,24 +137,16 @@ export const MessageItem = ({
               )}
             </header>
           ) : null}
+          <AgentTrace
+            trace={trace}
+            live={streamed !== null}
+            thinking={thinking}
+            className={isCharacter ? styles.trace : null}
+          />
           <div
             className={clsx(styles.body, message.isUser && styles.bubble, streaming && styles.streaming)}
             data-testid={`message-body-${String(message.index)}`}
           >
-            {reasoning === null || reasoning === '' ? null : (
-              <Collapsible
-                summary={
-                  <span className={clsx(styles.reasoningTitle, reasoningStreaming && styles.reasoningLive)}>
-                    {reasoningStreaming ? t('reasoningStreaming') : t('reasoning')}
-                  </span>
-                }
-                open={reasoningOpen}
-                onOpenChange={setReasoningOpen}
-                testId="reasoning"
-              >
-                <div className={styles.reasoningBody}>{reasoning}</div>
-              </Collapsible>
-            )}
             {editing ? (
               <div className={styles.editor}>
                 <AutoGrowTextArea
@@ -211,7 +194,6 @@ export const MessageItem = ({
               />
             )}
           </div>
-          <ToolActivity steps={tools} live={streamed !== null} />
           {pending || editing ? null : (
             <MessageActions
               message={message}

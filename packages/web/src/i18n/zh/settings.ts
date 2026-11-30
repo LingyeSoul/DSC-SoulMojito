@@ -86,7 +86,7 @@ export const settingsZh = {
   defaultsResponseTokensHint: '预设里有自己的取值时优先；支持 8k / 1M，离开后保存',
   defaultsStream: '流式显示回复',
   defaultsAgentMode: '新聊天默认使用 Agent 托管模式',
-  defaultsAgentModeHint: '每轮从已存聊天重建上下文，模型可以调用聊天工具；单个聊天之后仍可在「会话」页签切换。',
+  defaultsAgentModeHint: '每轮从已存聊天重建上下文，模型可以调用聊天工具（需要模型支持工具调用）；单个聊天之后仍可在「会话」页签切换。',
   defaultsAgentMaxToolCalls: '单轮工具调用上限',
   defaultsAgentMaxToolCallsHint: '达到上限后后续调用会被拒绝，模型必须直接用已有信息作答；1–64。',
   defaultsAgentHistoryRounds: '加载轮数',

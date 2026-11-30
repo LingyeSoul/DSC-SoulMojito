@@ -16,6 +16,7 @@ import type {
   ChatNotesView,
   ChatSummaryView,
   ChatToolStepView,
+  ChatTraceEntry,
   ChatVariableValue,
   ChatView,
   CharacterCardInput,
@@ -361,6 +362,29 @@ const messageVariablesOf = (
   return isRecord(raw) ? raw : {}
 }
 
+/** One stored tool call; null when the entry is malformed. */
+const toolStepOf = (entry: unknown): ChatToolStepView | null => {
+  if (!isRecord(entry)) {
+    return null
+  }
+  const callId = entry.callId
+  const toolName = entry.toolName
+  if (typeof callId !== 'string' || callId === '' || typeof toolName !== 'string') {
+    return null
+  }
+  return {
+    callId,
+    toolName,
+    args: typeof entry.args === 'string' ? entry.args : '',
+    result: typeof entry.result === 'string' ? entry.result : '',
+    isError: entry.isError === true,
+    durationMs:
+      typeof entry.durationMs === 'number' && Number.isFinite(entry.durationMs)
+        ? entry.durationMs
+        : null,
+  }
+}
+
 /** The tool calls a managed reply stored; anything malformed is left out rather than rendered. */
 const toolStepsOf = (extra: Readonly<Record<string, unknown>>): readonly ChatToolStepView[] => {
   const raw = extra.tools
@@ -370,28 +394,56 @@ const toolStepsOf = (extra: Readonly<Record<string, unknown>>): readonly ChatToo
   const seen = new Set<string>()
   const steps: ChatToolStepView[] = []
   for (const entry of raw) {
-    if (!isRecord(entry)) {
+    const step = toolStepOf(entry)
+    if (step === null || seen.has(step.callId)) {
       continue
     }
-    const callId = entry.callId
-    const toolName = entry.toolName
-    if (typeof callId !== 'string' || callId === '' || typeof toolName !== 'string' || seen.has(callId)) {
-      continue
-    }
-    seen.add(callId)
-    steps.push({
-      callId,
-      toolName,
-      args: typeof entry.args === 'string' ? entry.args : '',
-      result: typeof entry.result === 'string' ? entry.result : '',
-      isError: entry.isError === true,
-      durationMs:
-        typeof entry.durationMs === 'number' && Number.isFinite(entry.durationMs)
-          ? entry.durationMs
-          : null,
-    })
+    seen.add(step.callId)
+    steps.push(step)
   }
   return steps
+}
+
+/**
+ * The ordered reasoning/tool trace of a swipe. A managed run stores it directly;
+ * older replies only have a reasoning string and a tool list, so they fall back
+ * to reasoning first, then tools.
+ */
+const traceOf = (
+  extra: Readonly<Record<string, unknown>>,
+  reasoning: string | null,
+  tools: readonly ChatToolStepView[]
+): readonly ChatTraceEntry[] => {
+  const raw = extra.trace
+  const trace: ChatTraceEntry[] = []
+  const toolIds = new Set<string>()
+  if (Array.isArray(raw)) {
+    for (const entry of raw) {
+      if (!isRecord(entry)) {
+        continue
+      }
+      if (entry.kind === 'reasoning') {
+        if (typeof entry.text === 'string' && entry.text !== '') {
+          trace.push({ kind: 'reasoning', text: entry.text })
+        }
+      } else if (entry.kind === 'tool') {
+        const step = toolStepOf(entry.step)
+        if (step !== null && !toolIds.has(step.callId)) {
+          toolIds.add(step.callId)
+          trace.push({ kind: 'tool', step })
+        }
+      }
+    }
+  }
+  const hasReasoning = trace.some((entry) => entry.kind === 'reasoning')
+  const base =
+    hasReasoning || reasoning === null
+      ? trace
+      : [{ kind: 'reasoning' as const, text: reasoning }, ...trace]
+  const missing = tools
+    .filter((step) => !toolIds.has(step.callId))
+    .map((step) => ({ kind: 'tool' as const, step }))
+  return [...base, ...missing]
 }
 
 const swipeInfoAt = (message: ChatMessage, swipeIndex: number): Record<string, unknown> => {
@@ -468,6 +520,8 @@ const toChatMessageView = (
       ? message.swipe_id
       : 0
   const swipeExtra = swipeInfoAt(message, swipeId)
+  const reasoning = textOrNull(swipeExtra.reasoning) ?? textOrNull(extra.reasoning)
+  const tools = toolStepsOf(swipeExtra)
   return {
     index,
     name: message.name,
@@ -480,12 +534,13 @@ const toChatMessageView = (
     swipes,
     swipeId,
     swipeInfo: swipes.map((_swipe, swipeIndex) => toSwipeInfo(message, swipeIndex)),
-    reasoning: textOrNull(swipeExtra.reasoning) ?? textOrNull(extra.reasoning),
+    reasoning,
     tokenCount: numberOrNull(swipeExtra.tokenCount) ?? numberOrNull(extra.tokenCount),
     model: textOrNull(swipeExtra.model) ?? textOrNull(extra.model),
     provider: textOrNull(swipeExtra.provider) ?? textOrNull(extra.api),
     usage: usageOf(swipeExtra.usage) ?? usageOf(extra.usage),
-    tools: toolStepsOf(swipeExtra),
+    tools,
+    trace: traceOf(swipeExtra, reasoning, tools),
     variables: messageVariablesOf(message, swipeId),
   }
 }

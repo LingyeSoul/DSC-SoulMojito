@@ -35,6 +35,7 @@ const synthetic = (
   provider: null,
   usage: null,
   tools: [],
+  trace: [],
   variables: {},
 })
 

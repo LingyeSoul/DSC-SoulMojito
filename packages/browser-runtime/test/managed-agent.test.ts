@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ChatMessage } from '@dsh-soulmojito/format'
 import type { ChatView } from '@dsc/contracts'
 import { createProviderRuntime } from '../src/agent/providers.js'
-import { createToolBudget, managedSeedOf } from '../src/tavern/managed-agent.js'
+import { createToolBudget, managedSeedOf, managedSystemPromptOf, TOOL_USE_DIRECTIVE } from '../src/tavern/managed-agent.js'
 import { historyWindowOf } from '../src/tavern/request/stored.js'
 import type { PrepareNextTurnContext } from '@earendil-works/pi-agent-core'
 import { DEFAULT_PRESET_NAME } from '../src/tavern/default-preset.js'
@@ -42,6 +42,12 @@ const chatMessage = (role: 'user' | 'assistant' | 'system', text: string): ChatM
 })
 
 describe('managed agent mode', () => {
+  it('appends the tool policy only when tools are offered', () => {
+    expect(managedSystemPromptOf('roleplay prompt', 0)).toBe('roleplay prompt')
+    expect(managedSystemPromptOf('', 3)).toBe(TOOL_USE_DIRECTIVE)
+    expect(managedSystemPromptOf('roleplay prompt', 3)).toBe(`roleplay prompt\n\n${TOOL_USE_DIRECTIVE}`)
+  })
+
   it('windows history by visible assistant replies and keeps the round opener', () => {
     const history = [
       chatMessage('assistant', 'greeting'),
@@ -126,6 +132,18 @@ describe('managed agent mode', () => {
     })
     expect(created.agentMode).toBe(true)
     expect((await readChat(harness.context, CARD.data.name, created.chatId)).header.chat_metadata['agent_mode']).toBe(true)
+
+    await harness.rpc('chat.send', {
+      ...generationParams(created.chatId, 'run-default-managed'),
+      provider: { kind: 'faux', scenario: 'tools' },
+      text: 'use your tools',
+    })
+    const terminal = await harness.nextTerminal()
+    if (terminal.type !== 'tavern.chat.finished') {
+      throw new Error(`chat.send ended with ${terminal.type}: ${JSON.stringify(terminal)}`)
+    }
+    expect(terminal.chat.messages.at(-1)?.tools.length).toBeGreaterThan(0)
+    expect(terminal.chat.messages.at(-1)?.trace.length).toBeGreaterThan(0)
   })
 
   it('keeps the plain ST path working after the mode is switched off', async () => {

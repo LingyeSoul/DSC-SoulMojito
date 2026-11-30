@@ -44,6 +44,11 @@
   position: relative;
 }
 
+/* The ordered reasoning/tool trace sits above the reply on the reading edge. */
+.trace {
+  padding-left: var(--message-gutter);
+}
+
 /* The reply itself is long-form prose. */
 .prose {
   font-size: var(--mo-text-lg);
@@ -54,6 +59,14 @@
 /* The user's words sit in a warm bubble on the right: the one place rum appears in a chat. */
 .user {
   align-items: flex-end;
+}
+
+/* Settled user rows keep the floating action chip below the bubble. Overlaying it
+   on the bubble put the user's own words under the icons. */
+@media (hover: hover) {
+  .userSettled {
+    padding-bottom: calc(var(--mo-space-3) + 28px);
+  }
 }
 
 .bubble {
@@ -130,28 +143,6 @@
     outline: 2px solid var(--mo-focus-ring);
     outline-offset: 2px;
   }
-}
-
-.reasoningTitle {
-  font-size: var(--mo-text-sm);
-  color: var(--mo-ink-3);
-}
-
-.reasoningLive {
-  color: var(--mo-accent-ink);
-}
-
-.reasoningBody {
-  margin-bottom: var(--mo-space-2);
-  padding: var(--mo-space-2) var(--mo-space-3);
-  border-left: 2px solid var(--mo-line-strong);
-  border-radius: 0 var(--mo-r-sm) var(--mo-r-sm) 0;
-  background-color: var(--mo-glass-field-bg);
-  font-size: var(--mo-text-sm);
-  line-height: var(--mo-leading);
-  color: var(--mo-ink-2);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 
 /* A mint caret follows the text while it streams. */

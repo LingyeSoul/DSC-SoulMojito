@@ -11,6 +11,7 @@ import { RegexPlacement } from '@dsh-soulmojito/format'
 import type {
   AgentProvider,
   ChatToolStepView,
+  ChatTraceEntry,
   GenerationParams,
   PromptParamValue,
   TavernChatEvent,
@@ -177,6 +178,7 @@ const replyWrite = (
   feedback: string | null,
   now: string,
   tools: readonly ChatToolStepView[],
+  trace: readonly ChatTraceEntry[],
   /** The group member the reply is stored as; null keeps the header's character name. */
   messageName: string | null,
   /** False for an impersonated user message: only an assistant floor settles MVU. */
@@ -230,6 +232,7 @@ const replyWrite = (
         // Only a managed run calls tools; the ST path stores nothing. The steps belong
         // to the swipe that produced them, so switching versions never shows another's.
         ...(tools.length === 0 ? {} : { tools }),
+        ...(trace.length === 0 ? {} : { trace }),
       },
       message: {
         api,
@@ -337,6 +340,7 @@ const runGeneration = async (
     }
     let generated: StreamChatResult
     let tools: readonly ChatToolStepView[] = []
+    let trace: readonly ChatTraceEntry[] = []
     if (managedSettings !== null) {
       const managed = await runManagedGeneration({
         ctx,
@@ -352,6 +356,7 @@ const runGeneration = async (
       })
       generated = managed
       tools = managed.tools
+      trace = managed.trace
     } else {
       generated = await completion({
         provider: params.provider,
@@ -383,6 +388,7 @@ const runGeneration = async (
       input.feedback,
       new Date().toISOString(),
       tools,
+      trace,
       group === null ? null : speaker,
       input.mode !== 'impersonate'
     )

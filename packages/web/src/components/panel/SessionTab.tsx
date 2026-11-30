@@ -22,6 +22,10 @@ export const SessionTab = ({ chat, replyCount, activeWorldsCount, onNavigateTab 
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
   const variableCount = Object.keys(chat.variables).length
+  const lastReply = [...chat.messages]
+    .reverse()
+    .find((message) => !message.isUser && !message.isSystem)
+  const lastToolCount = lastReply?.tools.length ?? 0
 
   const toggle = async (enabled: boolean): Promise<void> => {
     setSaving(true)
@@ -49,6 +53,15 @@ export const SessionTab = ({ chat, replyCount, activeWorldsCount, onNavigateTab 
           disabled={saving}
           testId="session-agent-mode"
         />
+        {chat.agentMode && lastReply !== undefined ? (
+          <div className={styles.statusNotice} data-testid="session-agent-tools">
+            <span>
+              {lastToolCount === 0
+                ? t('sessionAgentNoTools')
+                : t('sessionAgentTools', { count: lastToolCount })}
+            </span>
+          </div>
+        ) : null}
         {saving ? (
           <div className={styles.statusNotice} role="status">
             <Spinner size={14} label={t('sessionSaving')} />

@@ -58,6 +58,10 @@ test('a chat toggles managed Agent mode and keeps it across reload', async ({ pa
   await testId(page, 'chat-input').fill('Say hello through the managed loop')
   await testId(page, 'send-message').click()
   await waitForReply(page)
+  // The mock endpoint only emits tool calls when the request carries tools, so
+  // this proves the toggle actually reaches the managed Agent path.
+  await expect(testId(page, 'agent-trace')).toBeVisible()
+  await expect(testId(page, 'session-agent-tools')).toContainText('3')
   await expect(messageBodies(page)).toHaveText([
     'The managed bard is ready.',
     'Say hello through the managed loop',
@@ -72,6 +76,21 @@ test('a chat toggles managed Agent mode and keeps it across reload', async ({ pa
     'aria-checked',
     'true'
   )
+  await expect(testId(page, 'session-agent-tools')).toContainText('3')
+  // The stored reply keeps its tool steps: the folded control is visible after reload.
+  await expect(testId(page, 'agent-trace')).toHaveCount(1)
+
+  await testId(page, 'chat-input').fill('Say hello again through the managed loop')
+  await testId(page, 'send-message').click()
+  await waitForReply(page)
+  await expect(testId(page, 'agent-trace')).toHaveCount(2)
+  await expect(messageBodies(page)).toHaveText([
+    'The managed bard is ready.',
+    'Say hello through the managed loop',
+    MOCK_REPLY,
+    'Say hello again through the managed loop',
+    MOCK_REPLY,
+  ])
 })
 
 test('the settings dialog persists the managed load-rounds window', async ({ page }) => {

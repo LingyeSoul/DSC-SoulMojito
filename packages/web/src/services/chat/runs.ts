@@ -1,4 +1,11 @@
-import type { AgentProvider, PresetDetailView, ChatToolStepView, ChatView, TavernChatTool } from '@dsc/contracts'
+import type {
+  AgentProvider,
+  ChatTraceEntry,
+  ChatToolStepView,
+  ChatView,
+  PresetDetailView,
+  TavernChatTool,
+} from '@dsc/contracts'
 import { showToast } from '../../components/base/toastState.js'
 import { openSettings } from '../../components/settings/settingsDialogState.js'
 import { getAgentProvider } from '../provider.js'
@@ -21,8 +28,7 @@ interface LiveRun {
   readonly start: RunStart
   readonly startedAt: number
   text: string
-  reasoning: string
-  tools: readonly ChatToolStepView[]
+  trace: readonly ChatTraceEntry[]
   frame: number
 }
 
@@ -57,8 +63,7 @@ const runView = (run: LiveRun): ChatRun => ({
   mode: run.start.mode,
   stopping: false,
   text: run.text,
-  reasoning: run.reasoning,
-  tools: run.tools,
+  trace: run.trace,
   outgoingText: run.start.outgoingText,
   targetIndex: run.start.targetIndex,
   startedAt: run.startedAt,
@@ -81,7 +86,7 @@ const writeRunText = (run: LiveRun): void => {
       return state
     }
     return {
-      runs: { ...state.runs, [run.sessionId]: { ...current, text: run.text, reasoning: run.reasoning } },
+      runs: { ...state.runs, [run.sessionId]: { ...current, text: run.text, trace: run.trace } },
     }
   })
 }
@@ -93,11 +98,26 @@ const scheduleFlush = (run: LiveRun): void => {
   run.frame = requestAnimationFrame(() => writeRunText(run))
 }
 
-/** The tool list after one event: a start appends, an end replaces its call in place. */
+/** A reasoning delta extends the current thinking block, or opens a new one after a tool call. */
+const withReasoningDelta = (
+  trace: readonly ChatTraceEntry[],
+  delta: string
+): readonly ChatTraceEntry[] => {
+  if (delta === '') {
+    return trace
+  }
+  const last = trace.at(-1)
+  if (last?.kind === 'reasoning') {
+    return [...trace.slice(0, -1), { kind: 'reasoning', text: last.text + delta }]
+  }
+  return [...trace, { kind: 'reasoning', text: delta }]
+}
+
+/** A tool event appends its call in sequence, or replaces that call in place on the end event. */
 const withToolEvent = (
-  steps: readonly ChatToolStepView[],
+  trace: readonly ChatTraceEntry[],
   event: TavernChatTool
-): readonly ChatToolStepView[] => {
+): readonly ChatTraceEntry[] => {
   const step: ChatToolStepView = {
     callId: event.callId,
     toolName: event.toolName,
@@ -106,21 +126,21 @@ const withToolEvent = (
     isError: event.isError,
     durationMs: event.durationMs,
   }
-  const index = steps.findIndex((entry) => entry.callId === event.callId)
+  const index = trace.findIndex((entry) => entry.kind === 'tool' && entry.step.callId === event.callId)
   if (index === -1) {
-    return [...steps, step]
+    return [...trace, { kind: 'tool', step }]
   }
-  return event.phase === 'start' ? steps : steps.map((entry, at) => (at === index ? step : entry))
+  return trace.map((entry, at) => (at === index ? { kind: 'tool', step } : entry))
 }
 
 /** Tool progress is not streamed text, so it reaches the store at once instead of on the text frame. */
-const writeRunTools = (run: LiveRun): void => {
+const writeRunTrace = (run: LiveRun): void => {
   set((state) => {
     const current = state.runs[run.sessionId]
     if (current === undefined || current.runId !== run.runId) {
       return state
     }
-    return { runs: { ...state.runs, [run.sessionId]: { ...current, tools: run.tools } } }
+    return { runs: { ...state.runs, [run.sessionId]: { ...current, trace: run.trace } } }
   })
 }
 
@@ -151,7 +171,7 @@ tavernRpc.subscribeChatEvents((event) => {
   switch (event.type) {
     case 'tavern.chat.delta': {
       if (event.channel === 'reasoning') {
-        run.reasoning += event.delta
+        run.trace = withReasoningDelta(run.trace, event.delta)
       } else {
         run.text += event.delta
       }
@@ -159,8 +179,8 @@ tavernRpc.subscribeChatEvents((event) => {
       return
     }
     case 'tavern.chat.tool': {
-      run.tools = withToolEvent(run.tools, event)
-      writeRunTools(run)
+      run.trace = withToolEvent(run.trace, event)
+      writeRunTrace(run)
       return
     }
     case 'tavern.chat.finished': {
@@ -361,8 +381,7 @@ const claimRun = (sessionId: string, chat: ChatView, start: RunStart): LiveRun |
     start,
     startedAt: Date.now(),
     text: start.text,
-    reasoning: '',
-    tools: [],
+    trace: [],
     frame: 0,
   }
   liveRuns.set(run.runId, run)

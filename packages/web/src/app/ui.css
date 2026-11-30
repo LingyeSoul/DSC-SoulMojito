@@ -12,6 +12,7 @@
 
 @source '../components/ui';
 @source '../components/chatInput';
+@source '../components/chat';
 
 @layer base {
   .glass-scope,

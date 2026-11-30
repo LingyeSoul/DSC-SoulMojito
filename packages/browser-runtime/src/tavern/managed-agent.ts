@@ -15,7 +15,13 @@ import type {
   StreamFn,
 } from '@earendil-works/pi-agent-core'
 import type { AssistantMessage, Model, Usage } from '@earendil-works/pi-ai'
-import type { AgentModeSettings, AgentProvider, ChatToolStepView, TokenUsage } from '@dsc/contracts'
+import type {
+  AgentModeSettings,
+  AgentProvider,
+  ChatToolStepView,
+  ChatTraceEntry,
+  TokenUsage,
+} from '@dsc/contracts'
 import { isRecord } from '@dsc/contracts'
 import { createProviderRuntime } from '../agent/providers.js'
 import { createDataBankTool } from './data-bank-context.js'
@@ -27,6 +33,25 @@ import type { TavernContext } from './store.js'
 import { createTavernTools } from './tools.js'
 
 const SCENE_DIRECTIVE = 'Continue the scene from the conversation so far. Output only the next assistant reply.'
+
+/**
+ * Appended after the preset system prompt only when tools are offered. The
+ * preset's last line asks for a reply alone, so without this the model has no
+ * instruction to reach for a tool when the scene depends on missing facts.
+ */
+export const TOOL_USE_DIRECTIVE =
+  'Chat tools are available for this conversation. Call a tool when the next reply depends on a fact that is not already in the transcript or when the chat state should change. Never mention a tool call in the reply; stay in character.'
+
+/** The system prompt of one managed run: the preset prompt plus the tool policy when tools are offered. */
+export const managedSystemPromptOf = (
+  systemPrompt: string,
+  toolCount: number
+): string => {
+  if (toolCount === 0) {
+    return systemPrompt
+  }
+  return systemPrompt === '' ? TOOL_USE_DIRECTIVE : `${systemPrompt}\n\n${TOOL_USE_DIRECTIVE}`
+}
 
 const TOOL_LIMIT_DIRECTIVE =
   'The tool-call limit for this turn is reached. Answer the user now with the information already gathered; do not call tools.'
@@ -193,6 +218,8 @@ export interface ManagedToolProgress {
 export interface ManagedGenerationResult extends StreamChatResult {
   /** Every tool call of the turn, in start order; what the stored reply keeps. */
   readonly tools: readonly ChatToolStepView[]
+  /** Reasoning and tool calls in the order the model produced them. */
+  readonly trace: readonly ChatTraceEntry[]
 }
 
 /** Longer arguments and results are stored as a preview; the full text never leaves the Agent. */
@@ -261,7 +288,7 @@ export const runManagedGeneration = async (
   // request runs without tools, so the model must answer instead of looping.
   const agent = new Agent({
     initialState: {
-      systemPrompt: seed.systemPrompt,
+      systemPrompt: managedSystemPromptOf(seed.systemPrompt, tools.length),
       model,
       messages: [...seed.messages],
       tools,
@@ -272,8 +299,20 @@ export const runManagedGeneration = async (
   })
   const terminal: { final: AssistantMessage | null } = { final: null }
   // Calls in start order; the end event fills the entry its call id opened.
-  const steps: { callId: string; toolName: string; args: string; result: string; isError: boolean; durationMs: number | null }[] = []
+  const steps: ChatToolStepView[] = []
   const stepAt = new Map<string, number>()
+  // Reasoning and tool calls in the order the model produced them.
+  const trace: ChatTraceEntry[] = []
+  const traceAt = new Map<string, number>()
+  const setTraceTool = (step: ChatToolStepView): void => {
+    const at = traceAt.get(step.callId)
+    if (at === undefined) {
+      traceAt.set(step.callId, trace.length)
+      trace.push({ kind: 'tool', step: { ...step } })
+      return
+    }
+    trace[at] = { kind: 'tool', step: { ...step } }
+  }
   agent.subscribe((event) => {
     if (event.type === 'message_update') {
       const update = event.assistantMessageEvent
@@ -285,7 +324,7 @@ export const runManagedGeneration = async (
       return
     }
     if (event.type === 'tool_execution_start') {
-      const step = {
+      const step: ChatToolStepView = {
         callId: event.toolCallId,
         toolName: event.toolName,
         args: toolArgsText(event.args),
@@ -295,6 +334,7 @@ export const runManagedGeneration = async (
       }
       stepAt.set(event.toolCallId, steps.length)
       steps.push(step)
+      setTraceTool(step)
       options.onTool({ ...step, phase: 'start' })
       return
     }
@@ -306,7 +346,7 @@ export const runManagedGeneration = async (
           : null
       const at = stepAt.get(event.toolCallId)
       // An end without a start should not happen; recording it keeps the reply truthful if it does.
-      const step = {
+      const step: ChatToolStepView = {
         callId: event.toolCallId,
         toolName: event.toolName,
         args: at === undefined ? '' : (steps[at]?.args ?? ''),
@@ -320,10 +360,29 @@ export const runManagedGeneration = async (
       } else {
         steps[at] = step
       }
+      setTraceTool(step)
       options.onTool({ ...step, phase: 'end' })
       return
     }
     if (event.type === 'message_end' && event.message.role === 'assistant') {
+      // The assistant message already carries thinking and toolCall blocks in
+      // output order; append them here so the trace matches what the model did.
+      for (const block of event.message.content) {
+        if (block.type === 'thinking') {
+          if (block.thinking.trim() !== '') {
+            trace.push({ kind: 'reasoning', text: block.thinking })
+          }
+        } else if (block.type === 'toolCall') {
+          setTraceTool({
+            callId: block.id,
+            toolName: block.name,
+            args: toolArgsText(block.arguments),
+            result: '',
+            isError: false,
+            durationMs: null,
+          })
+        }
+      }
       terminal.final = event.message
     }
   })
@@ -367,5 +426,10 @@ export const runManagedGeneration = async (
     model: message.model === '' ? model.id : message.model,
     usage: tokenUsage(message.usage),
     tools: steps.map((step) => ({ ...step })),
+    trace: trace.map((entry) =>
+      entry.kind === 'reasoning'
+        ? { kind: 'reasoning', text: entry.text }
+        : { kind: 'tool', step: { ...entry.step } }
+    ),
   }
 }

@@ -125,6 +125,13 @@ test('editing a non-last message hides its action row so the editor saves cleanl
   // action chip must not render at all, so it can never cover the editor's Save/Cancel.
   const firstUser = testId(page, 'message-1')
   await firstUser.hover()
+  const actionsBox = await firstUser.getByTestId('message-actions').boundingBox()
+  const bubbleBox = await firstUser.getByTestId('message-body-1').boundingBox()
+  if (actionsBox === null || bubbleBox === null) {
+    throw new Error('the user action row and bubble must both be laid out')
+  }
+  // The floating chip belongs under the bubble: overlaying it hides the user's words.
+  expect(actionsBox.y).toBeGreaterThanOrEqual(bubbleBox.y + bubbleBox.height)
   await firstUser.getByRole('button', { name: /^(Edit|编辑)$/ }).click()
   const editor = firstUser.getByTestId('edit-message-input')
   await expect(editor).toBeVisible()

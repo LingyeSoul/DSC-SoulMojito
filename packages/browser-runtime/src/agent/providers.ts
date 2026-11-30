@@ -1,7 +1,7 @@
 import type { AgentMessage, StreamFn } from '@earendil-works/pi-agent-core'
 import type { Model, TextContent } from '@earendil-works/pi-ai'
 import { streamSimple as openAiCompletionsStreamSimple } from '@earendil-works/pi-ai/api/openai-completions'
-import { fauxAssistantMessage, fauxProvider, fauxToolCall } from '@earendil-works/pi-ai/providers/faux'
+import { fauxAssistantMessage, fauxProvider, fauxThinking, fauxToolCall } from '@earendil-works/pi-ai/providers/faux'
 import type { AgentProvider, OpenAiCompatibleProvider } from '@dsc/contracts'
 import { trustedFetch } from '../trustedFetch.js'
 
@@ -66,6 +66,7 @@ export const createFauxRuntime = (
         : [
             fauxAssistantMessage(
               [
+                fauxThinking('Check the store before answering.'),
                 fauxToolCall('store_write', { path: 'agent/faux.txt', text: TOOL_TEXT }),
                 fauxToolCall('store_read', { path: 'agent/faux.txt' }),
                 fauxToolCall('store_hash', { text: TOOL_TEXT }),
