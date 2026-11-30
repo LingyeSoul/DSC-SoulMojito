@@ -8,6 +8,8 @@ version. See LICENSE.
 
 Third-party components:
 
+- DSH-SoulMojito (https://github.com/LingyeSoul/DSH-SoulMojito) is GPL-3.0. Its
+  core packages are vendored under vendor/dsh-soulmojito.
 - packages/web is forked from deepseek-ai/chat-demo (MIT). The upstream license
   text is kept at packages/web/LICENSE.
 - @earendil-works/pi-ai, @earendil-works/pi-agent-core and

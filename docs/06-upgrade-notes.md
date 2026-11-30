@@ -1,6 +1,6 @@
 # 升级与复核说明
 
-> 快照：2026-11-28。升级只走独立提交；本文记录当前 pin 与复核命令，不写变更日志。
+> 快照：2026-11-30。升级只走独立提交；本文记录当前 pin 与复核命令，不写变更日志。
 
 ## 1. 当前 pin
 
@@ -10,7 +10,7 @@
 | React / react-dom | `19.3.1` | `packages/web/package.json` |
 | @types/react / @types/react-dom | `19.3.3` / `19.3.0` | `packages/web/package.json` |
 | `@earendil-works/pi-*` | `1.7.0` | `packages/browser-runtime/package.json` |
-| DSH-SoulMojito vendor | `4b1d7e1cbabfdef171e5af0c23daa7b438bdcff7` | `vendor/dsh-soulmojito/manifest.json` |
+| DSH-SoulMojito vendor | `a16422759ce934d572606d714c9d146a3336e908` | `vendor/dsh-soulmojito/manifest.json` |
 | TypeScript（应用） | `7.0.2` | 根 `package.json` |
 | TypeScript（vendor 构建） | `5.6.3`（`typescript-vendor` alias） | 根 `package.json` |
 | Playwright | `1.65.1` | 根 `package.json` |
@@ -26,6 +26,13 @@ pnpm build:vendor
 - vendor 内容禁止手改；需要偏离时改同步/构建层并记录原因。
 - vendor 用 TypeScript 5.6 构建，应用用 TypeScript 7；不要用应用 `tsc` 直接构建 vendor。
 
+### 2.1 同步后必须重新应用的本地偏离
+
+- `tavern-format/src/preset.ts` + `tests/preset.spec.ts`：Gemini `model` 角色归一化为 `assistant`（`1b1f616`）。
+- `tavern-jsr/src/client.ts`：JSR 角色卡资产 API、snapshot readiness、variable write chain（`e8a754b`）。
+
+这些文件在 `sync-vendor.mjs` 后会被上游版本覆盖；升级时必须重新应用，否则会回退已交付能力。
+
 ## 3. pi / chat-demo 升级
 
 1. 先在独立分支更新 pin，不跟 latest。
@@ -40,6 +47,14 @@ pnpm check
 ```
 
 等价于：全包 typecheck、runtime 单测、parity、panel 单测、vendor+应用构建、零 `node:` 扫描、bundle 预算、Playwright 矩阵。WebKit 的 OPFS 用例受上游 Playwright 缺陷跳过；跳过不等于通过，真机 Safari 需单独记录。
+
+本机未安装 Playwright 浏览器时，可让 Chromium 项目复用系统 Edge：
+
+```sh
+PLAYWRIGHT_CHROMIUM_EXECUTABLE="<path-to-msedge.exe>" pnpm exec playwright test --project=chromium
+```
+
+Firefox / WebKit 仍需 `pnpm exec playwright install firefox webkit`。
 
 ## 5. API 层决策
 

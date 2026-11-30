@@ -1,6 +1,6 @@
 # 参考说明
 
-> 快照日期：2026-11-28。本文记录设计依据与可复核证据；上游升级后按文末命令重跑并更新，不凭记忆改结论。
+> 快照日期：2026-11-30。本文记录设计依据与可复核证据；上游升级后按文末命令重跑并更新，不凭记忆改结论。
 
 ## 1. 上游与许可证
 
@@ -12,7 +12,7 @@
 | `@earendil-works/pi-schema` | 1.7.0 | MIT | 工具参数 Schema 构建（可选） |
 | `@earendil-works/pi-coding-agent` | 1.7.0 | MIT | **不使用**：Node 专属，含 fs / 子进程 / 会话文件 |
 | `@earendil-works/pi-web-ui` | 0.75.3 | MIT | 参考实现；Lit 栈，版本落后，不直接依赖 |
-| `DSH-SoulMojito` | `4b1d7e1`（2026-11-25） | GPL-3.0 | 业务核心、行为基准（parity oracle） |
+| [`DSH-SoulMojito`](https://github.com/LingyeSoul/DSH-SoulMojito) | `a164227`（2026-11-30） | GPL-3.0 | 业务核心、行为基准（parity oracle） |
 | `SillyTavern` | — | AGPL-3.0 | 仅作语义参考；不引入代码 |
 
 ## 2. chat-demo 证据
