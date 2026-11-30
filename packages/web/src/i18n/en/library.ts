@@ -54,7 +54,7 @@ export const libraryEn: Record<keyof typeof libraryZh, string> = {
   libraryGroupAllowSelf: 'Allow self-replies',
   libraryGroupAllowSelfHint: 'A member may answer its own last message when the strategy picks it.',
   libraryGroupDeleteBody: 'The group is removed; its chats stay and keep the members they were opened with.',
-  libraryCharactersEmptyBody: 'Import a character card from the sidebar, or create a blank one here.',
+  libraryCharactersEmptyBody: 'Import a character card, or create a blank one here.',
   libraryCharacterNewName: 'New character',
   libraryCharacterFields: 'Character sheet',
   libraryCharacterName: 'Name',

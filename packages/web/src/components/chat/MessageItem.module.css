@@ -72,10 +72,10 @@
   align-items: flex-end;
 }
 
-/* Settled user rows keep the floating action chip below the bubble. Overlaying it
-   on the bubble put the user's own words under the icons. */
+/* Settled rows keep the floating action chip below their text. Overlaying it on
+   the body put the message's own words under the icons. */
 @media (hover: hover) {
-  .userSettled {
+  .settled {
     padding-bottom: calc(var(--mo-space-3) + 28px);
   }
 }

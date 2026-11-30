@@ -7,6 +7,7 @@ import {
   createCharacter,
   duplicateCharacter,
   exportCharacter,
+  importCharacter,
   newCard,
   readCharacter,
   removeCharacter,
@@ -24,6 +25,7 @@ import {
   IconCopy16,
   IconExport16,
   IconImage16,
+  IconImport16,
   IconPencil16,
   IconPlus16,
   IconRefresh16,
@@ -453,9 +455,23 @@ export const CharactersSection = () => {
   const [open, setOpen] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<typeof characters[number] | null>(null)
   const [scriptsOf, setScriptsOf] = useState<typeof characters[number] | null>(null)
+  const [importing, setImporting] = useState(false)
+  const importRef = useRef<HTMLInputElement>(null)
 
   if (open !== null) {
     return <CharacterEditor name={open} onBack={() => setOpen(null)} />
+  }
+
+  const importCard = async (file: File): Promise<void> => {
+    setImporting(true)
+    try {
+      const view = await importCharacter(file)
+      showToast(t('characterImported', { name: view.card.name }))
+    } catch {
+      // The library service reported the failure with its cause.
+    } finally {
+      setImporting(false)
+    }
   }
 
   // A new card starts blank under a free name; the user fills it in in the editor that opens.
@@ -474,11 +490,35 @@ export const CharactersSection = () => {
       <div className={styles.toolbar}>
         <h2 className={styles.sectionTitle}>{t('librarySectionCharacters')}</h2>
         <span className={styles.toolbarSpacer} />
+        <Button
+          variant="outlined"
+          size="s"
+          data-testid="character-import"
+          disabled={importing}
+          onClick={() => importRef.current?.click()}
+        >
+          <IconImport16 />
+          {t('libraryImport')}
+        </Button>
         <Button variant="outlined" size="s" data-testid="character-new" onClick={() => void create()}>
           <IconPlus16 />
           {t('libraryNew')}
         </Button>
       </div>
+      <input
+        ref={importRef}
+        type="file"
+        hidden
+        accept=".png,.charx,.zip,.json,application/json,image/png"
+        data-testid="character-import-input"
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          event.target.value = ''
+          if (file) {
+            void importCard(file)
+          }
+        }}
+      />
       {characters.length === 0 ? (
         <p className={styles.hint}>{t('libraryCharactersEmptyBody')}</p>
       ) : (

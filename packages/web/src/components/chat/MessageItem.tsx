@@ -129,7 +129,7 @@ export const MessageItem = ({
         styles.message,
         isCharacter && styles.character,
         message.isUser && styles.user,
-        message.isUser && !message.isHidden && !isLast && !pending && styles.userSettled,
+        (!message.isHidden || revealed) && !isLast && !pending && styles.settled,
         message.isSystem && styles.system,
         pending && styles.pending
       )}

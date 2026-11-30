@@ -10,6 +10,7 @@ import { useTranslate, type TranslationKey } from '../../i18n/index.js'
 import { exportRegex, importRegex, saveRegexScripts } from '../../services/library.js'
 import { tavernRpc } from '../../services/tavern/rpc.js'
 import { Button } from '../base/Button.js'
+import { Collapsible } from '../base/Collapsible.js'
 import { IconButton } from '../base/IconButton.js'
 import { IconExport16, IconImport16, IconPlus16, IconTrash16 } from '../base/icons-extra.js'
 import { LoadStatus } from '../base/LoadStatus.js'
@@ -69,132 +70,172 @@ interface EditorProps {
   readonly script: RegexScriptView
   readonly owner: RegexScriptOwner | null
   readonly active: boolean
+  readonly open: boolean
+  readonly onOpenChange: (open: boolean) => void
   readonly onChange: (next: RegexScriptView) => void
   readonly onRemove: () => void
 }
 
 /** One global script: what it matches, what it writes, and where it is allowed to act. */
-const ScriptEditor = ({ script, owner, active, onChange, onRemove }: EditorProps) => {
+const ScriptEditor = ({
+  script,
+  owner,
+  active,
+  open,
+  onOpenChange,
+  onChange,
+  onRemove,
+}: EditorProps) => {
   const t = useTranslate()
   const broken = patternIsBroken(script.findRegex)
   return (
     <li className={styles.row} data-testid="regex-script">
-      <div className={styles.form}>
-        <TextField
-          value={script.scriptName}
-          onChange={(scriptName) => onChange({ ...script, scriptName })}
-          label={t('libraryRegexName')}
-          hint={null}
-          error={null}
-          placeholder={t('libraryRegexNew')}
-          type="text"
-          name="regexName"
-          autoComplete="off"
-          disabled={false}
-          testId="regex-name"
-          maxLength={120}
-        />
-        <div />
-        {owner === null ? null : (
-          <div className={`${styles.formWide} ${styles.labelWithTag}`}>
-            <Tag tone={active ? 'neutral' : 'rum'} onRemove={null}>
-              {t(owner.kind === 'character' ? 'libraryRegexSourceCharacter' : 'libraryRegexSourcePreset')}
-              {` · ${owner.name}`}
-            </Tag>
-            {active ? null : <span className={styles.rowHint}>{t('libraryRegexOwnerInactive')}</span>}
+      <Collapsible
+        summary={
+          <span className={styles.labelWithTag}>
+            <span className={styles.rowLabel}>
+              {script.scriptName === '' ? t('libraryRegexNew') : script.scriptName}
+            </span>
+            {script.disabled ? (
+              <Tag tone="neutral" onRemove={null}>
+                {t('libraryRegexDisabled')}
+              </Tag>
+            ) : null}
+          </span>
+        }
+        open={open}
+        onOpenChange={onOpenChange}
+        testId="regex-toggle"
+      >
+        <div className={styles.form}>
+          <TextField
+            value={script.scriptName}
+            onChange={(scriptName) => onChange({ ...script, scriptName })}
+            label={t('libraryRegexName')}
+            hint={null}
+            error={null}
+            placeholder={t('libraryRegexNew')}
+            type="text"
+            name="regexName"
+            autoComplete="off"
+            disabled={false}
+            testId="regex-name"
+            maxLength={120}
+          />
+          <div />
+          {owner === null ? null : (
+            <div className={`${styles.formWide} ${styles.labelWithTag}`}>
+              <Tag tone={active ? 'neutral' : 'rum'} onRemove={null}>
+                {t(
+                  owner.kind === 'character'
+                    ? 'libraryRegexSourceCharacter'
+                    : 'libraryRegexSourcePreset'
+                )}
+                {` · ${owner.name}`}
+              </Tag>
+              {active ? null : (
+                <span className={styles.rowHint}>{t('libraryRegexOwnerInactive')}</span>
+              )}
+            </div>
+          )}
+          <TextArea
+            value={script.findRegex}
+            onChange={(findRegex) => onChange({ ...script, findRegex })}
+            label={t('libraryRegexFind')}
+            hint={null}
+            error={broken ? t('libraryRegexPatternInvalid') : null}
+            placeholder={'\\*[^*\\n]+\\*'}
+            rows={2}
+            minRows={1}
+            maxRows={4}
+            monospace={true}
+            disabled={false}
+            testId="regex-find"
+            spellCheck={false}
+          />
+          <TextArea
+            value={script.replaceString}
+            onChange={(replaceString) => onChange({ ...script, replaceString })}
+            label={t('libraryRegexReplace')}
+            hint={t('libraryRegexReplaceHint')}
+            error={null}
+            placeholder=""
+            rows={2}
+            minRows={1}
+            maxRows={4}
+            monospace={true}
+            disabled={false}
+            testId="regex-replace"
+            spellCheck={false}
+          />
+          <div
+            className={`${styles.formWide} ${styles.checkboxRow}`}
+            role="group"
+            aria-label={t('libraryRegexPlacement')}
+          >
+            {Object.entries(PLACEMENT_LABELS).map(([value, label]) => {
+              const id = Number(value)
+              return (
+                <Toggle
+                  key={id}
+                  checked={script.placement.includes(id)}
+                  onChange={() =>
+                    onChange({ ...script, placement: togglePlacement(script.placement, id) })
+                  }
+                  label={t(label)}
+                  description={null}
+                  disabled={false}
+                  testId={`regex-placement-${String(id)}`}
+                />
+              )
+            })}
           </div>
-        )}
-        <TextArea
-          value={script.findRegex}
-          onChange={(findRegex) => onChange({ ...script, findRegex })}
-          label={t('libraryRegexFind')}
-          hint={null}
-          error={broken ? t('libraryRegexPatternInvalid') : null}
-          placeholder={'\\*[^*\\n]+\\*'}
-          rows={2}
-          minRows={1}
-          maxRows={4}
-          monospace={true}
-          disabled={false}
-          testId="regex-find"
-          spellCheck={false}
-        />
-        <TextArea
-          value={script.replaceString}
-          onChange={(replaceString) => onChange({ ...script, replaceString })}
-          label={t('libraryRegexReplace')}
-          hint={t('libraryRegexReplaceHint')}
-          error={null}
-          placeholder=""
-          rows={2}
-          minRows={1}
-          maxRows={4}
-          monospace={true}
-          disabled={false}
-          testId="regex-replace"
-          spellCheck={false}
-        />
-        <div className={`${styles.formWide} ${styles.checkboxRow}`} role="group" aria-label={t('libraryRegexPlacement')}>
-          {Object.entries(PLACEMENT_LABELS).map(([value, label]) => {
-            const id = Number(value)
-            return (
-              <Toggle
-                key={id}
-                checked={script.placement.includes(id)}
-                onChange={() => onChange({ ...script, placement: togglePlacement(script.placement, id) })}
-                label={t(label)}
-                description={null}
-                disabled={false}
-                testId={`regex-placement-${String(id)}`}
-              />
-            )
-          })}
+          <div className={`${styles.formWide} ${styles.checkboxRow}`}>
+            <Toggle
+              checked={script.markdownOnly}
+              onChange={(markdownOnly) => onChange({ ...script, markdownOnly })}
+              label={t('libraryRegexMarkdownOnly')}
+              description={t('libraryRegexMarkdownOnlyHint')}
+              disabled={false}
+              testId="regex-markdown-only"
+            />
+            <Toggle
+              checked={script.promptOnly}
+              onChange={(promptOnly) => onChange({ ...script, promptOnly })}
+              label={t('libraryRegexPromptOnly')}
+              description={t('libraryRegexPromptOnlyHint')}
+              disabled={false}
+              testId="regex-prompt-only"
+            />
+            <Toggle
+              checked={script.runOnEdit}
+              onChange={(runOnEdit) => onChange({ ...script, runOnEdit })}
+              label={t('libraryRegexRunOnEdit')}
+              description={null}
+              disabled={false}
+              testId="regex-run-on-edit"
+            />
+            <Toggle
+              checked={script.disabled}
+              onChange={(disabled) => onChange({ ...script, disabled })}
+              label={t('libraryRegexDisabled')}
+              description={null}
+              disabled={false}
+              testId="regex-disabled"
+            />
+          </div>
+          <div className={styles.rowActions}>
+            <IconButton
+              size="xs"
+              tone="tertiary"
+              icon={<IconTrash16 />}
+              tooltip={t('libraryDelete')}
+              data-testid="regex-remove"
+              onClick={onRemove}
+            />
+          </div>
         </div>
-        <div className={`${styles.formWide} ${styles.checkboxRow}`}>
-          <Toggle
-            checked={script.markdownOnly}
-            onChange={(markdownOnly) => onChange({ ...script, markdownOnly })}
-            label={t('libraryRegexMarkdownOnly')}
-            description={t('libraryRegexMarkdownOnlyHint')}
-            disabled={false}
-            testId="regex-markdown-only"
-          />
-          <Toggle
-            checked={script.promptOnly}
-            onChange={(promptOnly) => onChange({ ...script, promptOnly })}
-            label={t('libraryRegexPromptOnly')}
-            description={t('libraryRegexPromptOnlyHint')}
-            disabled={false}
-            testId="regex-prompt-only"
-          />
-          <Toggle
-            checked={script.runOnEdit}
-            onChange={(runOnEdit) => onChange({ ...script, runOnEdit })}
-            label={t('libraryRegexRunOnEdit')}
-            description={null}
-            disabled={false}
-            testId="regex-run-on-edit"
-          />
-          <Toggle
-            checked={script.disabled}
-            onChange={(disabled) => onChange({ ...script, disabled })}
-            label={t('libraryRegexDisabled')}
-            description={null}
-            disabled={false}
-            testId="regex-disabled"
-          />
-        </div>
-        <div className={styles.rowActions}>
-          <IconButton
-            size="xs"
-            tone="tertiary"
-            icon={<IconTrash16 />}
-            tooltip={t('libraryDelete')}
-            data-testid="regex-remove"
-            onClick={onRemove}
-          />
-        </div>
-      </div>
+      </Collapsible>
     </li>
   )
 }
@@ -219,6 +260,8 @@ export const RegexSection = () => {
   // The editor edits its own copy of them; what was read is only its starting point.
   const copy = useEditorCopy(stored.value === null ? null : loaded)
   const [saving, setSaving] = useState(false)
+  // Loaded scripts start folded: the page reads as a list of names until one is opened.
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
   const importRef = useRef<HTMLInputElement>(null)
 
   if (copy.shown === null || stored.value === null) {
@@ -227,6 +270,24 @@ export const RegexSection = () => {
   const shown: readonly RegexScriptView[] = copy.shown
   // Edits that were undone leave nothing to save, so they do not hold an import back either.
   const dirty = copy.dirty && JSON.stringify(shown) !== JSON.stringify(loaded)
+
+  const toggleExpanded = (id: string, open: boolean): void =>
+    setExpanded((previous) => {
+      const next = new Set(previous)
+      if (open) {
+        next.add(id)
+      } else {
+        next.delete(id)
+      }
+      return next
+    })
+
+  // A new script opens its fields: the name is the first thing to fill in.
+  const addScript = (): void => {
+    const script = newScript()
+    copy.edit([...shown, script])
+    setExpanded((previous) => new Set(previous).add(script.id))
+  }
 
   const save = async (): Promise<void> => {
     setSaving(true)
@@ -271,7 +332,7 @@ export const RegexSection = () => {
           <IconExport16 />
           {t('libraryExport')}
         </Button>
-        <Button variant="outlined" size="s" data-testid="regex-add" onClick={() => copy.edit([...shown, newScript()])}>
+        <Button variant="outlined" size="s" data-testid="regex-add" onClick={addScript}>
           <IconPlus16 />
           {t('libraryNew')}
         </Button>
@@ -314,6 +375,8 @@ export const RegexSection = () => {
                 script={script}
                 owner={entry?.owner ?? null}
                 active={entry?.active ?? true}
+                open={expanded.has(script.id)}
+                onOpenChange={(open) => toggleExpanded(script.id, open)}
                 onChange={(next) => replace(script.id, next)}
                 onRemove={() => replace(script.id, null)}
               />

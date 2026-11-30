@@ -51,7 +51,7 @@ export const libraryZh = {
   libraryGroupAllowSelf: '允许自我接话',
   libraryGroupAllowSelfHint: '策略选中时，成员可以回应自己刚发的消息。',
   libraryGroupDeleteBody: '群聊会被删除；已有的聊天会保留，并继续使用创建时的成员。',
-  libraryCharactersEmptyBody: '从侧栏导入角色卡，或者在这里新建一个空白角色。',
+  libraryCharactersEmptyBody: '导入角色卡，或者在这里新建一个空白角色。',
   libraryCharacterNewName: '新角色',
   libraryCharacterFields: '角色设定',
   libraryCharacterName: '名称',

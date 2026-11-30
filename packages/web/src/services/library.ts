@@ -78,6 +78,14 @@ export const createCharacter = async (card: CharacterCardInput): Promise<Charact
     return view
   })
 
+/** Imports a SillyTavern card from the library; the workspace's active chat is left alone. */
+export const importCharacter = async (file: File): Promise<CharacterView> =>
+  attempt('actionImportCharacter', async () => {
+    const view = await tavernRpc.call('character.import', { bytes: await readFileBytes(file) })
+    await refreshWorkspace()
+    return view
+  })
+
 export const duplicateCharacter = async (name: string): Promise<CharacterView> =>
   attempt('actionUpdateCharacter', async () => {
     const view = await tavernRpc.call('character.duplicate', { name })

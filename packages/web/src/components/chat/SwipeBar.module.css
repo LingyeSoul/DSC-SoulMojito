@@ -9,6 +9,7 @@
 
 .counter {
   min-width: 44px;
+  white-space: nowrap;
   font-family: var(--mo-font-display);
   font-variant-numeric: tabular-nums;
   font-size: var(--mo-text-sm);
