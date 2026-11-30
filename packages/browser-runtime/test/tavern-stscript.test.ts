@@ -33,6 +33,7 @@ const requestFor = async (harness: Harness, chatId: string) => {
     chatId,
     mode: 'send',
     messages: log.messages,
+    historyRounds: 0,
     maxContextTokens: 8192,
     maxResponseTokens: 256,
     feedback: null,

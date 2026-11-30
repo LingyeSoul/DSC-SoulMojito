@@ -58,10 +58,19 @@ export type AgentToolName = (typeof AGENT_TOOL_NAMES)[number]
 
 export type AgentToolExecution = 'sequential' | 'parallel'
 
+/** Largest history window a managed turn may load; the settings decoder and the form share it. */
+export const AGENT_HISTORY_ROUNDS_MAX = 500
+
 /** Parameters of one managed turn; applied by the runtime, not just stored. */
 export interface AgentModeSettings {
   /** Hard cap on tool calls in one turn; a later call is blocked and the model must answer. */
   readonly maxToolCalls: number
+  /**
+   * Recent chat rounds loaded into the managed request. A round is one assistant
+   * reply plus the messages that followed the previous reply; 0 keeps every
+   * message the context budget allows.
+   */
+  readonly historyRounds: number
   readonly toolExecution: AgentToolExecution
   /** Tools offered to the model, by runtime name; an empty list means no tools. */
   readonly tools: readonly AgentToolName[]
@@ -69,6 +78,7 @@ export interface AgentModeSettings {
 
 export const DEFAULT_AGENT_MODE_SETTINGS: AgentModeSettings = {
   maxToolCalls: 16,
+  historyRounds: 0,
   toolExecution: 'sequential',
   tools: [...AGENT_TOOL_NAMES],
 }

@@ -14,7 +14,7 @@ import { resolveChatPresetName } from '../chat-preset.js'
 import { dataBankRequestBlock } from '../data-bank-context.js'
 import { groupTurnMessages } from '../group-turn.js'
 import { toPresetSampler } from '../preset-format.js'
-import { chatGroupSnapshotOf, chatMemoriesOf, notesOf } from '../views.js'
+import { chatGroupSnapshotOf, chatMemoriesOf, messageIsHidden, notesOf } from '../views.js'
 import { clearScriptInjections, scriptInjectionsOf } from '../script-injections.js'
 import type { TavernContext } from '../store.js'
 import { readCharacter, readChat, readPreset } from '../store.js'
@@ -38,6 +38,8 @@ export interface StoredRequestInput {
   readonly mode: GenerationMode
   /** The history the generation answers, as the handler prepared it. */
   readonly messages: readonly ChatMessage[]
+  /** Recent rounds the request may load; 0 keeps every message the context budget allows. */
+  readonly historyRounds: number
   readonly maxContextTokens: number
   readonly maxResponseTokens: number
   /** Trimmed feedback of a rewrite; null when the request is not one. */
@@ -61,6 +63,45 @@ export interface StoredRequest extends BuildRequestResult {
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/**
+ * The trailing history of `rounds` assistant replies. A round starts after the
+ * previous reply, so the user and system messages that opened it stay; hidden
+ * replies do not consume a round. `rounds <= 0` keeps the list untouched.
+ */
+export const historyWindowOf = (
+  messages: readonly ChatMessage[],
+  rounds: number
+): readonly ChatMessage[] => {
+  if (rounds <= 0) {
+    return messages
+  }
+  let replies = 0
+  let start = 0
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index]
+    if (message === undefined || message.is_user || message.is_system || messageIsHidden(message)) {
+      continue
+    }
+    replies += 1
+    if (replies === rounds) {
+      start = index
+      break
+    }
+  }
+  if (replies < rounds) {
+    return messages
+  }
+  let first = start
+  while (first > 0) {
+    const previous = messages[first - 1]
+    if (previous === undefined || (!previous.is_user && !previous.is_system)) {
+      break
+    }
+    first -= 1
+  }
+  return messages.slice(first)
+}
 
 /** The history a summary leaves in the request: the most recent `summaryKeepRecent` messages. */
 const withSummaryWindow = (log: ChatLogIR, messages: readonly ChatMessage[]): readonly ChatMessage[] => {
@@ -119,7 +160,7 @@ export const buildStoredRequest = async (input: StoredRequestInput): Promise<Sto
     globalVariables,
   })
   const timedState = timedStateOf(log)
-  const windowed = withSummaryWindow(log, input.messages)
+  const windowed = withSummaryWindow(log, historyWindowOf(input.messages, input.historyRounds))
   const dataBankBlock = await dataBankRequestBlock(ctx, metadata, windowed)
   const messages =
     group === null

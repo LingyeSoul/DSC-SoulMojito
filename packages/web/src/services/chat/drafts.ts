@@ -21,6 +21,18 @@ export const setDraftText = (sessionId: string | null, text: string): void => {
 export const useDraft = (sessionId: string | null): string =>
   useDrafts((state) => state.drafts.get(sessionId) ?? '')
 
+/** Puts text back into an empty box only: a message typed since the attempt is never overwritten. */
+export const restoreDraftText = (sessionId: string | null, text: string): void => {
+  useDrafts.setState((state) => {
+    if ((state.drafts.get(sessionId) ?? '') !== '') {
+      return state
+    }
+    const drafts = new Map(state.drafts)
+    drafts.set(sessionId, text)
+    return { drafts }
+  })
+}
+
 /** The group member the composer asked to answer, by chat; null means the runtime chooses. */
 export const useSpeakers = create<{ speakers: Map<string | null, string> }>(() => ({
   speakers: new Map(),

@@ -11,6 +11,7 @@ import { showToast } from '../../components/base/toastState.js'
 import { tavernRpc } from '../tavern/rpc.js'
 import { logWarn } from '../log.js'
 import { omit } from '../../utils/records.js'
+import { excerpt } from '../../utils/excerpt.js'
 import { readFileBytes } from '../../utils/files.js'
 import { clearSpeaker } from './drafts.js'
 import { errorMessage, reportError } from './report.js'
@@ -18,6 +19,8 @@ import { sessionIdOf, useChatStore } from './state.js'
 
 const ACTIVE_CHARACTER_KEY = 'soulmojito:active-character'
 const LAST_CHAT_KEY = 'soulmojito:last-chat'
+/** List previews read one line of the latest message, the same length the runtime stores. */
+const SUMMARY_EXCERPT_LENGTH = 80
 
 const { getState: get, setState: set } = useChatStore
 
@@ -92,20 +95,25 @@ export const dropChatSummary = (character: string, chatId: string): void => {
   })
 }
 
-/** Updates a list row from a chat view: the count and the time of its last message. */
+/** Updates a list row from a chat view: the count, the time and the excerpt of its last message. */
 const touchChatSummary = (chat: ChatView): void => {
   set((state) => {
     const current = state.chatLists[chat.character]
     if (current === undefined || !current.some((entry) => entry.chatId === chat.chatId)) {
       return state
     }
-    const updatedAt = chat.messages.at(-1)?.sendDate
+    const last = chat.messages.at(-1)
     return {
       chatLists: {
         ...state.chatLists,
         [chat.character]: current.map((entry) =>
           entry.chatId === chat.chatId
-            ? { ...entry, messageCount: chat.messages.length, updatedAt: updatedAt ?? entry.updatedAt }
+            ? {
+                ...entry,
+                messageCount: chat.messages.length,
+                updatedAt: last?.sendDate ?? entry.updatedAt,
+                excerpt: last === undefined ? '' : excerpt(last.displayText, SUMMARY_EXCERPT_LENGTH),
+              }
             : entry
         ),
       },

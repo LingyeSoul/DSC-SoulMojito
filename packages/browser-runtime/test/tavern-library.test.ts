@@ -270,7 +270,14 @@ describe('library assets over RPC', () => {
     await expect(rpc('settings.update', { patch: { defaultContextTokens: 4 } })).rejects.toThrow(
       /defaultContextTokens/
     )
+    const settings = await rpc('settings.read', null)
+    await expect(
+      rpc('settings.update', {
+        patch: { agentMode: { ...settings.agentMode, historyRounds: 501 } },
+      })
+    ).rejects.toThrow(/historyRounds/)
     expect((await rpc('settings.read', null)).defaultContextTokens).toBeGreaterThan(4)
+    expect((await rpc('settings.read', null)).agentMode.historyRounds).toBe(0)
   })
 
   it('imports a character, keeps its original snapshot and follows favorites into the settings', async () => {

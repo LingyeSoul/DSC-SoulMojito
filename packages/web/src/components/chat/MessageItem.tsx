@@ -212,12 +212,12 @@ export const MessageItem = ({
             )}
           </div>
           <ToolActivity steps={tools} live={streamed !== null} />
-          {pending ? null : (
+          {pending || editing ? null : (
             <MessageActions
               message={message}
               isLast={isLast}
               busy={busy}
-              className={isCharacter ? styles.characterActions : undefined}
+              readingEdge={isCharacter}
               onEdit={() => {
                 setDraft(message.text)
                 setEditing(true)

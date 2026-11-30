@@ -1,7 +1,8 @@
 import clsx from 'clsx'
+import type { CSSProperties } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import { selectGroup, useChatStore } from '../../services/chat/store.js'
-import { avatarFill, inkOfHue, hueOfName } from '../base/avatarHue.js'
+import { hueOfName } from '../base/avatarHue.js'
 import { IconButton } from '../base/IconButton.js'
 import { IconPlus16, IconUsers16 } from '../base/icons-extra.js'
 import { openLibrary } from '../library/libraryState.js'
@@ -60,7 +61,7 @@ export const GroupList = () => {
                 <span
                   className={styles.groupAvatar}
                   aria-hidden="true"
-                  style={{ backgroundColor: avatarFill(hue), color: inkOfHue(hue) }}
+                  style={{ '--avatar-hue': hue } as CSSProperties}
                 >
                   <IconUsers16 />
                 </span>

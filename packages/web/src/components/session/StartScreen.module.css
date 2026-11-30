@@ -74,8 +74,8 @@
 .description {
   max-width: 46ch;
   margin: 0;
-  font-size: var(--mo-text-md);
-  line-height: var(--mo-leading);
+  font-size: var(--mo-text-lg);
+  line-height: 1.6;
   color: var(--mo-ink-2);
 }
 
@@ -187,16 +187,6 @@
   -webkit-line-clamp: 2;
   font-size: var(--mo-text-md);
   line-height: 1.6;
-}
-
-.greetingIndex {
-  flex-shrink: 0;
-  width: 24px;
-  font-family: var(--mo-font-display);
-  font-variant-numeric: tabular-nums;
-  font-size: var(--mo-text-md);
-  text-align: center;
-  color: var(--mo-ink-3);
 }
 
 @media (prefers-reduced-motion: reduce) {

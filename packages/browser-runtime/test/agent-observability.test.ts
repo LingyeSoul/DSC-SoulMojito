@@ -37,6 +37,7 @@ const buildRequestOf = async (harness: Harness, chatId: string) =>
     chatId,
     mode: 'send',
     messages: (await readChat(harness.context, CHARACTER, chatId)).messages,
+    historyRounds: 0,
     maxContextTokens: 8192,
     maxResponseTokens: 256,
     feedback: null,

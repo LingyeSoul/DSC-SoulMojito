@@ -1,4 +1,4 @@
-import { AGENT_TOOL_NAMES, type AgentToolName } from '@dsc/contracts'
+import { AGENT_HISTORY_ROUNDS_MAX, AGENT_TOOL_NAMES, type AgentToolName } from '@dsc/contracts'
 import type { TranslationKey } from '../../i18n/index.js'
 import { useTranslate } from '../../i18n/index.js'
 import { patchSettings, useChatStore } from '../../services/chat/store.js'
@@ -18,6 +18,7 @@ const BUDGET_MIN = 1
 const BUDGET_MAX = 100
 const AGENT_TOOL_CALLS_MIN = 1
 const AGENT_TOOL_CALLS_MAX = 64
+const AGENT_HISTORY_ROUNDS_MIN = 0
 
 const AGENT_TOOL_LABELS: Readonly<Record<AgentToolName, TranslationKey>> = {
   tavern_character_get: 'agentToolCharacter',
@@ -99,6 +100,25 @@ export const DefaultsSection = () => {
         step={1}
         disabled={false}
         testId="setting-agent-max-tool-calls"
+      />
+      <NumberField
+        value={settings.agentMode.historyRounds}
+        onChange={(value) =>
+          void patchSettings({
+            agentMode: {
+              ...settings.agentMode,
+              historyRounds: value ?? settings.agentMode.historyRounds,
+            },
+          })
+        }
+        label={t('defaultsAgentHistoryRounds')}
+        hint={t('defaultsAgentHistoryRoundsHint')}
+        error={null}
+        min={AGENT_HISTORY_ROUNDS_MIN}
+        max={AGENT_HISTORY_ROUNDS_MAX}
+        step={1}
+        disabled={false}
+        testId="setting-agent-history-rounds"
       />
       <Select
         value={settings.agentMode.toolExecution}

@@ -93,6 +93,8 @@ export const settingsEn: Record<keyof typeof settingsZh, string> = {
   defaultsAgentModeHint: 'Context is rebuilt from the stored chat each turn and the model may call chat tools. Each chat can switch later in its Session tab.',
   defaultsAgentMaxToolCalls: 'Tool calls per turn',
   defaultsAgentMaxToolCallsHint: 'After the cap, further calls are blocked and the model must answer with what it has; 1–64.',
+  defaultsAgentHistoryRounds: 'Loaded rounds',
+  defaultsAgentHistoryRoundsHint: 'A managed turn loads only this many recent chat rounds; 0 keeps everything the context length allows.',
   defaultsAgentToolExecution: 'Tool execution',
   defaultsAgentToolSequential: 'Sequential',
   defaultsAgentToolParallel: 'Parallel',

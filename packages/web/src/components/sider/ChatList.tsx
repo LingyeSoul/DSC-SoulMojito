@@ -30,6 +30,9 @@ export const ChatRow = ({ summary, active }: { summary: ChatSummaryView; active:
   const [busy, setBusy] = useState(false)
   const locale = useSettings((state) => state.locale)
   const date = formatChatTime(summary.updatedAt, locale)
+  // A named chat leads with its name, an unnamed one with its latest line; the bare
+  // date is only the fallback for a chat with neither.
+  const headline = summary.title !== '' ? summary.title : summary.excerpt !== '' ? summary.excerpt : date
   return (
     <div className={clsx(styles.row, active && styles.rowActive)}>
       <button
@@ -41,7 +44,10 @@ export const ChatRow = ({ summary, active }: { summary: ChatSummaryView; active:
           closeMobileSider()
         }}
       >
-        <span className={styles.title}>{summary.title !== '' ? summary.title : date}</span>
+        <span className={styles.title}>{headline}</span>
+        {summary.title !== '' || summary.excerpt !== '' ? (
+          <span className={styles.date}>{date}</span>
+        ) : null}
         {summary.bookmarkLink !== null ? (
           <span className={styles.badge} title={t('branchBadge')}>
             <IconSplit16 />

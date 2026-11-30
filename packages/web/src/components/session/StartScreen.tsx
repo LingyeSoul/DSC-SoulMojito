@@ -133,7 +133,6 @@ export const StartScreen = () => {
                     onClick={() => void begin(opening.index)}
                   >
                     <span className={styles.greetingText}>{excerpt(opening.text, GREETING_LENGTH)}</span>
-                    <span className={styles.greetingIndex}>{String(opening.index + 1)}</span>
                     <IconChevronRight16 />
                   </button>
                 </li>

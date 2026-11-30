@@ -25,7 +25,7 @@
 | 提示词查看器（最终消息、参数、世界书命中轨迹） | ✅ | ✅ 侧栏「提示词」页 | `tavern/prompt-views.ts`、`panel/PromptsTab.tsx`、`tavern-chat-actions.test.ts` |
 | 聊天变量与记忆 | ✅ 工具读写、`chat.variables` / `chat.memories`、记忆进系统提示词 | ✅ 侧栏「上下文」页编辑变量与记忆 | `tavern/tools.ts`、`request/blocks.ts`、`panel/ContextTab.tsx`、`agent-observability.test.ts` |
 | MVU 变量结算（确定性补丁 + 守卫 + 规则 + 回执） | ✅ `<UpdateVariable>` JSON Patch、宽松操作、CAS 写回、20 条回执环；`$schema` 结构/类型/`$enum`/`$ro`/`$range`/`$step` 守卫（根或 `stat_data` 内声明）；`$rules` 链式条件规则与 3 轮不动点；回执撤销与重试 RPC。切换 swipe 不重跑结算；undo 只从最新未撤销回执逐次回退（刻意从严的 v1 语义） | ✅ 侧栏「上下文」页显示回执/变更/失败/规则标注、撤销与重试按钮 | `tavern/mvu.ts`、`tavern/mvu-guard.ts`、`tavern/mvu-rules.ts`、`handlers/message.ts`、`panel/ContextTab.tsx`、`mvu.test.ts`、`mvu-guard.test.ts` |
-| Agent 托管模式（Managed） | ✅ 每聊天可切；每轮从已存聊天重建上下文；单轮工具调用上限、顺序/并行执行、工具白名单实际传入 Agent；工具执行、工具步骤入 swipe | ✅ 侧栏「会话」开关；设置里可让新聊天默认开启并配置上限、执行方式与工具白名单 | `tavern/managed-agent.ts`、`handlers/generation.ts`、`panel/SessionTab.tsx`、`settings/DefaultsSection.tsx`、`managed-agent.test.ts`、`agent-mode.spec.ts` |
+| Agent 托管模式（Managed） | ✅ 每聊天可切；每轮从已存聊天重建上下文；加载轮数（0 = 按上下文长度）、单轮工具调用上限、顺序/并行执行、工具白名单实际传入 Agent；工具执行、工具步骤入 swipe | ✅ 侧栏「会话」开关；设置里可让新聊天默认开启并配置加载轮数、上限、执行方式与工具白名单 | `tavern/managed-agent.ts`、`request/stored.ts`、`handlers/generation.ts`、`panel/SessionTab.tsx`、`settings/DefaultsSection.tsx`、`managed-agent.test.ts`、`agent-mode.spec.ts` |
 | Agent 工具（角色 / 世界书 / 历史 / 变量 / 记忆 / 数据银行） | ✅ 9 件，按聊天身份绑定 | ✅ 工具步骤在回复内可展开 | `tavern/tools.ts`、`data-bank-context.ts`、`chat/ToolActivity.tsx`、`agent-observability.test.ts` |
 | 数据银行（文本入库、分块、词法检索、聊天附件、提示词注入） | ✅ 无向量；同内容幂等；单文件 2 MiB | ✅ 资料库导入/删除/检索；侧栏按聊天附加与检索 | `tavern/data-bank-core.ts`、`data-bank-store.ts`、`handlers/data-bank.ts`、`library/DataBankSection.tsx`、`data-bank-rpc.test.ts`、`data-bank.spec.ts` |
 | OpenAI 兼容端点（自定义 Base URL / model / key） | ✅ | ✅ 设置中的「模型服务」；可拉取模型列表 | `services/provider.ts`、`tavern/provider-probe.ts`、`provider-key.spec.ts` |
@@ -38,7 +38,7 @@
 | 整库 ZIP 备份 / 恢复 | ✅ | ✅ 资料库「备份」页；合并或替换 | `tavern/backup.ts`、`components/library/BackupSection.tsx` |
 | 导入大小上限 | — | ✅ 读入前拒绝：单个文件 64 MiB、备份 1 GiB、数据银行单文件 2 MiB | `utils/files.ts`、`import-limits.spec.ts`、`tavern/data-bank-core.ts` |
 | 渲染错误边界 | — | ✅ 根与聊天记录区各一层；可重新加载，或不再自动打开当前聊天 | `components/base/ErrorBoundary.tsx`、`session/RenderFailed.tsx` |
-| 设置：外观、语言、发送键、我的名字、默认上下文与回复长度、流式、默认 Agent 模式、世界书扫描、存储用量与持久化 | ✅ | ✅ | `components/settings/*.tsx` |
+| 设置：外观、语言、发送键、我的名字、默认上下文与回复长度、流式、默认 Agent 模式与托管加载轮数、世界书扫描、存储用量与持久化 | ✅ | ✅ | `components/settings/*.tsx` |
 | 聊天侧面板 | — | ✅ 桌面可拖拽/方向键调宽并持久化；窄宽页签换行；移动端全屏 sheet | `panel/SidePanel.tsx`、`panel/panelState.ts`、`panel-resize.spec.ts` |
 | 简体中文 / English，浅色 / 深色 / 跟随系统，桌面 / 移动布局 | — | ✅ | `i18n/`、`app/theme.ts`、`app/viewport.ts` |
 | 面板宿主垫片（ModuleLoader / slots / primitives / `--dsw-*` 映射） | ✅ `window.__ModuleLoader__`、`apply(ctx)` 挂载入口、槽位订阅、主题别名 | ✅ shell overlay、设置「扩展面板」、侧栏底部、聊天头部、输入框五个槽位已挂载；无 bundle 时不占位 | `packages/panel`、`services/panel/host.ts`、`components/panel/PanelSlot.tsx`、`panel-host.spec.ts` |

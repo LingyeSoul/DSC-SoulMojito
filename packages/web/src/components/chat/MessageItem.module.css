@@ -1,4 +1,5 @@
 .message {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--mo-space-1);
@@ -10,10 +11,6 @@
 
 /* A character message reads from one left edge: avatar in the gutter, name and body on the measure. */
 .character .body {
-  padding-left: var(--message-gutter);
-}
-
-.characterActions {
   padding-left: var(--message-gutter);
 }
 

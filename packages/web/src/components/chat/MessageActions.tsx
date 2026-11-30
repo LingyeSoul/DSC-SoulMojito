@@ -38,7 +38,8 @@ interface MessageActionsProps {
   /** The last reply owns the controls that write new text. */
   readonly isLast: boolean
   readonly busy: boolean
-  readonly className?: string
+  /** True on a character message: in-flow rows keep the reading edge (the avatar gutter). */
+  readonly readingEdge: boolean
   readonly onEdit: () => void
   readonly onDelete: () => void
 }
@@ -46,7 +47,7 @@ interface MessageActionsProps {
 const COPY_RESET_DELAY = 1000
 
 /** The row under a message: versions, copy, edit, hide, and the less common actions in a menu. */
-export const MessageActions = ({ message, isLast, busy, className, onEdit, onDelete }: MessageActionsProps) => {
+export const MessageActions = ({ message, isLast, busy, readingEdge, onEdit, onDelete }: MessageActionsProps) => {
   const t = useTranslate()
   const locale = useSettings((state) => state.locale)
   const messageCount = useChatStore(
@@ -92,7 +93,10 @@ export const MessageActions = ({ message, isLast, busy, className, onEdit, onDel
   ]
 
   return (
-    <div className={clsx(styles.actions, alwaysVisible && styles.always, className)} data-testid="message-actions">
+    <div
+      className={clsx(styles.actions, alwaysVisible && styles.always, readingEdge && styles.readingEdge)}
+      data-testid="message-actions"
+    >
       {/* A character message shows its time next to the name; a user bubble has no header, so its time sits here. */}
       {clock === '' || !message.isUser ? null : (
         <time className={styles.time} dateTime={message.sendDate}>

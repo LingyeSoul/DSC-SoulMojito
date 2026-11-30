@@ -274,6 +274,10 @@ const runGeneration = async (
             preferLastSpeaker: input.preferLastSpeaker,
             triggerMember: input.triggerMember,
           })
+    // Managed mode owns its history window; the ST path keeps the full request.
+    const managedSettings = agentModeOf(log.header.chat_metadata)
+      ? (await readTavernState(ctx)).agentMode
+      : null
     const request = await buildStoredRequest({
       ctx,
       character,
@@ -281,6 +285,7 @@ const runGeneration = async (
       speaker,
       mode: input.mode,
       messages: input.messages,
+      historyRounds: managedSettings === null ? 0 : managedSettings.historyRounds,
       maxContextTokens: params.maxContextTokens,
       maxResponseTokens: params.maxResponseTokens,
       feedback: input.feedback,
@@ -305,7 +310,6 @@ const runGeneration = async (
       deps.logger
     )
     deps.logger.info('chat.generate.start', { runId, chatId, mode: input.mode })
-    const agentMode = agentModeOf(log.header.chat_metadata)
     const onDelta = (delta: string): void => {
       if (params.stream) {
         emit({ type: 'tavern.chat.delta', protocol: 1, runId, chatId, channel: 'text', delta })
@@ -333,7 +337,7 @@ const runGeneration = async (
     }
     let generated: StreamChatResult
     let tools: readonly ChatToolStepView[] = []
-    if (agentMode) {
+    if (managedSettings !== null) {
       const managed = await runManagedGeneration({
         ctx,
         character,
@@ -341,7 +345,7 @@ const runGeneration = async (
         provider: params.provider,
         request,
         signal: controller.signal,
-        agentMode: (await readTavernState(ctx)).agentMode,
+        agentMode: managedSettings,
         onDelta,
         onReasoning,
         onTool,

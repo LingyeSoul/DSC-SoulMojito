@@ -171,6 +171,8 @@ export interface ChatSummaryView {
   readonly chatId: string
   /** User-defined title; empty when the chat still shows its date. */
   readonly title: string
+  /** One-line plain-text excerpt of the latest message; empty when the chat has none. */
+  readonly excerpt: string
   readonly messageCount: number
   readonly updatedAt: string
   readonly bookmarkLink: ChatLink | null

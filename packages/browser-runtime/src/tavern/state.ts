@@ -15,6 +15,7 @@ import type {
   WorldInfoSettings,
 } from '@dsc/contracts'
 import {
+  AGENT_HISTORY_ROUNDS_MAX,
   AGENT_TOOL_NAMES,
   DEFAULT_AGENT_MODE_SETTINGS,
   DEFAULT_WORLD_INFO_SETTINGS,
@@ -307,6 +308,19 @@ const readAgentMode = (record: Record<string, unknown>): AgentModeSettings => {
   ) {
     throw new StateFormatError('agentMode.maxToolCalls', 'an integer from 1 to 64')
   }
+  const historyRounds = value.historyRounds
+  if (
+    historyRounds !== undefined &&
+    (typeof historyRounds !== 'number' ||
+      !Number.isSafeInteger(historyRounds) ||
+      historyRounds < 0 ||
+      historyRounds > AGENT_HISTORY_ROUNDS_MAX)
+  ) {
+    throw new StateFormatError(
+      'agentMode.historyRounds',
+      `an integer from 0 to ${String(AGENT_HISTORY_ROUNDS_MAX)}`
+    )
+  }
   const toolExecution = value.toolExecution
   if (
     toolExecution !== undefined &&
@@ -326,6 +340,7 @@ const readAgentMode = (record: Record<string, unknown>): AgentModeSettings => {
   }
   return {
     maxToolCalls: maxToolCalls ?? DEFAULT_AGENT_MODE_SETTINGS.maxToolCalls,
+    historyRounds: historyRounds ?? DEFAULT_AGENT_MODE_SETTINGS.historyRounds,
     toolExecution: (toolExecution as AgentToolExecution | undefined) ?? DEFAULT_AGENT_MODE_SETTINGS.toolExecution,
     tools:
       tools === undefined

@@ -89,7 +89,13 @@ export const ChatScreen = () => {
   }
   const target = { character: chat.character, chatId: chat.chatId }
   const title =
-    summary === null ? '' : summary.title !== '' ? summary.title : formatChatTime(summary.updatedAt, locale)
+    summary === null
+      ? ''
+      : summary.title !== ''
+        ? summary.title
+        : summary.excerpt !== ''
+          ? summary.excerpt
+          : formatChatTime(summary.updatedAt, locale)
   // Greetings are the swipes of the first message; a chat that has only one cannot switch.
   const opening = chat.messages[0]
   const openings = opening === undefined ? [] : opening.swipes

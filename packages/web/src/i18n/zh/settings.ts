@@ -89,6 +89,8 @@ export const settingsZh = {
   defaultsAgentModeHint: '每轮从已存聊天重建上下文，模型可以调用聊天工具；单个聊天之后仍可在「会话」页签切换。',
   defaultsAgentMaxToolCalls: '单轮工具调用上限',
   defaultsAgentMaxToolCallsHint: '达到上限后后续调用会被拒绝，模型必须直接用已有信息作答；1–64。',
+  defaultsAgentHistoryRounds: '加载轮数',
+  defaultsAgentHistoryRoundsHint: '托管模式每轮只装进最近这么多轮聊天；0 表示不额外截断，按上下文长度加载。',
   defaultsAgentToolExecution: '工具执行方式',
   defaultsAgentToolSequential: '顺序执行',
   defaultsAgentToolParallel: '并行执行',

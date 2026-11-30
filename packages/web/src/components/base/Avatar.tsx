@@ -1,4 +1,5 @@
-import { avatarFill, hueOfName, inkOfHue } from './avatarHue.js'
+import type { CSSProperties } from 'react'
+import { hueOfName } from './avatarHue.js'
 import { IconUser16 } from './icons-extra.js'
 import styles from './Avatar.module.css'
 
@@ -42,14 +43,15 @@ export const Avatar = ({ name, src, size, hue, shape }: AvatarProps) => {
     <span
       className={styles.avatar}
       aria-hidden="true"
-      style={{
-        width: size,
-        height: size,
-        borderRadius: shape === 'circle' ? '50%' : '25%',
-        backgroundColor: avatarFill(fillHue),
-        color: inkOfHue(fillHue),
-        fontSize: Math.max(MIN_INITIAL_PX, Math.round(size * 0.42)),
-      }}
+      style={
+        {
+          width: size,
+          height: size,
+          borderRadius: shape === 'circle' ? '50%' : '25%',
+          '--avatar-hue': fillHue,
+          fontSize: Math.max(MIN_INITIAL_PX, Math.round(size * 0.42)),
+        } as CSSProperties
+      }
     >
       {src !== null ? (
         <img className={styles.image} src={src} alt="" width={size} height={size} />

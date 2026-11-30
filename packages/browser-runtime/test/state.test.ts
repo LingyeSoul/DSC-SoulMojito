@@ -54,6 +54,15 @@ describe('tavern state', () => {
     expect(() => decodeTavernState(encoder.encode('not json'))).toThrow('not valid JSON')
   })
 
+  it('reads and validates the managed history window', () => {
+    const state = decodeTavernState(encoder.encode('{"agentMode":{"historyRounds":12}}'))
+    expect(state.agentMode.historyRounds).toBe(12)
+    expect(state.agentMode.maxToolCalls).toBe(defaultTavernState().agentMode.maxToolCalls)
+    expect(() => decodeTavernState(encoder.encode('{"agentMode":{"historyRounds":-1}}'))).toThrow(
+      StateFormatError
+    )
+  })
+
   it('patches only the given fields and persists the merged result', async () => {
     const ctx = await createContext('{"userName":"Ada","activePreset":"Default"}')
     const patched = await patchTavernState(ctx, { activeWorlds: ['A'], defaultResponseTokens: 2048 })

@@ -1,11 +1,30 @@
+/* Settled rows float their actions over the message's lower right on hover, so the
+   transcript keeps a tight reading rhythm instead of reserving a row under every message. */
 .actions {
+  position: absolute;
+  right: 0;
+  bottom: var(--mo-space-1);
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0;
-  min-height: 28px;
+  padding: 0 var(--mo-space-1);
+  border-radius: var(--mo-r-md);
+  background-color: var(--mo-glass-control-bg);
+  box-shadow: var(--mo-glass-control-shadow);
+  /* The chip floats over the message's own text: blur keeps both legible. */
+  backdrop-filter: var(--mo-glass-blur-control);
+  -webkit-backdrop-filter: var(--mo-glass-blur-control);
+  /* Only the controls take pointer input: the chip's empty space must not block
+     links, text selection or the FrontendFrame under it. */
+  pointer-events: none;
   opacity: 0;
   transition: opacity var(--mo-dur) ease;
+}
+
+.actions > * {
+  pointer-events: auto;
 }
 
 .always,
@@ -14,10 +33,39 @@
   opacity: 1;
 }
 
-/* Touch screens have no hover, so the row stays visible there. */
+/* The last reply keeps its controls in the flow: they are the next thing to reach for. */
+.always {
+  position: static;
+  min-height: 28px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  pointer-events: auto;
+}
+
+/* In-flow character rows keep the reading edge: the controls sit under the body, not the avatar. */
+.always.readingEdge {
+  padding-left: var(--message-gutter);
+}
+
+/* Touch screens have no hover, so the row stays in the flow and visible there. */
 @media (hover: none) {
   .actions {
+    position: static;
+    min-height: 28px;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    pointer-events: auto;
     opacity: 1;
+  }
+
+  .readingEdge {
+    padding-left: var(--message-gutter);
   }
 }
 
@@ -25,7 +73,6 @@
 .time {
   flex-shrink: 0;
   margin-right: var(--mo-space-2);
-  padding-left: 48px;
   font-family: var(--mo-font-display);
   font-variant-numeric: tabular-nums;
   font-size: var(--mo-text-xs);
@@ -37,12 +84,6 @@
 
 .continue {
   margin-right: var(--mo-space-1);
-}
-
-@media not all and (min-width: 768px) {
-  .time {
-    padding-left: 0;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

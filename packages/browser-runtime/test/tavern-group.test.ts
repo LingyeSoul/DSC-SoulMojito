@@ -280,6 +280,7 @@ describe('group assets and group chat generation', () => {
       speaker: FIRST,
       mode: 'send',
       messages: log.messages,
+      historyRounds: 0,
       maxContextTokens: 8192,
       maxResponseTokens: 256,
       feedback: null,

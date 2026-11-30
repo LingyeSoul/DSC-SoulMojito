@@ -121,6 +121,16 @@
   text-overflow: ellipsis;
 }
 
+.date {
+  flex-shrink: 0;
+  font-family: var(--mo-font-display);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--mo-text-xs);
+  line-height: var(--mo-leading);
+  color: var(--mo-ink-3);
+  white-space: nowrap;
+}
+
 .badge {
   display: grid;
   flex-shrink: 0;

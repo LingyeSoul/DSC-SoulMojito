@@ -24,7 +24,7 @@
 4. 侧栏：角色卡详情、作者注释、世界书与预设绑定、提示词查看器、会话模式（Agent 托管）、上下文变量/记忆/MVU 回执、数据银行附件；桌面可拖拽或方向键调宽，窄宽页签换行。
 5. 资料库管理角色、群组、世界书、预设（含完整 prompt 字段编辑）、正则、人设、快捷回复、数据银行与整库 ZIP 备份。
 6. 群聊：资料库建群、成员启用/禁用、MANUAL / NATURAL / LIST 发言策略、群问候、成员选择器、回复按发言者署名。
-7. Agent 托管模式：每聊天可切换；模型可调用角色 / 世界书 / 历史 / 变量 / 记忆 / 数据银行工具；工具步骤随回复折叠显示；设置可让新聊天默认开启。
+7. Agent 托管模式：每聊天可切换；模型可调用角色 / 世界书 / 历史 / 变量 / 记忆 / 数据银行工具；工具步骤随回复折叠显示；设置可让新聊天默认开启，并配置加载轮数、单轮工具上限、执行方式与工具白名单。
 8. 数据银行：导入文本文件、自动分块、词法检索、按聊天附加、提示词注入、Agent 工具检索；不做向量。
 9. 美化前端：完整 HTML / 片段 / html 围栏在无 `allow-same-origin` 的沙箱 iframe 中运行，宿主只接收高度；可切回源码。
 10. 输入框里以 `/` 开头的是 STscript（如 `/trigger`）；快捷回复集合可从输入框一键执行。
@@ -49,7 +49,7 @@
 | Playwright WebKit（上一轮全量） | 44 条：6 通过、38 跳过、0 失败；OPFS 依赖用例按既有缺陷跳过，跳过不等于通过；本轮未重跑 |
 
 - 本轮新增的端到端证据：`panel-host.spec.ts`（真实 ModuleLoader 注册后五个槽位渲染）、`card-scripts-bridge.spec.ts`（JSR 整卡 create/replace/delete、character/message 变量、三类型脚本树跨 iframe 读回，非 global 正则显式拒绝）、`agent-mode.spec.ts`、`group-chat.spec.ts`、`data-bank.spec.ts`、`frontend-frame.spec.ts`、`card-scripts.spec.ts`、`panel-resize.spec.ts`、`quick-replies.spec.ts`、`preset-prompts.spec.ts`、`chat-session-controls.spec.ts`。
-- 运行时证据：`mvu-guard.test.ts`（`$schema` clamp/step/enum/ro/structure、`$rules` 链式与失败隔离、撤销/重试/直写）、`tavern-library.test.ts`（整卡 ST 写、预设/全局脚本树、脚本树写与节点补丁、脚本变量表）、`tavern-chat-actions.test.ts`（moveTo / rotate、message 变量按 swipe 隔离）、`managed-agent.test.ts`（托管参数持久化与工具预算）、`tavern-group.test.ts`、`agent-observability.test.ts`、`data-bank-rpc.test.ts`、`mvu.test.ts`、`tavern-stscript.test.ts`。
+- 运行时证据：`mvu-guard.test.ts`（`$schema` clamp/step/enum/ro/structure、`$rules` 链式与失败隔离、撤销/重试/直写）、`tavern-library.test.ts`（整卡 ST 写、预设/全局脚本树、脚本树写与节点补丁、脚本变量表）、`tavern-chat-actions.test.ts`（moveTo / rotate、message 变量按 swipe 隔离）、`managed-agent.test.ts`（托管参数持久化、历史窗口与工具预算）、`tavern-group.test.ts`、`agent-observability.test.ts`、`data-bank-rpc.test.ts`、`mvu.test.ts`、`tavern-stscript.test.ts`。
 - 做过变异验证的端到端用例：`provider-key.spec.ts` 的三条、`import-limits.spec.ts`、`streaming-runs.spec.ts`。
 - 错误边界没有写进仓库的测试：没有正当的触发条件，不想为此在产品代码里留后门。它用临时故障注入在真实浏览器里验证过 24 项检查，注入随后全部移除。
 - WebKit 的 38 条跳过里，绝大多数是依赖 OPFS 的用例；6 条通过的是壳挂载、折叠侧栏、WebKit OPFS 显式报错、面板垫片与设置 token 校验。跳过不等于通过。
@@ -71,6 +71,6 @@
 
 ## 5. 结论
 
-主链路与 ST 兼容主能力已闭环：角色卡、世界书、预设、正则、人设、群聊、数据银行、聊天、备份、设置、Agent 托管模式与可配置工具预算、美化前端、JSR 写面/GM 面、MVU 守卫/规则/撤销与重试、面板宿主垫片在三引擎上都有当前证据，WebKit 缺 OPFS 时显式报错。
+主链路与 ST 兼容主能力已闭环：角色卡、世界书、预设、正则、人设、群聊、数据银行、聊天、备份、设置、Agent 托管模式与可配置加载轮数 / 工具预算、美化前端、JSR 写面/GM 面、MVU 守卫/规则/撤销与重试、面板宿主垫片在三引擎上都有当前证据，WebKit 缺 OPFS 时显式报错。
 
 仍未迁移：小说 / 写卡工作台 / 剧本游玩 / 游戏 / Mods、向量与本地 embedding、IM。它们不阻塞当前角色扮演主链路，但不应被写成已完成。

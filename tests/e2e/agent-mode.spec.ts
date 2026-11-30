@@ -73,3 +73,24 @@ test('a chat toggles managed Agent mode and keeps it across reload', async ({ pa
     'true'
   )
 })
+
+test('the settings dialog persists the managed load-rounds window', async ({ page }) => {
+  await page.goto('/')
+  await testId(page, 'open-settings').click()
+  await testId(page, 'settings-tab-defaults').click()
+
+  const rounds = testId(page, 'setting-agent-history-rounds')
+  await expect(rounds).toHaveValue('0')
+  await rounds.fill('12')
+  await page.keyboard.press('Escape')
+
+  // Reopening reads the store, which only changes after the settings RPC lands.
+  await testId(page, 'open-settings').click()
+  await testId(page, 'settings-tab-defaults').click()
+  await expect(testId(page, 'setting-agent-history-rounds')).toHaveValue('12')
+
+  await page.reload()
+  await testId(page, 'open-settings').click()
+  await testId(page, 'settings-tab-defaults').click()
+  await expect(testId(page, 'setting-agent-history-rounds')).toHaveValue('12')
+})

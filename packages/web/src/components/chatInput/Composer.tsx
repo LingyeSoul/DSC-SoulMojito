@@ -16,6 +16,7 @@ import {
   continueReply,
   impersonate,
   regenerateReply,
+  restoreDraftText,
   runScript,
   selectActiveChat,
   selectActiveRun,
@@ -85,24 +86,28 @@ export const Composer = () => {
   useEffect(() => onQuickRepliesChanged(quickReplies.reload), [quickReplies.reload])
 
   const submit = async (): Promise<void> => {
-    const text = draft.trim()
+    const submitted = draft
+    const text = submitted.trim()
     if (text === '' || run !== undefined) {
       return
     }
+    // The box empties as the message is taken, not when the worker answers: a message
+    // typed while the reply starts belongs to the next send and must not be swallowed.
+    setDraftText(sessionId, '')
     if (text.startsWith('/')) {
-      // The line stays in the box until the script has run: a mistyped command must not cost the user its text.
-      const run = await runScript(text)
-      if (!run.ok) {
+      // A mistyped command puts the line back: it must not cost the user its text.
+      const result = await runScript(text)
+      if (!result.ok) {
+        restoreDraftText(sessionId, submitted)
         return
       }
-      setDraftText(sessionId, '')
-      if (run.generation !== null) {
-        startGeneration(run.generation, triggerMember)
+      if (result.generation !== null) {
+        startGeneration(result.generation, triggerMember)
       }
       return
     }
-    if (await sendMessage(text, triggerMember)) {
-      setDraftText(sessionId, '')
+    if (!(await sendMessage(text, triggerMember))) {
+      restoreDraftText(sessionId, submitted)
     }
   }
 

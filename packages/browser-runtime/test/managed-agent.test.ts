@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import type { ChatMessage } from '@dsh-soulmojito/format'
 import type { ChatView } from '@dsc/contracts'
 import { createProviderRuntime } from '../src/agent/providers.js'
 import { createToolBudget, managedSeedOf } from '../src/tavern/managed-agent.js'
+import { historyWindowOf } from '../src/tavern/request/stored.js'
 import type { PrepareNextTurnContext } from '@earendil-works/pi-agent-core'
 import { DEFAULT_PRESET_NAME } from '../src/tavern/default-preset.js'
 import { readChat } from '../src/tavern/store.js'
@@ -30,7 +32,37 @@ const send = async (harness: Harness, chatId: string, runId: string, text: strin
   return terminal.chat
 }
 
+/** A stored chat message for the window and seed tests. */
+const chatMessage = (role: 'user' | 'assistant' | 'system', text: string): ChatMessage => ({
+  name: role,
+  is_user: role === 'user',
+  is_system: role === 'system',
+  send_date: '2026-01-01T00:00:00.000Z',
+  mes: text,
+})
+
 describe('managed agent mode', () => {
+  it('windows history by visible assistant replies and keeps the round opener', () => {
+    const history = [
+      chatMessage('assistant', 'greeting'),
+      chatMessage('user', 'one'),
+      chatMessage('assistant', 'reply one'),
+      chatMessage('user', 'two'),
+      chatMessage('assistant', 'reply two'),
+      chatMessage('user', 'three'),
+    ]
+    expect(historyWindowOf(history, 1).map((message) => message.mes)).toEqual(['two', 'reply two', 'three'])
+    expect(historyWindowOf(history, 2).map((message) => message.mes)).toEqual([
+      'one',
+      'reply one',
+      'two',
+      'reply two',
+      'three',
+    ])
+    expect(historyWindowOf(history, 0)).toHaveLength(history.length)
+    expect(historyWindowOf(history, 9)).toHaveLength(history.length)
+  })
+
   it('folds only the leading system run and keeps depth-injected system messages', () => {
     const model = createProviderRuntime({ kind: 'faux', scenario: 'chat' }).model
     const seed = managedSeedOf(
@@ -118,6 +150,7 @@ describe('managed agent mode', () => {
     await harness.rpc('bootstrap', null)
     const initial = await harness.rpc('settings.read', null)
     expect(initial.agentMode.maxToolCalls).toBe(16)
+    expect(initial.agentMode.historyRounds).toBe(0)
     expect(initial.agentMode.toolExecution).toBe('sequential')
     expect(initial.agentMode.tools).toContain('data_bank_search')
 
@@ -125,6 +158,7 @@ describe('managed agent mode', () => {
       patch: {
         agentMode: {
           maxToolCalls: 4,
+          historyRounds: 12,
           toolExecution: 'parallel',
           tools: ['variable_get', 'memory_write'],
         },
@@ -132,10 +166,35 @@ describe('managed agent mode', () => {
     })
     expect(updated.agentMode).toEqual({
       maxToolCalls: 4,
+      historyRounds: 12,
       toolExecution: 'parallel',
       tools: ['variable_get', 'memory_write'],
     })
-    expect((await harness.rpc('settings.read', null)).agentMode.maxToolCalls).toBe(4)
+    expect((await harness.rpc('settings.read', null)).agentMode.historyRounds).toBe(12)
+  })
+
+  it('loads only the configured number of recent rounds into the managed request', async () => {
+    const { harness, chatId } = await withChat()
+    const { rpc } = harness
+    const settings = await rpc('settings.read', null)
+    await rpc('settings.update', {
+      patch: { agentMode: { ...settings.agentMode, historyRounds: 1 } },
+    })
+    await rpc('chat.agentMode', { character: CARD.data.name, chatId, enabled: true })
+
+    await send(harness, chatId, 'run-rounds-1', 'first managed turn')
+    await send(harness, chatId, 'run-rounds-2', 'second managed turn')
+
+    const views = await rpc('promptView.list', { character: CARD.data.name, chatId })
+    const latest = views[0]
+    if (latest === undefined) {
+      throw new Error('no prompt view was recorded for the managed request')
+    }
+    const record = await rpc('promptView.read', { seq: latest.seq })
+    const contents = record.messages.map((message) => message.content)
+    expect(contents).not.toContain('First opening.')
+    expect(contents).toContain('first managed turn')
+    expect(contents).toContain('second managed turn')
   })
 
   it('blocks calls past the budget and then removes the tools for the answer turn', async () => {

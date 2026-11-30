@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { addModelService, messageBodies, testId } from './support'
+import { addModelService, messageBodies, testId, waitForReply } from './support'
 
 const CARD = {
   spec: 'chara_card_v2',
@@ -94,6 +94,45 @@ test('the chat menu switches the opening line and compacts the context', async (
   await expect(testId(page, 'confirm-accept')).toHaveCount(0)
   await expect(messageBodies(page)).toHaveCount(21)
   await expect(messageBodies(page).first()).toHaveText(OPENINGS[1])
+
+  await expect(pageErrors).toEqual([])
+})
+test('editing a non-last message hides its action row so the editor saves cleanly', async ({ page }) => {
+  const pageErrors: string[] = []
+  page.on('pageerror', (error) => pageErrors.push(error.message))
+
+  await page.goto('/')
+
+  await addModelService(page, 'http://127.0.0.1:8791/v1', 'test-model', 'test-key')
+  await testId(page, 'import-character-primary-input').setInputFiles({
+    name: 'e2e-controls.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(CARD)),
+  })
+  await testId(page, 'greeting-0').click()
+  await expect(messageBodies(page)).toHaveText([OPENINGS[0]])
+
+  await testId(page, 'chat-input').fill('first question')
+  await testId(page, 'send-message').click()
+  await waitForReply(page)
+  await expect(messageBodies(page)).toHaveCount(3)
+  await testId(page, 'chat-input').fill('second question')
+  await testId(page, 'send-message').click()
+  await waitForReply(page)
+  await expect(messageBodies(page)).toHaveCount(5)
+
+  // The first user message is not the last row: while its editor is open, the floating
+  // action chip must not render at all, so it can never cover the editor's Save/Cancel.
+  const firstUser = testId(page, 'message-1')
+  await firstUser.hover()
+  await firstUser.getByRole('button', { name: /^(Edit|编辑)$/ }).click()
+  const editor = firstUser.getByTestId('edit-message-input')
+  await expect(editor).toBeVisible()
+  await expect(firstUser.getByTestId('message-actions')).toHaveCount(0)
+  await editor.fill('edited first question')
+  await firstUser.getByTestId('save-message-edit').click()
+  await expect(editor).toHaveCount(0)
+  await expect(messageBodies(page).nth(1)).toHaveText('edited first question')
 
   await expect(pageErrors).toEqual([])
 })

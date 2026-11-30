@@ -4,7 +4,7 @@
  */
 
 import { detectPresetKind, parsePreset } from '@dsh-soulmojito/format'
-import { AGENT_TOOL_NAMES } from '@dsc/contracts'
+import { AGENT_HISTORY_ROUNDS_MAX, AGENT_TOOL_NAMES } from '@dsc/contracts'
 import type { CharacterSummary, PresetView, TavernParams, WorldView } from '@dsc/contracts'
 import type { Decoder } from '../../protocol/decode.js'
 import {
@@ -179,6 +179,7 @@ const agentToolNameSchema = union(
 
 const agentModeSchema = object({
   maxToolCalls: integer(1, 64),
+  historyRounds: integer(0, AGENT_HISTORY_ROUNDS_MAX),
   toolExecution: union([literal('sequential'), literal('parallel')], '"sequential" or "parallel"'),
   tools: array(agentToolNameSchema),
 })

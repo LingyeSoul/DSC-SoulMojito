@@ -5,11 +5,20 @@
   flex-shrink: 0;
   box-sizing: border-box;
   overflow: hidden;
+  /* Identity stays a pale tint of the name's hue; the initial carries the hue, not a loud fill.
+     Ink at 29% keeps every hue at or above AA against the 88% fill. */
+  background-color: hsl(var(--avatar-hue) 42% 88%);
+  color: hsl(var(--avatar-hue) 45% 29%);
   font-family: var(--mo-font-ui);
   font-weight: 500;
   line-height: 1;
   vertical-align: middle;
   user-select: none;
+}
+
+:global(body.dark) .avatar {
+  background-color: hsl(var(--avatar-hue) 32% 28%);
+  color: hsl(var(--avatar-hue) 55% 84%);
 }
 
 .image {

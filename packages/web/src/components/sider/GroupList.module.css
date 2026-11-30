@@ -95,6 +95,14 @@
   width: 30px;
   height: 30px;
   border-radius: 25%;
+  /* Same pale identity tint as Avatar: the hue marks the group, quietly. */
+  background-color: hsl(var(--avatar-hue) 42% 88%);
+  color: hsl(var(--avatar-hue) 45% 29%);
+}
+
+:global(body.dark) .groupAvatar {
+  background-color: hsl(var(--avatar-hue) 32% 28%);
+  color: hsl(var(--avatar-hue) 55% 84%);
 }
 
 .text {

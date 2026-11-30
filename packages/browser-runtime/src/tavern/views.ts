@@ -34,7 +34,7 @@ import type {
 } from '@dsc/contracts'
 import type { PresetSummary, WorldSummary } from './store.js'
 import { dataBankIdsOf } from './data-bank-core.js'
-import { mvuReceiptsOf } from './mvu.js'
+import { mvuReceiptsOf, stripMvuDisplayControl } from './mvu.js'
 import type { MvuVariableChange } from './mvu.js'
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -511,6 +511,30 @@ export const toChatView = (
   group: chatGroupViewOf(log.header.chat_metadata, character),
 })
 
+const SUMMARY_EXCERPT_LENGTH = 80
+const EXCERPT_MARKS = /(\*\*\*|___|\*\*|__|\*|_|~~|`+|#+\s+|>\s+|^\s*[-*+]\s+)/gm
+const EXCERPT_MACRO = /\{\{[^}]*\}\}/g
+const EXCERPT_TAG = /<\/?[a-zA-Z][^>]*>/g
+const EXCERPT_WHITESPACE = /\s+/g
+const EXCERPT_DOCTYPE = /<!doctype[^>]*>/gi
+const EXCERPT_SCRIPT_STYLE = /<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi
+
+/** The plain-text reading of a message for list previews, mirroring the web's excerpt util. */
+const summaryExcerptOf = (text: string): string => {
+  const plain = stripMvuDisplayControl(text)
+    .replace(EXCERPT_SCRIPT_STYLE, '')
+    .replace(EXCERPT_DOCTYPE, '')
+    .replace(EXCERPT_TAG, '')
+    .replace(EXCERPT_MACRO, '')
+    .replace(EXCERPT_MARKS, '')
+    .replace(EXCERPT_WHITESPACE, ' ')
+    .trim()
+  if (plain.length <= SUMMARY_EXCERPT_LENGTH) {
+    return plain
+  }
+  return `${plain.slice(0, SUMMARY_EXCERPT_LENGTH).trimEnd()}…`
+}
+
 export const toChatSummaryView = (
   character: string,
   chatId: string,
@@ -523,6 +547,7 @@ export const toChatSummaryView = (
     character,
     chatId,
     title: chatTitleOf(metadata),
+    excerpt: last === undefined ? '' : summaryExcerptOf(last.mes),
     messageCount: log.messages.length,
     updatedAt: last?.send_date ?? '',
     bookmarkLink: linkOf(metadata.bookmark_link, null),
