@@ -6,7 +6,8 @@
 import { serializeChatLog } from '@dsh-soulmojito/format'
 import type { ChatLogIR, ChatMessage } from '@dsh-soulmojito/format'
 import { applyGreetingSwipe, chatStem, freeChatId } from '@dsh-soulmojito/format'
-import type { ChatMemoryView, ChatSummaryView, ChatVariableValue, TavernParams } from '@dsc/contracts'
+import type { ChatMemoryView, ChatSummaryView, MvuJsonValue, TavernParams } from '@dsc/contracts'
+import { isMvuJsonValue } from '@dsc/contracts'
 import type { Decoder } from '../../protocol/decode.js'
 import {
   array,
@@ -19,8 +20,8 @@ import {
   object,
   record,
   string,
-  union,
 } from '../../protocol/decode.js'
+import { DecodeError } from '../../protocol/decode.js'
 import { readRevision } from '../../store/chat.js'
 import { createChatFrom, mutateChatLog, selectSwipe } from '../chat-actions.js'
 import { withChatVariables } from '../chat-variables.js'
@@ -121,10 +122,14 @@ const agentModeSchema: Decoder<TavernParams<'chat.agentMode'>> = object({
   enabled: boolean,
 })
 
-const variableValueSchema: Decoder<ChatVariableValue> = union(
-  [string, number, boolean],
-  'a string, number, or boolean'
-)
+const variableValueSchema: Decoder<MvuJsonValue> = {
+  read: (input, path) => {
+    if (!isMvuJsonValue(input)) {
+      throw new DecodeError(path, 'a JSON value')
+    }
+    return input
+  },
+}
 
 const variablesSchema: Decoder<TavernParams<'chat.variables'>> = object({
   character: nonEmptyString,

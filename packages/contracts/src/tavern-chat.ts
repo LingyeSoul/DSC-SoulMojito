@@ -18,6 +18,23 @@ export type MvuJsonValue =
   | readonly MvuJsonValue[]
   | { readonly [key: string]: MvuJsonValue }
 
+/** True for values the chat/MVU JSON stores can carry without a lossy conversion. */
+export const isMvuJsonValue = (value: unknown): value is MvuJsonValue => {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') {
+    return true
+  }
+  if (typeof value === 'number') {
+    return Number.isFinite(value)
+  }
+  if (Array.isArray(value)) {
+    return value.every(isMvuJsonValue)
+  }
+  if (typeof value === 'object') {
+    return Object.values(value).every(isMvuJsonValue)
+  }
+  return false
+}
+
 /** One leaf change of a settled MVU patch; an absent side means added or removed. */
 export interface MvuChangeView {
   /** Dotted path in the chat variable tree, e.g. `stat_data.属性.生命`. */
@@ -146,7 +163,7 @@ export interface ChatView {
   /** World info files that take effect in this chat, after following the card link. */
   readonly worlds: readonly string[]
   readonly preset: string
-  readonly variables: Readonly<Record<string, ChatVariableValue>>
+  readonly variables: Readonly<Record<string, MvuJsonValue>>
   /** MVU settlement receipts, newest first; empty when no reply carried a patch. */
   readonly mvu: ChatMvuView
   /** Durable chat-scoped memories; they reach the prompt as reference data, never as messages. */
@@ -315,7 +332,7 @@ export interface TavernChatMethodMap {
     readonly params: {
       readonly character: string
       readonly chatId: string
-      readonly variables: Readonly<Record<string, ChatVariableValue>>
+      readonly variables: Readonly<Record<string, MvuJsonValue>>
     }
     readonly result: ChatView
   }

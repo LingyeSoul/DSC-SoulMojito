@@ -8,6 +8,7 @@ import { IconPlay16, IconStop16 } from '../base/icons-extra.js'
 import { LoadStatus } from '../base/LoadStatus.js'
 import { Modal } from '../base/Modal.js'
 import { installTavernHelperBridge, type FramePrefs, type TavernHelperBridge } from '../frontend/tavernHelperBridge.js'
+import { readFrontendStorage } from '../frontend/frontendStorage.js'
 import styles from './CardScriptsDialog.module.css'
 
 interface CardScriptsDialogProps {
@@ -91,7 +92,12 @@ export const CardScriptsDialog = ({ name, displayName, onClose }: CardScriptsDia
     setBusyId(script.id)
     const token = crypto.randomUUID()
     try {
-      const document = await readCharacterScriptDocument(name, script.id, token)
+      const document = await readCharacterScriptDocument(
+        name,
+        script.id,
+        token,
+        readFrontendStorage(name)
+      )
       if (runSequence.current !== sequence) {
         return
       }

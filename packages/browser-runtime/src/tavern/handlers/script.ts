@@ -4,7 +4,7 @@
  */
 
 import type { AgentProvider, ChatVariableValue, TavernParams } from '@dsc/contracts'
-import { isRecord } from '@dsc/contracts'
+import { isRecord, PROTOCOL_VERSION } from '@dsc/contracts'
 import type { Decoder } from '../../protocol/decode.js'
 import {
   array,
@@ -112,11 +112,12 @@ const parseScriptMessages = (config: Readonly<Record<string, unknown>>): readonl
   ]
 }
 
-/** One card script generation; the card only ever receives the final text, so the deltas are dropped. */
+/** One card script generation; deltas become progress events for the bridge. */
 const runScriptGenerate = async (
   provider: AgentProvider,
   config: Readonly<Record<string, unknown>>,
-  controller: AbortController
+  controller: AbortController,
+  onDelta: (delta: string) => void
 ): Promise<string> => {
   const generated = await streamChatCompletion({
     provider,
@@ -131,7 +132,7 @@ const runScriptGenerate = async (
       warnings: [],
     },
     signal: controller.signal,
-    onDelta: () => undefined,
+    onDelta,
     onReasoning: () => undefined,
   })
   return generated.text
@@ -140,11 +141,37 @@ const runScriptGenerate = async (
 export const scriptHandlers: TavernHandlerTable = {
   'template.render': async (ctx, params) =>
     renderChatTemplate(ctx, decode(params, templateSchema, 'template.render.params')),
-  'script.generate': async (_ctx, params) => {
+  'script.generate': async (_ctx, params, deps) => {
     const { generationId, provider, config } = decode(params, generateSchema, 'script.generate.params')
     const controller = registerScriptGeneration(generationId)
+    const post = (
+      event: 'started' | 'delta' | 'done' | 'stopped' | 'error',
+      text: string | null,
+      message: string | null
+    ): void => {
+      deps.post({
+        type: 'tavern.script.event',
+        protocol: PROTOCOL_VERSION,
+        generationId,
+        event,
+        text,
+        message,
+      })
+    }
+    post('started', null, null)
     try {
-      return { text: await runScriptGenerate(provider, config, controller) }
+      const text = await runScriptGenerate(provider, config, controller, (delta) =>
+        post('delta', delta, null)
+      )
+      post('done', text, null)
+      return { text }
+    } catch (error) {
+      post(
+        controller.signal.aborted ? 'stopped' : 'error',
+        null,
+        error instanceof Error ? error.message : String(error)
+      )
+      throw error
     } finally {
       releaseScriptGeneration(generationId)
     }

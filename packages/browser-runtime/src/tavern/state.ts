@@ -51,6 +51,10 @@ export interface TavernState {
   readonly defaultContextTokens: number
   readonly defaultResponseTokens: number
   readonly streamReplies: boolean
+  /** Inject enabled card scripts into the newest message frontend and run them. */
+  readonly cardScriptsAutoRun: boolean
+  /** Allow arbitrary HTTPS scripts/styles inside the sandboxed message frontend. */
+  readonly frontendExternalResources: boolean
   /** New chats start in the managed Agent mode. */
   readonly defaultAgentMode: boolean
   /** Managed-turn parameters, applied on every managed generation. */
@@ -103,6 +107,8 @@ export const defaultTavernState = (): TavernState => ({
   defaultContextTokens: 8192,
   defaultResponseTokens: 1024,
   streamReplies: true,
+  cardScriptsAutoRun: true,
+  frontendExternalResources: false,
   defaultAgentMode: false,
   agentMode: DEFAULT_AGENT_MODE_SETTINGS,
   regexScriptOwners: {},
@@ -382,6 +388,8 @@ export const decodeTavernState = (bytes: Uint8Array): TavernState => {
     defaultContextTokens: readNumber(parsed, 'defaultContextTokens', 8192),
     defaultResponseTokens: readNumber(parsed, 'defaultResponseTokens', 1024),
     streamReplies: readBoolean(parsed, 'streamReplies', true),
+    cardScriptsAutoRun: readBoolean(parsed, 'cardScriptsAutoRun', true),
+    frontendExternalResources: readBoolean(parsed, 'frontendExternalResources', false),
     defaultAgentMode: readBoolean(parsed, 'defaultAgentMode', false),
     agentMode: readAgentMode(parsed),
     regexScriptOwners: readStringMap(parsed, 'regexScriptOwners'),
@@ -412,6 +420,8 @@ export const toTavernSettings = (state: TavernState): TavernSettings => ({
   defaultContextTokens: state.defaultContextTokens,
   defaultResponseTokens: state.defaultResponseTokens,
   streamReplies: state.streamReplies,
+  cardScriptsAutoRun: state.cardScriptsAutoRun,
+  frontendExternalResources: state.frontendExternalResources,
   defaultAgentMode: state.defaultAgentMode,
   agentMode: state.agentMode,
 })
@@ -480,6 +490,9 @@ export const patchTavernState = async (
       defaultResponseTokens:
         patch.defaultResponseTokens ?? state.defaultResponseTokens,
       streamReplies: patch.streamReplies ?? state.streamReplies,
+      cardScriptsAutoRun: patch.cardScriptsAutoRun ?? state.cardScriptsAutoRun,
+      frontendExternalResources:
+        patch.frontendExternalResources ?? state.frontendExternalResources,
       defaultAgentMode: patch.defaultAgentMode ?? state.defaultAgentMode,
       agentMode: patch.agentMode ?? state.agentMode,
       regexScriptOwners: state.regexScriptOwners,

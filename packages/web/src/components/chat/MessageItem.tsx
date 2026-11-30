@@ -1,6 +1,6 @@
 import clsx from 'clsx'
-import { useMemo, useState } from 'react'
-import type { ChatMessageView } from '@dsc/contracts'
+import { lazy, Suspense, useMemo, useState } from 'react'
+import type { CharacterScriptView, ChatMessageView } from '@dsc/contracts'
 import { useTranslate } from '../../i18n/index.js'
 import { useSettings } from '../../services/settings.js'
 import { deleteMessage, editMessage, setMessageHidden, type ChatRun } from '../../services/chat/store.js'
@@ -12,8 +12,7 @@ import { IconButton } from '../base/IconButton.js'
 import { IconEye16 } from '../base/icons-extra.js'
 import { Markdown } from '../markdown/Markdown.js'
 import { AutoGrowTextArea } from '../chatInput/AutoGrowTextArea.js'
-import { detectFrontendDocument } from '../frontend/detectFrontendDocument.js'
-import { FrontendFrame } from '../frontend/FrontendFrame.js'
+import { extractFrontendDocuments, stripFrontendDocuments } from '../frontend/frontendDocuments.js'
 import { MessageActions } from './MessageActions.js'
 import { AgentTrace } from './AgentTrace.js'
 import styles from './MessageItem.module.css'
@@ -28,6 +27,13 @@ interface MessageItemProps {
   readonly busy: boolean
   readonly avatarUrl: string | null
   readonly characterName: string
+  /** Card that owns the chat; null disables the helper bridge (group floors). */
+  readonly character: string | null
+  readonly chatId: string
+  /** Enabled card scripts when this row hosts the shared frontend; empty otherwise. */
+  readonly hostScripts: readonly CharacterScriptView[]
+  /** Chat-state signature; the host frame refreshes its helper snapshot when it changes. */
+  readonly refreshKey: string
   /** Speaker of a group reply; null keeps the single-character name. */
   readonly speakerName?: string | null
   /** Avatar of that speaker; null draws the initial. */
@@ -36,6 +42,12 @@ interface MessageItemProps {
 
 const EDIT_MIN_ROWS = 3
 const EDIT_MAX_ROWS = 14
+const NO_SCRIPTS: readonly CharacterScriptView[] = []
+// The JSR prelude and helper bridge are only needed when a frontend appears;
+// keeping them out of the first bundle protects the chat shell's initial load.
+const FrontendFrame = lazy(async () => ({
+  default: (await import('../frontend/FrontendFrame.js')).FrontendFrame,
+}))
 
 /** One message of the transcript: who spoke, the reply, the ordered trace, and the actions below it. */
 export const MessageItem = ({
@@ -46,6 +58,10 @@ export const MessageItem = ({
   busy,
   avatarUrl,
   characterName,
+  character,
+  chatId,
+  hostScripts,
+  refreshKey,
   speakerName,
   speakerAvatarUrl,
 }: MessageItemProps) => {
@@ -79,14 +95,32 @@ export const MessageItem = ({
   }
 
   const isCharacter = !message.isUser && !message.isSystem
-  // A settled character reply that is (or wraps) a complete HTML document gets
-  // the sandbox; a streaming or pending row keeps the Markdown source. The
-  // object identity is kept stable so a sibling row's stream does not rebuild
-  // a large srcdoc.
+  // A settled character reply that carries complete HTML documents gets the
+  // sandbox; a streaming or pending row keeps the Markdown source. Prose around
+  // the fences stays outside. The object identity is kept stable so a sibling
+  // row's stream does not rebuild a large srcdoc.
   const frontend = useMemo(
-    () => (streamed === null && !pending && isCharacter ? detectFrontendDocument(text) : null),
+    () => (streamed === null && !pending && isCharacter ? extractFrontendDocuments(text) : []),
     [streamed, pending, isCharacter, text]
   )
+  const prose = useMemo(
+    () => (frontend.length === 0 ? text : stripFrontendDocuments(text)),
+    [frontend, text]
+  )
+  // The largest frame is the card's main panel, not an action strip emitted
+  // with it. Scripts and snapshot refreshes attach to that document.
+  const frontendHostIndex = useMemo(() => {
+    if (frontend.length === 0) {
+      return -1
+    }
+    let best = 0
+    for (let index = 1; index < frontend.length; index += 1) {
+      if ((frontend[index]?.html.length ?? 0) > (frontend[best]?.html.length ?? 0)) {
+        best = index
+      }
+    }
+    return best
+  }, [frontend])
   const collapsedHidden = message.isHidden && !revealed
 
   return (
@@ -182,16 +216,35 @@ export const MessageItem = ({
                 <span />
                 <span />
               </div>
-            ) : text === '' ? null : frontend !== null ? (
-              <FrontendFrame frontend={frontend} />
-            ) : (
-              <Markdown
-                content={text}
-                loading={streaming}
-                cacheKey={`${pending ? 'pending' : 'm'}${String(message.index)}s${String(message.swipeId)}`}
-                className={styles.prose}
-                disableLink={false}
-              />
+            ) : text === '' ? null : (
+              <>
+                {prose === '' ? null : (
+                  <Markdown
+                    content={prose}
+                    loading={streaming}
+                    cacheKey={`${pending ? 'pending' : 'm'}${String(message.index)}s${String(message.swipeId)}`}
+                    className={styles.prose}
+                    disableLink={false}
+                  />
+                )}
+                {frontend.length === 0 ? null : (
+                  <Suspense fallback={null}>
+                    <div className={clsx(styles.frontends, prose !== '' && styles.frontendsAfterProse)}>
+                      {frontend.map((document, documentIndex) => (
+                        <FrontendFrame
+                          key={`frontend-${String(documentIndex)}`}
+                          frontend={document}
+                          token={`frontend-${character ?? 'none'}-${chatId}-${String(message.index)}-${String(message.swipeId)}-${String(documentIndex)}`}
+                          messageId={message.index}
+                          character={character}
+                          scripts={documentIndex === frontendHostIndex ? hostScripts : NO_SCRIPTS}
+                          refreshKey={documentIndex === frontendHostIndex ? refreshKey : ''}
+                        />
+                      ))}
+                    </div>
+                  </Suspense>
+                )}
+              </>
             )}
           </div>
           {pending || editing ? null : (

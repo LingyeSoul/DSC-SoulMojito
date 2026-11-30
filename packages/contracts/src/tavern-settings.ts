@@ -101,6 +101,10 @@ export interface TavernSettings {
   readonly defaultContextTokens: number
   readonly defaultResponseTokens: number
   readonly streamReplies: boolean
+  /** Inject the card's enabled TavernHelper scripts into the newest message frontend. */
+  readonly cardScriptsAutoRun: boolean
+  /** Allow scripts/styles from arbitrary HTTPS origins inside message frontends. */
+  readonly frontendExternalResources: boolean
   /** New chats start in the managed Agent mode instead of the plain ST completion. */
   readonly defaultAgentMode: boolean
   /** Managed-turn parameters; used whenever a chat runs in that mode. */
@@ -122,6 +126,8 @@ export interface TavernSettingsPatch {
   readonly defaultContextTokens?: number
   readonly defaultResponseTokens?: number
   readonly streamReplies?: boolean
+  readonly cardScriptsAutoRun?: boolean
+  readonly frontendExternalResources?: boolean
   readonly defaultAgentMode?: boolean
   readonly agentMode?: AgentModeSettings
 }

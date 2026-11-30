@@ -20,6 +20,7 @@ import { readBackupBytes, readFileBytes, readFileJson, readJsonObject } from '..
 import { reportError } from './chat/report.js'
 import { invalidatePresetDetails } from './chat/runs.js'
 import { refreshWorkspace } from './chat/workspace.js'
+import { logWarn } from './log.js'
 import { tavernRpc } from './tavern/rpc.js'
 
 /**
@@ -87,6 +88,17 @@ export const duplicateCharacter = async (name: string): Promise<CharacterView> =
 export const removeCharacter = async (name: string): Promise<void> =>
   attempt('actionDeleteCharacter', async () => {
     await tavernRpc.call('character.delete', { name })
+    // The IDB shim lives in the lazily loaded frontend chunk; keep it out of
+    // the library's first bundle while still clearing the card's virtual rows.
+    void import('../components/frontend/frontendIdb.js').then(
+      (module) => module.deleteFrontendIdbCharacter(name),
+      (cause: unknown) => {
+        logWarn('library.idb_cleanup_failed', {
+          character: name,
+          message: cause instanceof Error ? cause.message : String(cause),
+        })
+      }
+    )
     await refreshWorkspace()
   })
 
@@ -126,10 +138,11 @@ export const readCharacterScripts = (name: string): Promise<CharacterScriptsView
 export const readCharacterScriptDocument = (
   name: string,
   scriptId: string,
-  token: string
+  token: string,
+  storageSeed: Readonly<Record<string, string>>
 ): Promise<{ readonly html: string }> =>
   attempt('actionLoadCharacterScripts', () =>
-    tavernRpc.call('character.scriptDocument', { name, scriptId, token })
+    tavernRpc.call('character.scriptDocument', { name, scriptId, token, storageSeed })
   )
 
 /* -------------------------------- worlds -------------------------------- */

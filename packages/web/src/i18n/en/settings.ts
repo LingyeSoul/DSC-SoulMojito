@@ -91,6 +91,10 @@ export const settingsEn: Record<keyof typeof settingsZh, string> = {
   defaultsResponseTokens: 'Default reply length',
   defaultsResponseTokensHint: 'A preset with its own values takes precedence; accepts 8k / 1M, saved when you leave the field',
   defaultsStream: 'Stream replies',
+  defaultsCardScriptsAutoRun: 'Run card scripts automatically',
+  defaultsCardScriptsAutoRunHint: 'Opening a chat injects the card’s enabled TavernHelper scripts into the newest HTML frontend; scripts share that document and can write variables/messages through the helper. Enable only for cards you trust.',
+  defaultsFrontendExternalResources: 'Allow frontend external resources',
+  defaultsFrontendExternalResourcesHint: 'By default only the bundled CDNs and the Google Fonts stylesheet are allowed; enabling lets frontend scripts and styles load from any HTTPS origin. Enable only for cards you trust.',
   defaultsAgentMode: 'New chats use the managed Agent',
   defaultsAgentModeHint: 'Context is rebuilt from the stored chat each turn and the model may call chat tools (a tool-capable model is required). Each chat can switch later in its Session tab.',
   defaultsAgentMaxToolCalls: 'Tool calls per turn',
@@ -130,6 +134,12 @@ export const settingsEn: Record<keyof typeof settingsZh, string> = {
   storagePersistAction: 'Request persistence',
   storagePersistUnsupported: 'This browser does not support requesting persistent storage',
   storagePersistDenied: 'The browser declined the persistence request',
+
+  storageFrontendTitle: 'Frontend storage',
+  storageFrontendHint: 'localStorage, virtual IndexedDB and the shared asset-pack cache written by card frontends. Open frontends reload and write again after clearing.',
+  storageFrontendClear: 'Clear frontend storage',
+  storageFrontendClearTitle: 'Clear frontend storage?',
+  storageFrontendClearBody: 'Deletes every card frontend’s localStorage, virtual IndexedDB and the shared asset-pack cache. Chats and character cards are untouched.',
   aboutTagline: 'A SillyTavern-compatible tavern in your browser',
   aboutBody:
     'Character cards, world info, presets and chats stay in this browser and only reach the endpoint you configured when a reply is generated. Forked from deepseek-ai/chat-demo.',

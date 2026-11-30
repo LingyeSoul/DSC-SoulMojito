@@ -1,159 +1,175 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
+import type { CharacterScriptView } from '@dsc/contracts'
 import { useTranslate } from '../../i18n/index.js'
-import type { FrontendDocument } from './detectFrontendDocument.js'
+import { useChatStore } from '../../services/chat/store.js'
+import { logWarn } from '../../services/log.js'
+import { tavernRpc } from '../../services/tavern/rpc.js'
+import { isRecord } from '../../utils/records.js'
+import type { FrontendDocument } from './frontendDocuments.js'
+import { readFrontendStorage } from './frontendStorage.js'
+import {
+  HELPER_EVENT_MESSAGE,
+  installTavernHelperBridge,
+  type TavernHelperBridge,
+  type TavernHelperButton,
+} from './tavernHelperBridge.js'
 import styles from './FrontendFrame.module.css'
 
-/** The only message the sandbox may send: its own content height. */
+/** Host/frame channels; the prelude tags its reports with the frame token. */
 const HEIGHT_MESSAGE = 'soulmofrontend:height'
+const VIEWPORT_MESSAGE = 'soulmofrontend:viewport'
+const THEME_MESSAGE = 'soulmofrontend:theme'
 const MIN_HEIGHT = 120
 const MAX_HEIGHT = 1200
 const INITIAL_HEIGHT = 320
 
-const RESOURCE_SOURCES = [
-  'https://cdn.jsdelivr.net',
-  'https://unpkg.com',
-  'https://esm.sh',
-  'https://cdnjs.cloudflare.com',
-  'https://cdn.tailwindcss.com',
-].join(' ')
-
-/**
- * The frame's own policy: no network by default except the CDN hosts cards
- * commonly load from, inline script and style allowed (the documents are
- * self-contained), images/fonts/media limited to https/data/blob. Mirrors the
- * plugin's FRONTEND_CSP (client-src/00-shell-head.js), minus its optional
- * wildcard switch. `base-uri 'none'` stops a document from rewriting its own
- * relative URLs; `frame-src 'none'` stops nested frames.
- */
-const CONTENT_SECURITY_POLICY = [
-  "default-src 'none'",
-  `script-src 'unsafe-inline' 'unsafe-eval' ${RESOURCE_SOURCES}`,
-  `style-src 'unsafe-inline' ${RESOURCE_SOURCES}`,
-  'img-src data: blob: https:',
-  'font-src data: blob: https:',
-  'media-src data: blob: https:',
-  'worker-src blob:',
-  'connect-src https: blob:',
-  "frame-src 'none'",
-  "object-src 'none'",
-  "base-uri 'none'",
-  "form-action 'self' about: blob:",
-].join('; ')
-
-/**
- * Reports the document's own height to the host. Coalesced by animation frame
- * and de-duplicated so a steady page sends nothing; ResizeObserver covers late
- * fonts/images, load and resize are the fallbacks. The host validates the
- * message source, so no token travels in the message.
- */
-const HEIGHT_REPORTER = `(function () {
-  var last = -1;
-  var queued = false;
-  function flush() {
-    queued = false;
-    var root = document.documentElement;
-    var body = document.body;
-    var height = 0;
-    if (body) {
-      var style = getComputedStyle(body);
-      var margins = (parseFloat(style.marginTop) || 0) + (parseFloat(style.marginBottom) || 0);
-      height = Math.max(body.scrollHeight, body.getBoundingClientRect().height) + margins;
+/** The host canvas color a transparent card would otherwise paint white. */
+const hostBackgroundColor = (): string => {
+  try {
+    const color = getComputedStyle(document.body).backgroundColor
+    if (color !== '' && color !== 'transparent' && color !== 'rgba(0, 0, 0, 0)') {
+      return color
     }
-    if (!(height > 0) && root) height = root.scrollHeight;
-    if (!(height > 0) || height === last) return;
-    last = height;
-    try { parent.postMessage({ type: ${JSON.stringify(HEIGHT_MESSAGE)}, height: height }, '*'); } catch {}
+  } catch {
+    // Reading the host theme fails only in tests with no layout; the white canvas is the fallback.
   }
-  function schedule() {
-    if (queued) return;
-    queued = true;
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(flush); else setTimeout(flush, 0);
-  }
-  if (typeof ResizeObserver === 'function') {
-    var observer = new ResizeObserver(schedule);
-    if (document.documentElement) observer.observe(document.documentElement);
-    if (document.body) observer.observe(document.body);
-  }
-  addEventListener('load', schedule);
-  addEventListener('resize', schedule);
-  schedule();
-})();`
-
-const escapeAttribute = (value: string): string =>
-  value.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
-
-const CSP_META = `<meta http-equiv="Content-Security-Policy" content="${escapeAttribute(CONTENT_SECURITY_POLICY)}">`
-const REPORTER_TAG = `<script>${HEIGHT_REPORTER}</script>`
-
-/** Fragments get a quiet neutral canvas; a complete document keeps its own styles. */
-const FRAGMENT_STYLE = `<style>
-html { color-scheme: light dark; }
-body { margin: 0; padding: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 15px; line-height: 1.6; color: CanvasText; background: Canvas; }
-img, video, svg { max-width: 100%; }
-</style>`
-
-const HEAD_OPEN = /<head(?:\s[^>]*)?>/i
-const HEAD_BLOCK = /<head(?:\s[^>]*)?>([\s\S]*?)<\/head\s*>/i
-const BODY_BLOCK = /<body(?:\s[^>]*)?>([\s\S]*?)<\/body\s*>/i
-const BODY_CLOSE = /<\/body\s*>/i
-const HTML_OPEN = /<html(?:\s[^>]*)?>/i
-const HTML_CLOSE = /<\/html\s*>/i
-const DOCTYPE = /<!doctype\s+html\b[^>]*>/i
-
-/**
- * Inserts before the last occurrence: a document may contain `</body>` inside a
- * script string, and only the final one closes the real body.
- */
-const insertBeforeLast = (text: string, tag: RegExp, injected: string): string | null => {
-  const matches = Array.from(text.matchAll(new RegExp(tag.source, `${tag.flags}g`)))
-  const last = matches.at(-1)
-  if (last?.index === undefined) {
-    return null
-  }
-  return `${text.slice(0, last.index)}${injected}${text.slice(last.index)}`
-}
-
-/** The iframe document: policy first, then the sandboxed content, then the height reporter. */
-const buildSrcDoc = (frontend: FrontendDocument): string => {
-  if (frontend.kind === 'fragment') {
-    const head = HEAD_BLOCK.exec(frontend.html)?.[1] ?? ''
-    const body = BODY_BLOCK.exec(frontend.html)?.[1] ?? frontend.html.replace(HEAD_BLOCK, '')
-    return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${CSP_META}${FRAGMENT_STYLE}${head}</head><body>${body}${REPORTER_TAG}</body></html>`
-  }
-  let documentText = frontend.html
-  if (HEAD_OPEN.test(documentText)) {
-    documentText = documentText.replace(HEAD_OPEN, (tag) => `${tag}${CSP_META}`)
-  } else if (HTML_OPEN.test(documentText)) {
-    documentText = documentText.replace(HTML_OPEN, (tag) => `${tag}<head>${CSP_META}</head>`)
-  } else {
-    documentText = documentText.replace(DOCTYPE, (tag) => `${tag}${CSP_META}`)
-  }
-  const withReporter =
-    insertBeforeLast(documentText, BODY_CLOSE, REPORTER_TAG) ??
-    insertBeforeLast(documentText, HTML_CLOSE, REPORTER_TAG)
-  return withReporter ?? `${documentText}${REPORTER_TAG}`
+  return '#ffffff'
 }
 
 interface FrontendFrameProps {
   readonly frontend: FrontendDocument
+  /** Scopes this frame's helper traffic; unique per message document. */
+  readonly token: string
+  readonly messageId: number
+  /** Card name; null renders the document without the helper bridge. */
+  readonly character: string | null
+  /** Enabled card scripts injected into this document; empty for a plain frontend. */
+  readonly scripts: readonly CharacterScriptView[]
+  /** Changes when the chat state a script can observe changes; triggers a snapshot refresh. */
+  readonly refreshKey: string
 }
 
 /**
- * A settled assistant message that is an HTML document, rendered in a sandbox
- * with no same-origin access: it cannot read the host DOM, storage or cookies,
- * and the only bridge back is its reported height. The source toggle stays for
- * inspecting what a card actually emitted.
+ * A settled assistant message that carries an HTML document, rendered in a
+ * sandbox with no same-origin access. The worker assembles the document with
+ * the TavernHelper prelude; this component installs the host half of the bridge,
+ * applies height/theme/viewport reports, and keeps the source toggle.
  */
-export const FrontendFrame = ({ frontend }: FrontendFrameProps) => {
+export const FrontendFrame = ({
+  frontend,
+  token,
+  messageId,
+  character,
+  scripts,
+  refreshKey,
+}: FrontendFrameProps) => {
   const t = useTranslate()
+  const externalResources = useChatStore(
+    (state) => state.settings?.frontendExternalResources ?? false
+  )
+  const containerRef = useRef<HTMLDivElement>(null)
   const frameRef = useRef<HTMLIFrameElement>(null)
-  const [height, setHeight] = useState(INITIAL_HEIGHT)
+  const bridgeRef = useRef<TavernHelperBridge | null>(null)
+  const dragRef = useRef<{ pointerId: number; startY: number; startHeight: number } | null>(
+    null
+  )
+  const [srcDoc, setSrcDoc] = useState<string | null>(null)
+  const [buildError, setBuildError] = useState<string | null>(null)
   const [showSource, setShowSource] = useState(false)
-  const srcDoc = useMemo(() => buildSrcDoc(frontend), [frontend])
+  const [height, setHeight] = useState(INITIAL_HEIGHT)
+  const [manualHeight, setManualHeight] = useState<number | null>(null)
+  const [dragging, setDragging] = useState(false)
+  const [fullscreen, setFullscreen] = useState(false)
+  const [hidden, setHidden] = useState(false)
+  const [buttonsByScript, setButtonsByScript] = useState<
+    Readonly<Record<string, readonly TavernHelperButton[]>>
+  >({})
+  const buttons = useMemo(() => Object.values(buttonsByScript).flat(), [buttonsByScript])
+  const storageSeed = useMemo(() => readFrontendStorage(character ?? ''), [character])
+
+  // The worker owns the prelude source; the shell only receives the srcdoc.
+  useEffect(() => {
+    let cancelled = false
+    setSrcDoc(null)
+    setBuildError(null)
+    setButtonsByScript({})
+    void tavernRpc
+      .call('frontend.document', {
+        token,
+        messageId,
+        documents: [frontend],
+        scripts: scripts.map((script) => ({
+          id: script.id,
+          name: script.name,
+          info: script.info,
+          content: script.content,
+        })),
+        scriptHostIndex: scripts.length > 0 ? 0 : -1,
+        storageSeed,
+        externalResources,
+        hostBackground: hostBackgroundColor(),
+      })
+      .then(
+        (result) => {
+          if (!cancelled) {
+            setSrcDoc(result.documents[0] ?? null)
+          }
+        },
+        (cause: unknown) => {
+          if (!cancelled) {
+            setBuildError(cause instanceof Error ? cause.message : String(cause))
+          }
+        }
+      )
+    return () => {
+      cancelled = true
+    }
+  }, [frontend, token, messageId, scripts, storageSeed, externalResources])
 
   useEffect(() => {
     setHeight(INITIAL_HEIGHT)
+    setManualHeight(null)
+    setDragging(false)
+    setHidden(false)
   }, [srcDoc])
+
+  // Layout effect: the helper listener must exist before the srcdoc scripts post.
+  useLayoutEffect(() => {
+    const frame = frameRef.current
+    if (frame === null || srcDoc === null || showSource || character === null || character === '') {
+      return
+    }
+    const bridge = installTavernHelperBridge({
+      frame,
+      token,
+      character,
+      scriptId: '',
+      scriptName: '',
+      onFramePrefs: (prefs) => {
+        setHidden(prefs.hidden)
+        if (prefs.height !== null) {
+          setManualHeight(Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, Math.round(prefs.height))))
+        }
+      },
+      onScriptButtons: (scriptId, list) =>
+        setButtonsByScript((current) => ({ ...current, [scriptId]: list })),
+    })
+    bridgeRef.current = bridge
+    return () => {
+      bridge.dispose()
+      if (bridgeRef.current === bridge) {
+        bridgeRef.current = null
+      }
+    }
+  }, [srcDoc, showSource, token, character])
+
+  useEffect(() => {
+    if (refreshKey === '') {
+      return
+    }
+    void bridgeRef.current?.refresh()
+  }, [refreshKey])
 
   useEffect(() => {
     const onMessage = (event: MessageEvent<unknown>): void => {
@@ -161,52 +177,240 @@ export const FrontendFrame = ({ frontend }: FrontendFrameProps) => {
         return
       }
       const data = event.data
-      if (data === null || typeof data !== 'object') {
+      if (!isRecord(data) || data['type'] !== HEIGHT_MESSAGE || data['token'] !== token) {
         return
       }
-      const record = data as { type?: unknown; height?: unknown }
-      if (
-        record.type !== HEIGHT_MESSAGE ||
-        typeof record.height !== 'number' ||
-        !Number.isFinite(record.height)
-      ) {
+      const reported = data['height']
+      if (typeof reported !== 'number' || !Number.isFinite(reported)) {
         return
       }
-      setHeight(Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, Math.round(record.height))))
+      setHeight(Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, Math.round(reported))))
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
+  }, [token])
+
+  const postToFrame = useCallback((message: Readonly<Record<string, unknown>>): void => {
+    try {
+      frameRef.current?.contentWindow?.postMessage(message, '*')
+    } catch (cause) {
+      logWarn('frontend.post_failed', {
+        type: typeof message['type'] === 'string' ? message['type'] : '',
+        message: cause instanceof Error ? cause.message : String(cause),
+      })
+    }
   }, [])
 
+  const postEnvironment = useCallback((): void => {
+    postToFrame({ type: VIEWPORT_MESSAGE, height: window.innerHeight })
+    postToFrame({ type: THEME_MESSAGE, background: hostBackgroundColor() })
+  }, [postToFrame])
+
+  useEffect(() => {
+    const postTheme = (): void => {
+      postToFrame({ type: THEME_MESSAGE, background: hostBackgroundColor() })
+    }
+    const observer = new MutationObserver(postTheme)
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class', 'style', 'data-theme'],
+    })
+    const media = matchMedia('(prefers-color-scheme: dark)')
+    media.addEventListener('change', postTheme)
+    return () => {
+      observer.disconnect()
+      media.removeEventListener('change', postTheme)
+    }
+  }, [postToFrame])
+
+  const dispatchButton = (button: TavernHelperButton): void => {
+    postToFrame({ type: HELPER_EVENT_MESSAGE, token, event: button.event, args: [] })
+  }
+
+  useEffect(() => {
+    const onChange = (): void => {
+      setFullscreen(document.fullscreenElement === containerRef.current)
+    }
+    document.addEventListener('fullscreenchange', onChange)
+    return () => document.removeEventListener('fullscreenchange', onChange)
+  }, [])
+
+  const toggleFullscreen = async (): Promise<void> => {
+    const container = containerRef.current
+    if (container === null) {
+      return
+    }
+    try {
+      if (document.fullscreenElement === container) {
+        await document.exitFullscreen()
+      } else {
+        await container.requestFullscreen()
+      }
+    } catch (cause) {
+      logWarn('frontend.fullscreen_failed', {
+        message: cause instanceof Error ? cause.message : String(cause),
+      })
+    }
+  }
+
+  const resizeTo = useCallback((next: number): void => {
+    setManualHeight(Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, Math.round(next))))
+  }, [])
+
+  const beginResize = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    if (event.button !== 0) {
+      return
+    }
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startY: event.clientY,
+      startHeight: manualHeight ?? height,
+    }
+    setDragging(true)
+    event.preventDefault()
+  }
+
+  useEffect(() => {
+    if (!dragging) {
+      return
+    }
+    const onMove = (event: PointerEvent): void => {
+      const drag = dragRef.current
+      if (drag === null || drag.pointerId !== event.pointerId) {
+        return
+      }
+      resizeTo(drag.startHeight + event.clientY - drag.startY)
+    }
+    const onEnd = (event: PointerEvent): void => {
+      if (dragRef.current?.pointerId !== event.pointerId) {
+        return
+      }
+      dragRef.current = null
+      setDragging(false)
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onEnd)
+    window.addEventListener('pointercancel', onEnd)
+    return () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onEnd)
+      window.removeEventListener('pointercancel', onEnd)
+    }
+  }, [dragging, resizeTo])
+
+  const resizeKey = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      resizeTo((manualHeight ?? height) + (event.key === 'ArrowDown' ? 16 : -16))
+    } else if (event.key === 'Home') {
+      event.preventDefault()
+      setManualHeight(null)
+    } else if (event.key === 'End') {
+      event.preventDefault()
+      resizeTo(MAX_HEIGHT)
+    }
+  }
+
   return (
-    <div className={styles.frame} data-testid="frontend-document">
+    <div ref={containerRef} className={styles.frame} data-testid="frontend-document">
       <div className={styles.bar}>
         <span className={styles.title}>{t('frontendFrameTitle')}</span>
-        <button
-          type="button"
-          className={styles.toggle}
-          aria-pressed={showSource}
-          data-testid="frontend-source-toggle"
-          onClick={() => setShowSource(!showSource)}
-        >
-          {t('frontendSource')}
-        </button>
+        <div className={styles.barActions}>
+          <button
+            type="button"
+            className={styles.toggle}
+            aria-pressed={fullscreen}
+            data-testid="frontend-fullscreen"
+            onClick={() => void toggleFullscreen()}
+          >
+            {fullscreen ? t('frontendExitFullscreen') : t('frontendFullscreen')}
+          </button>
+          <button
+            type="button"
+            className={styles.toggle}
+            aria-pressed={showSource}
+            data-testid="frontend-source-toggle"
+            onClick={() => setShowSource(!showSource)}
+          >
+            {t('frontendSource')}
+          </button>
+        </div>
       </div>
       {showSource ? (
         <pre className={styles.source} data-testid="frontend-source">
           {frontend.html}
         </pre>
+      ) : buildError !== null ? (
+        <p className={styles.error} data-testid="frontend-error">
+          {buildError}
+        </p>
+      ) : srcDoc === null ? (
+        <div className={styles.loading} data-testid="frontend-loading" style={{ height: INITIAL_HEIGHT }} />
       ) : (
-        <iframe
-          ref={frameRef}
-          className={styles.canvas}
-          title={t('frontendFrameTitle')}
-          sandbox="allow-scripts allow-modals allow-forms"
-          srcDoc={srcDoc}
-          style={{ height }}
-          data-testid="frontend-frame"
-        />
+        <>
+          <div
+            className={styles.viewport}
+            style={{
+              height: manualHeight ?? height,
+              display: hidden ? 'none' : undefined,
+            }}
+          >
+            <iframe
+              ref={frameRef}
+              className={styles.canvas}
+              title={t('frontendFrameTitle')}
+              sandbox="allow-scripts allow-modals allow-forms"
+              referrerPolicy="no-referrer"
+              srcDoc={srcDoc}
+              style={{ height: '100%' }}
+              data-testid="frontend-frame"
+              onLoad={postEnvironment}
+            />
+            {dragging ? (
+              <div className={styles.resizeShield} data-testid="frontend-resize-shield" />
+            ) : null}
+          </div>
+          <div
+            className={styles.resize}
+            role="separator"
+            aria-orientation="horizontal"
+            aria-label={t('frontendResize')}
+            aria-valuemin={MIN_HEIGHT}
+            aria-valuemax={MAX_HEIGHT}
+            aria-valuenow={Math.round(manualHeight ?? height)}
+            tabIndex={0}
+            data-testid="frontend-resize"
+            style={{ display: hidden ? 'none' : undefined }}
+            onPointerDown={beginResize}
+            onDoubleClick={() => setManualHeight(null)}
+            onKeyDown={resizeKey}
+          />
+          {buttons.length === 0 ? null : (
+            <div className={styles.buttons} data-testid="frontend-buttons">
+              {buttons.map((button) => (
+                <button
+                  key={button.event}
+                  type="button"
+                  className={styles.button}
+                  onClick={() => dispatchButton(button)}
+                >
+                  {button.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </>
       )}
+      {fullscreen ? (
+        <button
+          type="button"
+          className={styles.fullscreenExit}
+          data-testid="frontend-fullscreen-exit"
+          onClick={() => void toggleFullscreen()}
+        >
+          {t('frontendExitFullscreen')}
+        </button>
+      ) : null}
     </div>
   )
 }

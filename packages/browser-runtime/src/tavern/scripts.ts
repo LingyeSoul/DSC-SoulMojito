@@ -1,6 +1,8 @@
 import type { CharacterCardIR } from '@dsh-soulmojito/format'
 import { buildIframeScript, helperLibraryTags } from '@dsh-soulmojito/jsr/client'
 import type { CharacterScriptsView, CharacterScriptView } from '@dsc/contracts'
+import { localStorageIframeSource, serializeFrontendStorageSeed } from './frontend.js'
+import { indexedDbIframeSource } from './frontend-idb.js'
 
 interface ScriptNode {
   readonly id?: unknown
@@ -70,12 +72,16 @@ export const collectCardScripts = (
 }
 
 /** Builds a sandboxed srcdoc document for one JSR card script. */
-export const buildCardScriptDocument = (script: CharacterScriptView, token: string): string => {
+export const buildCardScriptDocument = (
+  script: CharacterScriptView,
+  token: string,
+  storageSeed: Readonly<Record<string, string>>
+): string => {
   const prelude = buildIframeScript(
     token,
     -1,
-    '{}',
-    { localStorage: '', indexedDb: '' },
+    serializeFrontendStorageSeed(storageSeed),
+    { localStorage: localStorageIframeSource(), indexedDb: indexedDbIframeSource() },
     { scriptId: script.id, scriptName: script.name, scriptInfo: script.info }
   )
   const body = script.content.replace(/<\/script/gi, '<\\/script')

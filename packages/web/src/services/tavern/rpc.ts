@@ -7,6 +7,7 @@ import {
   type TavernResult,
   type TavernRpcRequest,
   type TavernRpcResult,
+  type TavernScriptEvent,
   type WorkerToMain,
 } from '@dsc/contracts'
 
@@ -33,6 +34,8 @@ let workerInstance: Worker | null = null
 let requestCounter = 0
 const pending = new Map<string, PendingRequest>()
 const chatListeners = new Set<ChatEventListener>()
+type ScriptEventListener = (event: TavernScriptEvent) => void
+const scriptListeners = new Set<ScriptEventListener>()
 
 const failPending = (detail: string): void => {
   for (const [id, entry] of pending) {
@@ -71,9 +74,18 @@ const dispatchChatEvent = (message: WorkerToMain): void => {
   }
 }
 
+const dispatchScriptEvent = (message: WorkerToMain): void => {
+  if (message.type === 'tavern.script.event') {
+    for (const listener of [...scriptListeners]) {
+      listener(message)
+    }
+  }
+}
+
 const handleMessage = (event: MessageEvent<WorkerToMain>): void => {
   settle(event.data)
   dispatchChatEvent(event.data)
+  dispatchScriptEvent(event.data)
 }
 
 /** Lazily creates the single runtime worker; the page never talks to it directly. */
@@ -145,11 +157,20 @@ const subscribeChatEvents = (listener: ChatEventListener): (() => void) => {
   }
 }
 
+/** Subscribes to card-script generation progress; returns an unsubscribe function. */
+const subscribeScriptEvents = (listener: ScriptEventListener): (() => void) => {
+  scriptListeners.add(listener)
+  return () => {
+    scriptListeners.delete(listener)
+  }
+}
+
 /** Typed client of the browser runtime. `call` is the only entry for Tavern methods. */
 export const tavernRpc = {
   call,
   bootstrap: (): Promise<TavernBootstrap> => call('bootstrap', null),
   subscribeChatEvents,
+  subscribeScriptEvents,
 }
 
 /** True when the error came back from a Tavern RPC rather than from the page itself. */

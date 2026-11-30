@@ -53,6 +53,26 @@ describe('chat actions over RPC', () => {
     expect(reread).toEqual(deleted)
   })
 
+  it('stores nested JSON chat variables written by a frontend', async () => {
+    const { harness, chatId } = await withChat()
+    const setting = {
+      difficulty: 'hard',
+      flags: [1, true, null],
+      nested: { money: 1200, name: 'ttk' },
+    }
+    const updated = await harness.rpc('chat.variables', {
+      character: CARD.data.name,
+      chatId,
+      variables: { ttk_game_setting: setting },
+    })
+    expect(updated.variables).toEqual({ ttk_game_setting: setting })
+
+    const reread = await harness.rpc('chat.read', { character: CARD.data.name, chatId })
+    expect(reread.variables).toEqual({ ttk_game_setting: setting })
+    const tree = await harness.rpc('chat.variableTree', { character: CARD.data.name, chatId })
+    expect(tree.variables).toEqual({ ttk_game_setting: setting })
+  })
+
   it('refuses to delete the opening message while it is the only one', async () => {
     const { harness, chatId } = await withChat()
     await expect(

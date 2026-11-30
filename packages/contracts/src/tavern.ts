@@ -31,11 +31,13 @@ export type {
 } from './tavern-assets.js'
 import type { ChatVariableValue, ScriptResultView, TavernChatMethodMap } from './tavern-chat.js'
 import type { TavernDataBankMethodMap } from './tavern-data-bank.js'
+import type { FrontendMethodMap } from './tavern-frontend.js'
 import type { StorageInfo, TavernSettings, TavernSettingsMethodMap } from './tavern-settings.js'
 
 export * from './tavern-assets.js'
 export * from './tavern-chat.js'
 export * from './tavern-data-bank.js'
+export * from './tavern-frontend.js'
 export * from './tavern-settings.js'
 
 export interface CharacterScriptView {
@@ -83,7 +85,12 @@ export interface TavernScriptMethodMap {
     readonly result: { readonly scripts: readonly Readonly<Record<string, unknown>>[] }
   }
   readonly 'character.scriptDocument': {
-    readonly params: { readonly name: string; readonly scriptId: string; readonly token: string }
+    readonly params: {
+      readonly name: string
+      readonly scriptId: string
+      readonly token: string
+      readonly storageSeed: Readonly<Record<string, string>>
+    }
     readonly result: { readonly html: string }
   }
   readonly 'template.render': {
@@ -146,7 +153,8 @@ export type TavernMethodMap = TavernAssetMethodMap &
   TavernChatMethodMap &
   TavernSettingsMethodMap &
   TavernScriptMethodMap &
-  TavernDataBankMethodMap
+  TavernDataBankMethodMap &
+  FrontendMethodMap
 
 export type TavernMethod = keyof TavernMethodMap
 export type TavernParams<M extends TavernMethod> = TavernMethodMap[M]['params']
@@ -178,6 +186,7 @@ export const TAVERN_METHOD_NAMES = [
   'character.scripts.put',
   'character.scripts.patch',
   'character.scriptDocument',
+  'frontend.document',
   'world.list',
   'world.create',
   'world.import',
@@ -313,3 +322,13 @@ export interface TavernRpcError {
 }
 
 export type TavernRpcResult = TavernRpcOk | TavernRpcError
+
+/** One card-script generation progress event, posted while `script.generate` runs. */
+export interface TavernScriptEvent {
+  readonly type: 'tavern.script.event'
+  readonly protocol: typeof PROTOCOL_VERSION
+  readonly generationId: string
+  readonly event: 'started' | 'delta' | 'done' | 'stopped' | 'error'
+  readonly text: string | null
+  readonly message: string | null
+}

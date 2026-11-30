@@ -75,6 +75,24 @@ export const DefaultsSection = () => {
         testId="setting-stream"
       />
       <Toggle
+        checked={settings.cardScriptsAutoRun}
+        onChange={(cardScriptsAutoRun) => void patchSettings({ cardScriptsAutoRun })}
+        label={t('defaultsCardScriptsAutoRun')}
+        description={t('defaultsCardScriptsAutoRunHint')}
+        disabled={false}
+        testId="setting-card-scripts-auto-run"
+      />
+      <Toggle
+        checked={settings.frontendExternalResources}
+        onChange={(frontendExternalResources) =>
+          void patchSettings({ frontendExternalResources })
+        }
+        label={t('defaultsFrontendExternalResources')}
+        description={t('defaultsFrontendExternalResourcesHint')}
+        disabled={false}
+        testId="setting-frontend-external-resources"
+      />
+      <Toggle
         checked={settings.defaultAgentMode}
         onChange={(defaultAgentMode) => void patchSettings({ defaultAgentMode })}
         label={t('defaultsAgentMode')}

@@ -56,6 +56,17 @@
   color: var(--mo-ink);
 }
 
+/* Frames stack under the prose that introduced them. */
+.frontends {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-2);
+}
+
+.frontendsAfterProse {
+  margin-top: var(--mo-space-2);
+}
+
 /* The user's words sit in a warm bubble on the right: the one place rum appears in a chat. */
 .user {
   align-items: flex-end;

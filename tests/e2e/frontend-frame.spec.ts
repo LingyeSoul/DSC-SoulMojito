@@ -53,6 +53,11 @@ test.skip(
 test('a settled HTML reply renders in a sandboxed frame and markdown stays plain', async ({ page }) => {
   const pageErrors: string[] = []
   page.on('pageerror', (error) => pageErrors.push(error.message))
+  // The runtime loads the pinned JSR libraries from jsdelivr. The probe needs
+  // none of them, so the test stays offline-safe instead of waiting on a CDN.
+  await page.route('https://cdn.jsdelivr.net/**', (route) =>
+    route.fulfill({ contentType: 'application/javascript', body: '' })
+  )
 
   await page.goto('/')
 
@@ -102,12 +107,127 @@ test('a settled HTML reply renders in a sandboxed frame and markdown stays plain
   await page.waitForTimeout(150)
   await expect(frame).toHaveCSS('height', '600px')
 
+  // A pointer drag overrides the reported height; double-click restores auto.
+  const resize = assistant.getByTestId('frontend-resize')
+  await resize.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+  await resize.hover()
+  const beforeResize = (await frame.boundingBox())?.height ?? 0
+  const handleBox = await resize.boundingBox()
+  expect(handleBox).not.toBeNull()
+  if (handleBox !== null) {
+    await page.mouse.move(
+      handleBox.x + handleBox.width / 2,
+      handleBox.y + handleBox.height / 2
+    )
+    await page.mouse.down()
+    await page.mouse.move(
+      handleBox.x + handleBox.width / 2,
+      handleBox.y + handleBox.height / 2 - 120,
+      { steps: 5 }
+    )
+    await page.mouse.up()
+  }
+  const afterResize = (await frame.boundingBox())?.height ?? 0
+  expect(afterResize).toBeLessThan(beforeResize - 60)
+  await resize.dblclick()
+  await expect.poll(async () => (await frame.boundingBox())?.height ?? 0).toBeGreaterThan(afterResize)
+
+  // Fullscreen uses the container, so the sandboxed document keeps its origin.
+  const fullscreen = assistant.getByTestId('frontend-fullscreen')
+  await fullscreen.click()
+  await expect
+    .poll(async () => page.evaluate(() => document.fullscreenElement !== null))
+    .toBe(true)
+  await expect(fullscreen).toHaveAttribute('aria-pressed', 'true')
+  await expect(fullscreen).toBeHidden()
+  // Headless Chromium does not route Escape to the fullscreen controller;
+  // the floating exit control is the reliable path in automation.
+  const fullscreenExit = assistant.getByTestId('frontend-fullscreen-exit')
+  await expect(fullscreenExit).toBeVisible()
+  await fullscreenExit.click()
+  await expect
+    .poll(async () => page.evaluate(() => document.fullscreenElement === null))
+    .toBe(true)
+  await expect(fullscreen).toHaveAttribute('aria-pressed', 'false')
+
   // The source toggle still exposes the raw HTML without framing it.
   await assistant.getByTestId('frontend-source-toggle').click()
   await expect(assistant.getByTestId('frontend-source')).toContainText('<h1 id="beauty-probe">')
   await expect(assistant.getByTestId('frontend-frame')).toHaveCount(0)
   await assistant.getByTestId('frontend-source-toggle').click()
   await expect(assistant.getByTestId('frontend-frame')).toBeVisible()
+
+  // A fenced document inside prose keeps the prose and frames the HTML.
+  await assistant.hover()
+  await assistant.getByRole('button', { name: /^(Edit|编辑)$/ }).click()
+  await testId(page, 'edit-message-input').fill(
+    `Here is the panel:\n\n\`\`\`html\n${HTML_DOC}\n\`\`\`\n\nEnjoy.`
+  )
+  await testId(page, 'save-message-edit').click()
+  await expect(assistant.getByTestId('frontend-frame')).toBeVisible({ timeout: 30_000 })
+  await expect(assistant).toContainText('Here is the panel:')
+  await expect(assistant).toContainText('Enjoy.')
+  await expect(assistant.locator('pre')).toHaveCount(0)
+  await expect(
+    assistant.frameLocator('[data-testid="frontend-frame"]').locator('#beauty-probe')
+  ).toHaveText('Beautified frontend')
+
+  // The same frame is a TavernHelper client: real card state crosses the bridge
+  // and the sandboxed localStorage shim works without same-origin access.
+  const HELPER_HTML = `<!doctype html>
+<html>
+<body>
+<div id="helper-probe">pending</div>
+<div id="storage-probe">pending</div>
+<div id="idb-probe">pending</div>
+<script>
+  try {
+    localStorage.setItem('jsr-probe', 'stored-ok')
+    document.getElementById('storage-probe').textContent = localStorage.getItem('jsr-probe') || 'missing'
+  } catch (error) {
+    document.getElementById('storage-probe').textContent = 'failed:' + error.message
+  }
+  TavernHelper.getCharacter('current').then(function (character) {
+    document.getElementById('helper-probe').textContent = 'char:' + character.name
+  }, function (error) {
+    document.getElementById('helper-probe').textContent = 'failed:' + error.message
+  })
+</script>
+<script>
+  var idbOpen = indexedDB.open('probe-db', 1)
+  idbOpen.onupgradeneeded = function () {
+    idbOpen.result.createObjectStore('rows')
+  }
+  idbOpen.onerror = function () {
+    document.getElementById('idb-probe').textContent = 'open-failed'
+  }
+  idbOpen.onsuccess = function () {
+    var db = idbOpen.result
+    var write = db.transaction('rows', 'readwrite')
+    write.oncomplete = function () {
+      var read = db.transaction('rows', 'readonly').objectStore('rows').get('row-1')
+      read.onsuccess = function () {
+        document.getElementById('idb-probe').textContent =
+          read.result && read.result.hello ? read.result.hello : 'missing'
+      }
+      read.onerror = function () {
+        document.getElementById('idb-probe').textContent = 'read-failed'
+      }
+    }
+    write.objectStore('rows').put({ hello: 'idb-ok' }, 'row-1')
+  }
+</script>
+</body>
+</html>`
+  await assistant.hover()
+  await assistant.getByRole('button', { name: /^(Edit|编辑)$/ }).click()
+  await testId(page, 'edit-message-input').fill(HELPER_HTML)
+  await testId(page, 'save-message-edit').click()
+  await expect(assistant.getByTestId('frontend-frame')).toBeVisible({ timeout: 30_000 })
+  const helperFrame = assistant.frameLocator('[data-testid="frontend-frame"]')
+  await expect(helperFrame.locator('#helper-probe')).toHaveText('char:E2E Bard')
+  await expect(helperFrame.locator('#storage-probe')).toHaveText('stored-ok')
+  await expect(helperFrame.locator('#idb-probe')).toHaveText('idb-ok')
 
   // A later ordinary reply keeps the Markdown renderer.
   await testId(page, 'chat-input').fill('And a plain reply')

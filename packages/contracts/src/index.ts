@@ -4,6 +4,8 @@
  * `PROTOCOL_VERSION` when a message shape changes incompatibly.
  */
 
+import type { TavernChatEvent, TavernRpcResult, TavernScriptEvent } from './tavern.js'
+
 export const PROTOCOL_VERSION = 1 as const
 
 /** The effort values a provider may accept; `off` asks for none. */
@@ -158,7 +160,12 @@ export interface StorageProbeResult {
   readonly error: string | null
 }
 
-export type WorkerToMain = AgentEvent | StorageProbeResult | import('./tavern.js').TavernRpcResult | import('./tavern.js').TavernChatEvent
+export type WorkerToMain =
+  | AgentEvent
+  | StorageProbeResult
+  | TavernRpcResult
+  | TavernChatEvent
+  | TavernScriptEvent
 
 export const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   value !== null && typeof value === 'object' && !Array.isArray(value)

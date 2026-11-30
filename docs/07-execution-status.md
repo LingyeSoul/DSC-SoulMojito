@@ -26,7 +26,7 @@
 6. 群聊：资料库建群、成员启用/禁用、MANUAL / NATURAL / LIST 发言策略、群问候、成员选择器、回复按发言者署名。
 7. Agent 托管模式：每聊天可切换；模型可调用角色 / 世界书 / 历史 / 变量 / 记忆 / 数据银行工具，工具可用时系统提示词会追加工具使用策略；Reasoning 与工具步骤按发生顺序交错显示，思考折叠、工具单步可展开；设置可让新聊天默认开启，并配置加载轮数、单轮工具上限、执行方式与工具白名单。
 8. 数据银行：导入文本文件、自动分块、词法检索、按聊天附加、提示词注入、Agent 工具检索；不做向量。
-9. 美化前端：完整 HTML / 片段 / html 围栏在无 `allow-same-origin` 的沙箱 iframe 中运行，宿主只接收高度；可切回源码。
+9. 美化前端：完整 HTML / 片段 / html 围栏（可夹在正文中，正文保留）在无 `allow-same-origin` 的沙箱 iframe 中运行；iframe 内嵌 TavernHelper 运行（helper 库、同步 getter、变量/消息/角色/世界书/预设/生成/按钮/事件（chat 变量支持嵌套 JSON）、虚拟 localStorage/IndexedDB），最新楼层承载 enabled 卡脚本自动运行（设置可关），群聊楼层按发言者绑卡；虚拟 IndexedDB 小记录进宿主 IDB、>1 MiB 进 OPFS，资源包库跨卡共享，删除角色时清理该卡的私有记录；外部脚本/样式默认固定白名单 + Google Fonts，可在设置中放开任意 HTTPS；支持手动拖拽高度与双击复位；全屏时隐藏预览栏，提供浮动退出按钮并响应 ESC；设置「存储」可清理全部美化前端 localStorage、虚拟 IndexedDB 与共享资源包；持久化申请改在窗口侧调用，Chromium / Edge 可正常申请；宿主只接收 token 匹配的 helper 请求与高度；可切回源码。
 10. 输入框里以 `/` 开头的是 STscript（如 `/trigger`）；快捷回复集合可从输入框一键执行。
 11. 刷新后从 OPFS 重新读取角色与聊天，并回到上次打开的聊天。
 
@@ -48,8 +48,8 @@
 | Playwright Firefox（上一轮全量） | 44 条：41 通过、1 跳过、2 条浏览器进程崩溃（`settings-tokens` / `startup-recovery`，两条单独重跑通过）、0 条产品断言失败；本轮未重跑 |
 | Playwright WebKit（上一轮全量） | 44 条：6 通过、38 跳过、0 失败；OPFS 依赖用例按既有缺陷跳过，跳过不等于通过；本轮未重跑 |
 
-- 本轮新增的端到端证据：`panel-host.spec.ts`（真实 ModuleLoader 注册后五个槽位渲染）、`card-scripts-bridge.spec.ts`（JSR 整卡 create/replace/delete、character/message 变量、三类型脚本树跨 iframe 读回，非 global 正则显式拒绝）、`agent-mode.spec.ts`、`group-chat.spec.ts`、`data-bank.spec.ts`、`frontend-frame.spec.ts`、`card-scripts.spec.ts`、`panel-resize.spec.ts`、`quick-replies.spec.ts`、`preset-prompts.spec.ts`、`chat-session-controls.spec.ts`。
-- 运行时证据：`mvu-guard.test.ts`（`$schema` clamp/step/enum/ro/structure、`$rules` 链式与失败隔离、撤销/重试/直写）、`tavern-library.test.ts`（整卡 ST 写、预设/全局脚本树、脚本树写与节点补丁、脚本变量表）、`tavern-chat-actions.test.ts`（moveTo / rotate、message 变量按 swipe 隔离）、`managed-agent.test.ts`（托管参数持久化、历史窗口与工具预算）、`tavern-group.test.ts`、`agent-observability.test.ts`、`data-bank-rpc.test.ts`、`mvu.test.ts`、`tavern-stscript.test.ts`。
+- 本轮新增的端到端证据：`panel-host.spec.ts`（真实 ModuleLoader 注册后五个槽位渲染）、`card-scripts-bridge.spec.ts`（JSR 整卡 create/replace/delete、character/message 变量、三类型脚本树跨 iframe 读回，非 global 正则显式拒绝）、`frontend-frame.spec.ts`（iframe 内 `TavernHelper.getCharacter`、localStorage 与虚拟 IndexedDB 真实读写、拖拽高度与双击复位、全屏隐藏预览栏与退出）、`frontend-jsr.spec.ts`（enabled 卡脚本在美化前端自动运行、脚本 scope/按钮、`message_received` 事件、`should_stream` 增量与完成事件、自动运行开关）、`frontend-external.spec.ts`（Google Fonts 样式表默认放行；未知脚本默认阻断，开启外部资源后放行）、`frontend-idb.spec.ts`（2 MiB 二进制行按 keyPath 写入 OPFS、sha256/expiresAt 元数据跨刷新读取，资源包库落在共享 scope）、`storage-clear.spec.ts`（设置中清理前端 IndexedDB 与 localStorage）、`frontend-group.spec.ts`（群聊楼层按发言者绑卡并运行脚本）、`agent-mode.spec.ts`、`group-chat.spec.ts`、`data-bank.spec.ts`、`card-scripts.spec.ts`、`panel-resize.spec.ts`、`quick-replies.spec.ts`、`preset-prompts.spec.ts`、`chat-session-controls.spec.ts`。
+- 运行时证据：`mvu-guard.test.ts`（`$schema` clamp/step/enum/ro/structure、`$rules` 链式与失败隔离、撤销/重试/直写）、`frontend.test.ts`（srcdoc 的 prelude/storage/IDB/脚本注入/seed 转义）、`tavern-library.test.ts`（整卡 ST 写、预设/全局脚本树、脚本树写与节点补丁、脚本变量表）、`tavern-chat-actions.test.ts`（moveTo / rotate、message 变量按 swipe 隔离）、`managed-agent.test.ts`（托管参数持久化、历史窗口与工具预算）、`tavern-group.test.ts`、`agent-observability.test.ts`、`data-bank-rpc.test.ts`、`mvu.test.ts`、`tavern-stscript.test.ts`。
 - 做过变异验证的端到端用例：`provider-key.spec.ts` 的三条、`import-limits.spec.ts`、`streaming-runs.spec.ts`。
 - 错误边界没有写进仓库的测试：没有正当的触发条件，不想为此在产品代码里留后门。它用临时故障注入在真实浏览器里验证过 24 项检查，注入随后全部移除。
 - WebKit 的 38 条跳过里，绝大多数是依赖 OPFS 的用例；6 条通过的是壳挂载、折叠侧栏、WebKit OPFS 显式报错、面板垫片与设置 token 校验。跳过不等于通过。

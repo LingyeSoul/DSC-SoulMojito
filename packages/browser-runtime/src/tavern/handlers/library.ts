@@ -22,6 +22,7 @@ import {
   partial,
   raw,
   rawObject,
+  record,
   string,
   union,
 } from '../../protocol/decode.js'
@@ -199,6 +200,8 @@ const settingsPatchSchema: Decoder<TavernParams<'settings.update'>> = object({
     defaultContextTokens: integer(256, null),
     defaultResponseTokens: integer(1, null),
     streamReplies: boolean,
+    cardScriptsAutoRun: boolean,
+    frontendExternalResources: boolean,
     defaultAgentMode: boolean,
     agentMode: agentModeSchema,
   }),
@@ -394,9 +397,14 @@ export const libraryHandlers: TavernHandlerTable = {
     return { scripts: await patchCharacterScriptNode(ctx, name, scriptId, patch) }
   },
   'character.scriptDocument': async (ctx, params) => {
-    const { name, scriptId, token } = decode(
+    const { name, scriptId, token, storageSeed } = decode(
       params,
-      object({ name: nonEmptyString, scriptId: nonEmptyString, token: nonEmptyString }),
+      object({
+        name: nonEmptyString,
+        scriptId: nonEmptyString,
+        token: nonEmptyString,
+        storageSeed: record(string),
+      }),
       'character.scriptDocument.params'
     )
     const { card } = await readCharacter(ctx, name)
@@ -404,7 +412,7 @@ export const libraryHandlers: TavernHandlerTable = {
     if (script === undefined) {
       throw new Error(`Character script not found: ${scriptId}`)
     }
-    return { html: buildCardScriptDocument(script, token) }
+    return { html: buildCardScriptDocument(script, token, storageSeed) }
   },
 
   'world.list': async (ctx) => worldViewsOf(ctx),

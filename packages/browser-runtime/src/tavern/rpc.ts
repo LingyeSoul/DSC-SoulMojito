@@ -9,6 +9,7 @@ import { backupHandlers } from './handlers/backup.js'
 import { chatHandlers } from './handlers/chat.js'
 import type { TavernHandler, TavernRpcDeps } from './handlers/context.js'
 import { dataBankHandlers } from './handlers/data-bank.js'
+import { frontendHandlers } from './handlers/frontend.js'
 import { generationHandlers } from './handlers/generation.js'
 import { groupHandlers } from './handlers/groups.js'
 import { libraryHandlers } from './handlers/library.js'
@@ -27,6 +28,7 @@ const composed = {
   ...backupHandlers,
   ...promptViewHandlers,
   ...dataBankHandlers,
+  ...frontendHandlers,
 }
 
 type MissingHandler = Exclude<TavernMethod, keyof typeof composed>

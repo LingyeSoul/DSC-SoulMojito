@@ -256,6 +256,24 @@ const mvuJsonValueOf = (value: unknown): MvuJsonValue | undefined => {
   return undefined
 }
 
+/** Chat variables as the frontend sees them: nested JSON values survive, scalars included. */
+export const chatVariableValuesOf = (
+  metadata: Readonly<Record<string, unknown>>
+): Readonly<Record<string, MvuJsonValue>> => {
+  const raw = metadata.variables
+  if (!isRecord(raw)) {
+    return {}
+  }
+  const variables: Record<string, MvuJsonValue> = {}
+  for (const [key, value] of Object.entries(raw)) {
+    const converted = mvuJsonValueOf(value)
+    if (converted !== undefined) {
+      variables[key] = converted
+    }
+  }
+  return variables
+}
+
 const mvuChangeOf = (change: MvuVariableChange): MvuChangeView => {
   const before = change.before === undefined ? undefined : mvuJsonValueOf(change.before)
   const after = change.after === undefined ? undefined : mvuJsonValueOf(change.after)
@@ -558,7 +576,7 @@ export const toChatView = (
   notes: notesOf(log.header.chat_metadata),
   worlds: projection.worlds,
   preset: typeof log.header.chat_metadata.preset === 'string' ? log.header.chat_metadata.preset : '',
-  variables: chatVariablesOf(log.header.chat_metadata),
+  variables: chatVariableValuesOf(log.header.chat_metadata),
   mvu: chatMvuOf(log.header.chat_metadata),
   memories: chatMemoriesOf(log.header.chat_metadata),
   dataBankIds: dataBankIdsOf(log.header.chat_metadata),

@@ -59,9 +59,11 @@ describe('card scripts', () => {
     if (script === undefined) {
       return
     }
-    const html = buildCardScriptDocument(script, 'token-123')
+    const html = buildCardScriptDocument(script, 'token-123', {})
     expect(html).toContain('token-123')
     expect(html).toContain('console.log(1)')
     expect(html).toContain('dsh-soulmojito:helper')
+    expect(html).toContain('__dshTavernStorage')
+    expect(html).toContain('storage.set')
   })
 })

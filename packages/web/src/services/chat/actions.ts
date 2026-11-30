@@ -2,7 +2,7 @@ import type {
   ChatMemoryView,
   ChatNotesView,
   ChatSummaryView,
-  ChatVariableValue,
+  MvuJsonValue,
   ChatView,
   PromptViewRecord,
   PromptViewSummary,
@@ -128,7 +128,7 @@ export const setAgentMode = (enabled: boolean): Promise<boolean> =>
 
 /** Replaces every chat-scoped variable; the stored chat is what the context tab shows next. */
 export const setChatVariables = (
-  variables: Readonly<Record<string, ChatVariableValue>>
+  variables: Readonly<Record<string, MvuJsonValue>>
 ): Promise<boolean> =>
   mutateChat('actionSaveContext', (target) => tavernRpc.call('chat.variables', { ...target, variables }))
 

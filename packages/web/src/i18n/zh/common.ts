@@ -61,6 +61,7 @@ export const commonZh = {
   actionUpdateCharacter: '更新角色',
   actionSaveSettings: '保存设置',
   actionRequestStoragePersist: '申请持久化存储',
+  actionClearFrontendStorage: '清理美化前端存储',
   actionSaveModels: '保存模型服务',
   actionFetchModels: '拉取模型列表',
   actionMatchModel: '匹配模型参数',

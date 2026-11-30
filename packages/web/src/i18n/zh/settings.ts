@@ -87,6 +87,10 @@ export const settingsZh = {
   defaultsResponseTokens: '默认回复长度',
   defaultsResponseTokensHint: '预设里有自己的取值时优先；支持 8k / 1M，离开后保存',
   defaultsStream: '流式显示回复',
+  defaultsCardScriptsAutoRun: '自动运行卡脚本',
+  defaultsCardScriptsAutoRunHint: '打开聊天时把卡里启用的 TavernHelper 脚本注入最新的美化前端；脚本共享该文档，并可通过 helper 写变量/消息。只对信任的卡开启。',
+  defaultsFrontendExternalResources: '允许美化前端加载外部资源',
+  defaultsFrontendExternalResourcesHint: '默认只放行内置 CDN 与 Google Fonts 样式表；开启后美化前端的脚本和样式可加载任意 HTTPS 源。只对信任的卡开启。',
   defaultsAgentMode: '新聊天默认使用 Agent 托管模式',
   defaultsAgentModeHint: '每轮从已存聊天重建上下文，模型可以调用聊天工具（需要模型支持工具调用）；单个聊天之后仍可在「会话」页签切换。',
   defaultsAgentMaxToolCalls: '单轮工具调用上限',
@@ -125,6 +129,12 @@ export const settingsZh = {
   storagePersistAction: '申请持久化',
   storagePersistUnsupported: '此浏览器不支持申请持久化存储',
   storagePersistDenied: '浏览器拒绝了持久化申请',
+
+  storageFrontendTitle: '美化前端存储',
+  storageFrontendHint: '角色卡前端写入的 localStorage、虚拟 IndexedDB 与共享资源包缓存。清理后，打开的前端会重新加载并重新写入。',
+  storageFrontendClear: '清理美化前端存储',
+  storageFrontendClearTitle: '清理美化前端存储？',
+  storageFrontendClearBody: '删除所有角色的前端 localStorage、虚拟 IndexedDB 与共享资源包缓存；聊天与角色卡不受影响。',
   aboutTagline: '浏览器里的 SillyTavern 兼容酒馆',
   aboutBody:
     '角色卡、世界书、预设和聊天记录全部保存在这台设备的浏览器里，只在生成回复时直接连接你配置的接口。基于 deepseek-ai/chat-demo。',

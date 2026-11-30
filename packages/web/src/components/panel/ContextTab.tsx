@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react'
 import clsx from 'clsx'
 import type {
   ChatMemoryView,
-  ChatVariableValue,
   MvuChangeView,
   MvuJsonValue,
   MvuReceiptStatus,
   MvuReceiptView,
 } from '@dsc/contracts'
+import { isMvuJsonValue } from '@dsc/contracts'
 import { useTranslate } from '../../i18n/index.js'
 import type { TranslationKey } from '../../i18n/index.js'
 import { retryMvuSettlement, undoMvuSettlement } from '../../services/chat/actions.js'
@@ -30,17 +30,30 @@ interface VariableRow {
 
 interface ContextTabProps {
   /** The stored variables; the editor starts from them and is rebuilt whenever the chat changes. */
-  readonly variables: Readonly<Record<string, ChatVariableValue>>
+  readonly variables: Readonly<Record<string, MvuJsonValue>>
   /** The stored memories, in the order they are sent. */
   readonly memories: readonly ChatMemoryView[]
 }
 
-const variableRowsOf = (variables: Readonly<Record<string, ChatVariableValue>>): VariableRow[] =>
-  Object.entries(variables).map(([key, value]) => ({ key, value: String(value) }))
+const variableText = (value: MvuJsonValue): string =>
+  typeof value === 'string' ? value : JSON.stringify(value)
 
-/** The table's text as the scalar it names: true/false, a finite number, else the text itself. */
-const scalarOf = (raw: string): ChatVariableValue => {
+const variableRowsOf = (variables: Readonly<Record<string, MvuJsonValue>>): VariableRow[] =>
+  Object.entries(variables).map(([key, value]) => ({ key, value: variableText(value) }))
+
+/** The table's text as the value it names: JSON object/array/null, a scalar, else the text itself. */
+const variableOf = (raw: string): MvuJsonValue => {
   const trimmed = raw.trim()
+  if (trimmed.startsWith('{') || trimmed.startsWith('[') || trimmed === 'null') {
+    try {
+      const parsed: unknown = JSON.parse(trimmed)
+      if (isMvuJsonValue(parsed)) {
+        return parsed
+      }
+    } catch {
+      // Non-JSON text stays a string.
+    }
+  }
   if (trimmed === 'true') {
     return true
   }
@@ -118,9 +131,9 @@ export const ContextTab = ({ variables, memories }: ContextTabProps) => {
 
   const saveVariables = async (): Promise<void> => {
     setSavingVariables(true)
-    const next: Record<string, ChatVariableValue> = {}
+    const next: Record<string, MvuJsonValue> = {}
     for (const row of rows) {
-      next[row.key.trim()] = scalarOf(row.value)
+      next[row.key.trim()] = variableOf(row.value)
     }
     if (await setChatVariables(next)) {
       showToast(t('contextSaved'))

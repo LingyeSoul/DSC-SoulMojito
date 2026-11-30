@@ -31,14 +31,14 @@
 | OpenAI 兼容端点（自定义 Base URL / model / key） | ✅ | ✅ 设置中的「模型服务」；可拉取模型列表 | `services/provider.ts`、`tavern/provider-probe.ts`、`provider-key.spec.ts` |
 | 多 provider 档案 | ✅ | ✅ 名称 / Base URL / 模型 / 密钥 / 温度 / 最大回复长度，启用与删除；其他标签页的改动即时跟上 | `components/settings/ModelsSection.tsx`、`provider-key.spec.ts` |
 | 输入框模型选择与思考强度 | ✅ | ✅ Solid Glass / shadcn/ui 玻璃弹层搜索已保存的模型服务；滑杆切换 off / low / medium / high，带流动渐变与光点动画，按档案持久化并以 `reasoning_effort` 发送 | `chatInput/ModelPicker.tsx`、`components/ui/`、`app/ui.css`、`services/provider.ts`、`agent/providers.ts`、`model-picker.spec.ts` |
-| 美化前端（完整 HTML / 片段 / html 围栏） | — | ✅ 沙箱 iframe（无 `allow-same-origin`）、CSP、自动高度、源码切换 | `components/frontend/`、`chat/MessageItem.tsx`、`frontend-frame.spec.ts` |
-| 卡脚本 JSR 查看、运行与宿主桥 | ✅ 查看脚本树 + 沙箱 srcdoc + token 校验的 helper 应答；写面覆盖消息增删改/旋转、世界书读写、角色整卡 create/replace/delete/update、角色/预设/全局脚本树、character/message 变量、预设/人设写、全局正则、模型列表与生成/停止、MVU 直写（过守卫）、composer、iframe 广播；非 global 正则仍显式拒绝，未承载作用域不伪造成功 | ✅ 资料库角色行「脚本」；单脚本运行/停止；读写与 GM 写面可用 | `tavern/characters.ts`、`tavern/script-assets.ts`、`frontend/tavernHelperBridge.ts`、`library/CardScriptsDialog.tsx`、`card-scripts.spec.ts`、`card-scripts-bridge.spec.ts`、`tavern-library.test.ts`、`tavern-chat-actions.test.ts` |
+| 美化前端（完整 HTML / 片段 / html 围栏，围栏外正文保留） | — | ✅ 沙箱 iframe（无 `allow-same-origin`）、CSP、自动高度、源码切换；内嵌完整 TavernHelper 运行（卡/聊天变量、消息、世界书、预设、生成、按钮、事件、虚拟 localStorage/IndexedDB）；最新楼层的 enabled 卡脚本共享该文档自动运行（设置可关），群聊楼层按发言者绑卡；虚拟 IndexedDB 持久化（小记录进宿主 IDB，>1 MiB 进 OPFS，资源包库跨卡共享）；外部脚本/样式默认走固定白名单 + Google Fonts，可在设置中放开任意 HTTPS；支持手动拖拽高度与双击复位、全屏（全屏时隐藏预览栏，浮动退出按钮/ESC） | `components/frontend/frontendDocuments.ts`、`frontend/FrontendFrame.tsx`、`frontend/frontendIdb.ts`、`tavern/frontend.ts`、`tavern/frontend-idb.ts`、`frontend-frame.spec.ts`、`frontend-jsr.spec.ts`、`frontend-external.spec.ts`、`frontend-idb.spec.ts`、`frontend-group.spec.ts` |
+| 卡脚本 JSR 查看、运行与宿主桥 | ✅ 查看脚本树 + 沙箱 srcdoc + token 校验的 helper 应答；写面覆盖消息增删改/旋转、世界书读写、角色整卡 create/replace/delete/update、角色/预设/全局脚本树、character/message 变量（chat 变量支持嵌套 JSON 对象/数组/null）、预设/人设写、全局正则、模型列表与生成/停止、MVU 直写（过守卫）、composer、iframe 广播；非 global 正则仍显式拒绝，未承载作用域不伪造成功 | ✅ 资料库角色行「脚本」；单脚本运行/停止；美化前端自动运行 + 脚本按钮；读写与 GM 写面可用 | `tavern/characters.ts`、`tavern/script-assets.ts`、`frontend/tavernHelperBridge.ts`、`library/CardScriptsDialog.tsx`、`card-scripts.spec.ts`、`card-scripts-bridge.spec.ts`、`frontend-jsr.spec.ts`、`tavern-library.test.ts`、`tavern-chat-actions.test.ts` |
 | EJS Prompt Template（preset + JSR EjsTemplate） | ✅ 预设模板照常执行；作者面是预设 prompt content / 世界书特殊条目 | ✅ 编辑 content；预设编辑器可对含 `<% %>` 的 prompt 做真实预览/错误展示 | `template/runtime.ts`、`template/prompt.ts`、`library/PresetsSection.tsx`、`preset-prompts.spec.ts` |
-| JSR generate / stop / slash / template.render | ✅ | 卡脚本经 helper 桥可用；主界面没有直接入口 | `handlers/script.ts`、`frontend/tavernHelperBridge.ts` |
+| JSR generate / stop / slash / template.render | ✅ | 卡脚本经 helper 桥可用；主界面没有直接入口；`should_stream` 的增量事件已转发 | `handlers/script.ts`、`frontend/tavernHelperBridge.ts`、`services/tavern/rpc.ts` |
 | 整库 ZIP 备份 / 恢复 | ✅ | ✅ 资料库「备份」页；合并或替换 | `tavern/backup.ts`、`components/library/BackupSection.tsx` |
 | 导入大小上限 | — | ✅ 读入前拒绝：单个文件 64 MiB、备份 1 GiB、数据银行单文件 2 MiB | `utils/files.ts`、`import-limits.spec.ts`、`tavern/data-bank-core.ts` |
 | 渲染错误边界 | — | ✅ 根与聊天记录区各一层；可重新加载，或不再自动打开当前聊天 | `components/base/ErrorBoundary.tsx`、`session/RenderFailed.tsx` |
-| 设置：外观、语言、发送键、我的名字、默认上下文与回复长度、流式、默认 Agent 模式与托管加载轮数、世界书扫描、存储用量与持久化 | ✅ | ✅ | `components/settings/*.tsx` |
+| 设置：外观、语言、发送键、我的名字、默认上下文与回复长度、流式、默认 Agent 模式与托管加载轮数、世界书扫描、存储用量、窗口侧持久化申请（Chromium / Edge）与美化前端存储清理 | ✅ | ✅ | `components/settings/*.tsx` |
 | 聊天侧面板 | — | ✅ 桌面可拖拽/方向键调宽并持久化；窄宽页签换行；移动端全屏 sheet | `panel/SidePanel.tsx`、`panel/panelState.ts`、`panel-resize.spec.ts` |
 | 简体中文 / English，浅色 / 深色 / 跟随系统，桌面 / 移动布局 | — | ✅ | `i18n/`、`app/theme.ts`、`app/viewport.ts` |
 | 面板宿主垫片（ModuleLoader / slots / primitives / `--dsw-*` 映射） | ✅ `window.__ModuleLoader__`、`apply(ctx)` 挂载入口、槽位订阅、主题别名 | ✅ shell overlay、设置「扩展面板」、侧栏底部、聊天头部、输入框五个槽位已挂载；无 bundle 时不占位 | `packages/panel`、`services/panel/host.ts`、`components/panel/PanelSlot.tsx`、`panel-host.spec.ts` |
@@ -52,7 +52,9 @@
 | 游戏桥与 Mods | 未迁移 | 需要新的宿主编排与能力声明；不属于本轮 RP 主链路 |
 | JSR 无可承载存储的作用域 | 明确拒绝 | 非 global 正则写没有宿主存储；桥继续按 type 拒绝，而不是把 character/preset 正则偷写进全局表 |
 | JSR 完整面板 bundle | 未接入 | 面板垫片只提供现有 6 个 primitives（Button/Input/MarkdownText/Modal/Pill/Tooltip）；完整上游 panel bundle 还需要图标与 locale 服务，本轮没有硬塞假面板 |
-| 美化前端的外部资源开关 | 固定白名单 | `FrontendFrame` 的 CSP 只放行固定 CDN / https 资源，没有设置项 |
+| 美化前端自动运行 enabled 卡脚本 | `chat/Transcript.tsx`、`tavern/frontend.ts` | 由设置「自动运行卡脚本」控制（默认开启）；脚本在无 same-origin 的沙箱内，但 helper 桥可按白名单写聊天/变量，导入不可信卡前应确认 |
+| 美化前端外部资源 | 默认固定白名单，可放开任意 HTTPS | 默认放行内置 CDN 与 Google Fonts 样式表；开启「允许美化前端加载外部资源」后脚本/样式可来自任意 HTTPS 源，仅对信任的卡开启 |
+| 虚拟 IndexedDB 大记录 | 依赖 OPFS | 超过 1 MiB 的记录写 Origin Private File System；浏览器不暴露 OPFS 时显式失败，不伪造持久化 |
 | 向量 / 本地 ONNX embedding | 推迟 | 用户明确暂缓；数据银行与记忆只走词法 |
 | IM（QQ / 微信 / OneBot） | 推迟 | 用户明确暂缓；浏览器静态站不接长连接 |
 | CSP / worker → 主线程消息校验 | 未做 | 需要逐项核对 worker、字体、iframe 与 Mermaid 来源 |
@@ -74,7 +76,7 @@ Solid Glass 玻璃层使用 `oklch()` / `color-mix()`；构建目标为 Chromium
 - 密钥绑定端点的 origin（协议 + 主机 + 端口）：把 Base URL 改到另一个 origin 时，保存和拉取模型列表都会被拒绝，直到重新输入密钥（`services/provider.ts`、`provider-key.spec.ts`）。
 - 生成与拉取模型列表只用 worker 启动时捕获的 `fetch`（`browser-runtime/src/trustedFetch.ts`），预设模板替换 `globalThis.fetch` 也截不到密钥（`trusted-fetch.test.ts`）。
 - Markdown 里的原始 HTML 只按文本显示（`<br>` 除外），图片渲染为链接、不自动请求外部资源；Mermaid 用 `securityLevel: 'strict'`，KaTeX 用默认 `trust: false`。
-- 美化前端在 `sandbox="allow-scripts allow-modals allow-forms"` 的 iframe 中运行，**没有 `allow-same-origin`**；宿主只接受该 iframe 发来的高度消息。它不能读宿主 DOM、Cookie 或存储。
+- 美化前端在 `sandbox="allow-scripts allow-modals allow-forms"` 的 iframe 中运行，**没有 `allow-same-origin`**；宿主只接受 token 匹配、`event.source` 为该 iframe 的 helper 请求，以及它上报的高度；主题/视口消息只由宿主流向 iframe。helper 按已实现 op 白名单应答，未实现 op 显式拒绝。
 - 卡脚本 helper 桥只接受 `event.source === iframe.contentWindow` 且 token 匹配的请求；未实现的 op 返回显式错误，不会伪造成功。
 - 数据银行与聊天、角色卡同存 OPFS；文件只按内容哈希落盘，同内容幂等。
 - 导入在读入前拒绝过大的文件：单个文件 64 MiB、备份 1 GiB（`utils/files.ts`）；worker 在解压前校验归档：备份 20k 条目 / 单文件 64 MiB / 总量 512 MiB，CHARX 用 vendor 的默认上限（`tavern/backup.ts`、vendor `tavern-format/src/charx.ts`）。
