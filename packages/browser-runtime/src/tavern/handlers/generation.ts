@@ -207,6 +207,7 @@ const replyWrite = (
           at: now,
           receipts: mvuReceiptsOf(log.header.chat_metadata),
           initialVariables: log.header.chat_metadata['initial_variables'],
+          allowRuleScripts: request.allowMvuRuleScripts,
         })
       : null
     const metadata: Record<string, unknown> = { timedWorldInfo: request.lore.timedState }

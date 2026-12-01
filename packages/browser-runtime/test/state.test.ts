@@ -28,11 +28,24 @@ describe('tavern state', () => {
     expect(await readTavernState(await createContext(null))).toEqual(defaultTavernState())
     expect(defaultTavernState().worldInfo).toEqual(DEFAULT_WORLD_INFO_SETTINGS)
     expect(defaultTavernState().allowPresetTemplates).toBe(false)
+    expect(defaultTavernState().allowMvuRuleScripts).toBe(false)
+    expect(defaultTavernState().allowMessageFrontendWrites).toBe(false)
   })
 
   it('reads the preset template opt-in and keeps it off when absent', () => {
     expect(decodeTavernState(encoder.encode('{"allowPresetTemplates":true}')).allowPresetTemplates).toBe(true)
     expect(decodeTavernState(encoder.encode('{}')).allowPresetTemplates).toBe(false)
+  })
+
+  it('reads the MVU and message-frontend trust switches and keeps them off when absent', () => {
+    const enabled = decodeTavernState(
+      encoder.encode('{"allowMvuRuleScripts":true,"allowMessageFrontendWrites":true}')
+    )
+    expect(enabled.allowMvuRuleScripts).toBe(true)
+    expect(enabled.allowMessageFrontendWrites).toBe(true)
+    const absent = decodeTavernState(encoder.encode('{}'))
+    expect(absent.allowMvuRuleScripts).toBe(false)
+    expect(absent.allowMessageFrontendWrites).toBe(false)
   })
 
   it('migrates the single world of older builds into the world list', () => {

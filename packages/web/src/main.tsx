@@ -8,6 +8,7 @@ import { loadDisplayFont } from './app/displayFont.js'
 import { ensureKatex } from './services/markdown/katex.js'
 import { ErrorBoundary } from './components/base/ErrorBoundary.js'
 import { RenderFailed } from './components/session/RenderFailed.js'
+import { logError } from './services/log.js'
 import './app/ui.css'
 import './app/theme.css'
 import './app/global.css'
@@ -23,7 +24,7 @@ loadDisplayFont()
 // out of the first bundle protects the shell's initial payload.
 void import('./services/panel/host.js')
   .then((module) => module.installPanelHost())
-  .catch((error: unknown) => console.error('[panel] host install failed', error))
+  .catch((error: unknown) => logError('panel.host_install_failed', {}, error))
 
 // A rendering error anywhere reaches this last boundary: the page shows a way back instead of going blank.
 createRoot(document.getElementById('root') as HTMLElement).render(

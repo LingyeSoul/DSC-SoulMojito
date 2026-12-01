@@ -552,16 +552,8 @@ const evaluateRuleNode = (node: RuleNode, vars: MvuJsonObject): unknown => {
       }
       return cursor
     }
-    case 'getvar': {
-      const path = evaluateRuleNode(node.argument, vars)
-      if (typeof path !== 'string' || path === '') {
-        throw new Error('getvar needs a non-empty string path')
-      }
-      for (const segment of path.split('.')) {
-        assertSafePathSegment(segment)
-      }
-      return getMvuTreePath(vars, path)
-    }
+    case 'getvar':
+      return readRuleVariable(vars, evaluateRuleNode(node.argument, vars))
     case 'math': {
       const entry = SAFE_MATH[node.name]
       if (typeof entry !== 'function') {
@@ -629,9 +621,8 @@ const evaluateRuleNode = (node: RuleNode, vars: MvuJsonObject): unknown => {
   }
 }
 
-const evaluateRuleExpression = (expression: string, vars: MvuJsonObject): unknown => {
-  const result = evaluateRuleNode(compileRuleExpression(expression), vars)
-  if (typeof result === 'function' || typeof result === 'symbol') {
+const screenRuleValue = (result: unknown): unknown => {
+  if (typeof result === 'function' || typeof result === 'symbol' || typeof result === 'bigint') {
     throw new Error(`the expression returned a ${typeof result}; only JSON values can be written`)
   }
   if (typeof result === 'number' && !Number.isFinite(result)) {
@@ -639,6 +630,60 @@ const evaluateRuleExpression = (expression: string, vars: MvuJsonObject): unknow
   }
   return result
 }
+
+const readRuleVariable = (vars: MvuJsonObject, rawPath: unknown): unknown => {
+  if (typeof rawPath !== 'string' || rawPath === '') {
+    throw new Error('getvar needs a non-empty string path')
+  }
+  for (const segment of rawPath.split('.')) {
+    assertSafePathSegment(segment)
+  }
+  return getMvuTreePath(vars, rawPath)
+}
+
+const evaluateRuleExpression = (expression: string, vars: MvuJsonObject): unknown =>
+  screenRuleValue(evaluateRuleNode(compileRuleExpression(expression), vars))
+
+type RuleScript = (vars: MvuJsonObject, getvar: (path: unknown) => unknown) => unknown
+
+const scriptCache = new Map<string, RuleScript>()
+const SCRIPT_CACHE_MAX = 256
+
+/**
+ * Compile an arbitrary JavaScript expression for an opted-in card. This is not
+ * a security boundary: the script runs in the runtime worker and can reach
+ * worker globals, so the setting stays off until the user trusts the card.
+ */
+const compileRuleScript = (expression: string): RuleScript => {
+  const cached = scriptCache.get(expression)
+  if (cached !== undefined) {
+    return cached
+  }
+  let script: RuleScript
+  try {
+    script = new Function('vars', 'getvar', `"use strict"; return (${expression}\n);`) as RuleScript
+  } catch (error) {
+    throw new Error(
+      `the expression could not be parsed: ${error instanceof Error ? error.message : String(error)}`
+    )
+  }
+  if (scriptCache.size >= SCRIPT_CACHE_MAX) {
+    const oldest = scriptCache.keys().next().value
+    if (oldest !== undefined) {
+      scriptCache.delete(oldest)
+    }
+  }
+  scriptCache.set(expression, script)
+  return script
+}
+
+const evaluateRuleScript = (expression: string, vars: MvuJsonObject): unknown => {
+  const script = compileRuleScript(expression)
+  return screenRuleValue(script(vars, (path: unknown): unknown => readRuleVariable(vars, path)))
+}
+
+const evaluateRuleSource = (expression: string, vars: MvuJsonObject, allowScript: boolean): unknown =>
+  allowScript ? evaluateRuleScript(expression, vars) : evaluateRuleExpression(expression, vars)
 
 const cloneJson = (value: unknown): unknown => (value === undefined ? undefined : structuredClone(value))
 
@@ -685,6 +730,8 @@ export const runMvuRules = (input: {
   readonly rules: readonly MvuSettlementRule[]
   readonly schema: MvuJsonObject | undefined
   readonly tree: MvuJsonObject
+  /** Evaluate when/then as arbitrary JS; the caller reads the workspace trust switch. */
+  readonly allowScript: boolean
 }): MvuRuleRunResult => {
   const failures = new Set<string>()
   const writes: MvuRuleWrite[] = []
@@ -698,7 +745,7 @@ export const runMvuRules = (input: {
       const env = cloneJson(stripMvuControl(tree)) as MvuJsonObject
       let active = false
       try {
-        active = Boolean(evaluateRuleExpression(rule.when, env))
+        active = Boolean(evaluateRuleSource(rule.when, env, input.allowScript))
       } catch (error) {
         failures.add(`rule '${rule.name}': when evaluation failed: ${errorText(error)}`)
         continue
@@ -711,7 +758,8 @@ export const runMvuRules = (input: {
       let failed = false
       for (const [path, raw] of Object.entries(rule.then)) {
         try {
-          const value = typeof raw === 'string' ? evaluateRuleExpression(raw, env) : cloneJson(raw)
+          const value =
+            typeof raw === 'string' ? evaluateRuleSource(raw, env, input.allowScript) : cloneJson(raw)
           if (value === undefined) {
             throw new Error('the expression evaluated to undefined')
           }
@@ -790,6 +838,8 @@ export const applyMvuRules = (input: {
   readonly after: MvuJsonObject
   readonly card: unknown
   readonly initialVariables: unknown
+  /** Evaluate when/then as arbitrary JS; the caller reads the workspace trust switch. */
+  readonly allowScript: boolean
 }): MvuRulePassResult => {
   const variables = structuredClone(input.after)
   const failures: string[] = []
@@ -816,6 +866,7 @@ export const applyMvuRules = (input: {
     rules: source.rules,
     schema: schema === undefined ? undefined : { ...schema },
     tree: variables,
+    allowScript: input.allowScript,
   })
   return { variables, failures: [...failures, ...run.failures], notes: run.notes }
 }

@@ -206,6 +206,7 @@ export const messageHandlers: TavernHandlerTable = {
   'chat.mvuReplace': async (ctx, params, deps) => {
     const { character, chatId, statData } = decode(params, mvuReplaceSchema, 'chat.mvuReplace.params')
     const { card } = await readCharacter(ctx, character)
+    const state = await readTavernState(ctx)
     let guarded: Readonly<Record<string, unknown>> = statData
     const log = await mutateChatLog(ctx, character, chatId, (current) => {
       const metadata = current.header.chat_metadata
@@ -215,6 +216,7 @@ export const messageHandlers: TavernHandlerTable = {
         receipts: mvuReceiptsOf(metadata),
         card,
         initialVariables: metadata['initial_variables'],
+        allowRuleScripts: state.allowMvuRuleScripts,
         turnKey: String(current.messages.length - 1),
         at: new Date().toISOString(),
       })
@@ -255,6 +257,7 @@ export const messageHandlers: TavernHandlerTable = {
   'chat.mvuRetry': async (ctx, params, deps) => {
     const { character, chatId, messageIndex } = decode(params, mvuRetrySchema, 'chat.mvuRetry.params')
     const { card } = await readCharacter(ctx, character)
+    const state = await readTavernState(ctx)
     const log = await mutateChatLog(ctx, character, chatId, (current) => {
       const metadata = current.header.chat_metadata
       const index = retryTargetOf(current.messages, messageIndex)
@@ -267,6 +270,7 @@ export const messageHandlers: TavernHandlerTable = {
         at: new Date().toISOString(),
         receipts: mvuReceiptsOf(metadata),
         initialVariables: metadata['initial_variables'],
+        allowRuleScripts: state.allowMvuRuleScripts,
         messageIndex: index,
       })
       return {

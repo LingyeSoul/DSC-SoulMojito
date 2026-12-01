@@ -59,6 +59,8 @@ export interface StoredRequest extends BuildRequestResult {
   readonly regexScripts: readonly RegexScriptIR[]
   /** The scalar chat variables the request started with; what the prompt's macros wrote shows against them. */
   readonly variablesBefore: VariableMap
+  /** The workspace trust switch for arbitrary JS in the card's `$rules`. */
+  readonly allowMvuRuleScripts: boolean
 }
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
@@ -218,5 +220,6 @@ export const buildStoredRequest = async (input: StoredRequestInput): Promise<Sto
     worlds: worlds.names,
     regexScripts,
     variablesBefore: { ...localVariables },
+    allowMvuRuleScripts: state.allowMvuRuleScripts,
   }
 }

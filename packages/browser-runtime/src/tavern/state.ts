@@ -57,6 +57,10 @@ export interface TavernState {
   readonly frontendExternalResources: boolean
   /** Execute EJS in preset prompt content; the v1 default is no execution. */
   readonly allowPresetTemplates: boolean
+  /** Execute arbitrary JS in MVU `$rules`; the v1 default is the restricted subset. */
+  readonly allowMvuRuleScripts: boolean
+  /** Allow a message frontend to call the full TavernHelper surface. */
+  readonly allowMessageFrontendWrites: boolean
   /** New chats start in the managed Agent mode. */
   readonly defaultAgentMode: boolean
   /** Managed-turn parameters, applied on every managed generation. */
@@ -112,6 +116,8 @@ export const defaultTavernState = (): TavernState => ({
   cardScriptsAutoRun: true,
   frontendExternalResources: false,
   allowPresetTemplates: false,
+  allowMvuRuleScripts: false,
+  allowMessageFrontendWrites: false,
   defaultAgentMode: false,
   agentMode: DEFAULT_AGENT_MODE_SETTINGS,
   regexScriptOwners: {},
@@ -394,6 +400,8 @@ export const decodeTavernState = (bytes: Uint8Array): TavernState => {
     cardScriptsAutoRun: readBoolean(parsed, 'cardScriptsAutoRun', true),
     frontendExternalResources: readBoolean(parsed, 'frontendExternalResources', false),
     allowPresetTemplates: readBoolean(parsed, 'allowPresetTemplates', false),
+    allowMvuRuleScripts: readBoolean(parsed, 'allowMvuRuleScripts', false),
+    allowMessageFrontendWrites: readBoolean(parsed, 'allowMessageFrontendWrites', false),
     defaultAgentMode: readBoolean(parsed, 'defaultAgentMode', false),
     agentMode: readAgentMode(parsed),
     regexScriptOwners: readStringMap(parsed, 'regexScriptOwners'),
@@ -427,6 +435,8 @@ export const toTavernSettings = (state: TavernState): TavernSettings => ({
   cardScriptsAutoRun: state.cardScriptsAutoRun,
   frontendExternalResources: state.frontendExternalResources,
   allowPresetTemplates: state.allowPresetTemplates,
+  allowMvuRuleScripts: state.allowMvuRuleScripts,
+  allowMessageFrontendWrites: state.allowMessageFrontendWrites,
   defaultAgentMode: state.defaultAgentMode,
   agentMode: state.agentMode,
 })
@@ -499,6 +509,9 @@ export const patchTavernState = async (
       frontendExternalResources:
         patch.frontendExternalResources ?? state.frontendExternalResources,
       allowPresetTemplates: patch.allowPresetTemplates ?? state.allowPresetTemplates,
+      allowMvuRuleScripts: patch.allowMvuRuleScripts ?? state.allowMvuRuleScripts,
+      allowMessageFrontendWrites:
+        patch.allowMessageFrontendWrites ?? state.allowMessageFrontendWrites,
       defaultAgentMode: patch.defaultAgentMode ?? state.defaultAgentMode,
       agentMode: patch.agentMode ?? state.agentMode,
       regexScriptOwners: state.regexScriptOwners,

@@ -101,6 +101,24 @@ export const DefaultsSection = () => {
         testId="setting-preset-templates"
       />
       <Toggle
+        checked={settings.allowMvuRuleScripts}
+        onChange={(allowMvuRuleScripts) => void patchSettings({ allowMvuRuleScripts })}
+        label={t('defaultsMvuRuleScripts')}
+        description={t('defaultsMvuRuleScriptsHint')}
+        disabled={false}
+        testId="setting-mvu-rule-scripts"
+      />
+      <Toggle
+        checked={settings.allowMessageFrontendWrites}
+        onChange={(allowMessageFrontendWrites) =>
+          void patchSettings({ allowMessageFrontendWrites })
+        }
+        label={t('defaultsMessageFrontendWrites')}
+        description={t('defaultsMessageFrontendWritesHint')}
+        disabled={false}
+        testId="setting-message-frontend-writes"
+      />
+      <Toggle
         checked={settings.defaultAgentMode}
         onChange={(defaultAgentMode) => void patchSettings({ defaultAgentMode })}
         label={t('defaultsAgentMode')}

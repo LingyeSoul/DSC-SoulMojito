@@ -203,6 +203,8 @@ const settingsPatchSchema: Decoder<TavernParams<'settings.update'>> = object({
     cardScriptsAutoRun: boolean,
     frontendExternalResources: boolean,
     allowPresetTemplates: boolean,
+    allowMvuRuleScripts: boolean,
+    allowMessageFrontendWrites: boolean,
     defaultAgentMode: boolean,
     agentMode: agentModeSchema,
   }),

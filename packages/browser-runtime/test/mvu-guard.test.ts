@@ -63,6 +63,7 @@ const settle = (input: {
     turnKey: '2',
     at: '2026-01-01T00:00:00.000Z',
     receipts: input.receipts ?? [],
+    allowRuleScripts: false,
   })
 
 describe('$schema guard', () => {
@@ -91,6 +92,7 @@ describe('$schema guard', () => {
       turnKey: '0',
       at: '2026-01-01T00:00:00.000Z',
       receipts: [],
+      allowRuleScripts: false,
     })
     expect((result.variables['stat_data'] as Record<string, unknown>)['hp']).toBe(10)
     expect(result.receipt?.failures).toEqual([])
@@ -102,6 +104,7 @@ describe('$schema guard', () => {
       variables: { stat_data: { hp: 10, mood: 'calm', name: 'Aria', flags: {} } },
       receipts: [],
       card: CARD_WITH_GUARD,
+      allowRuleScripts: false,
       turnKey: '1',
       at: '2026-01-01T00:00:00.000Z',
     })
@@ -193,6 +196,7 @@ describe('$rules engine', () => {
       turnKey: '0',
       at: '2026-01-01T00:00:00.000Z',
       receipts: [],
+      allowRuleScripts: false,
     })
     expect(result.receipt?.status).toBe('failed')
     expect(result.receipt?.failures.join(' ')).toContain('all card rules are disabled')
@@ -223,6 +227,7 @@ describe('$rules engine', () => {
       turnKey: '0',
       at: '2026-01-01T00:00:00.000Z',
       receipts: [],
+      allowRuleScripts: false,
     })
     expect((result.variables['stat_data'] as Record<string, unknown>)['hp']).toBe(5)
     expect(result.receipt?.failures.join(' ')).toContain('then evaluation failed')
@@ -257,9 +262,47 @@ describe('$rules engine', () => {
       turnKey: '0',
       at: '2026-01-01T00:00:00.000Z',
       receipts: [],
+      allowRuleScripts: false,
     })
     expect(result.receipt?.failures.join(' ')).toContain('when evaluation failed')
     expect((globalThis as Record<string, unknown>)['__mvuProbe']).toBeUndefined()
+  })
+
+  it('runs arbitrary JS rules when the workspace trust switch is on', () => {
+    delete (globalThis as Record<string, unknown>)['__mvuProbe']
+    const card = {
+      ...CARD,
+      data: {
+        ...CARD.data,
+        extensions: {
+          agentTavern: {
+            initialVariables: {
+              stat_data: { hp: 10 },
+              $rules: [
+                {
+                  name: 'probe',
+                  when: '(function(){ globalThis.__mvuProbe = 1; return true })()',
+                  then: { 'stat_data.hp': '(() => 7)()' },
+                },
+              ],
+            },
+          },
+        },
+      },
+    } as unknown as CharacterCardIR
+    const result = settleMvuReply({
+      text: updateText('[{"op":"replace","path":"/hp","value":5}]'),
+      variables: { stat_data: { hp: 10 } },
+      card,
+      turnKey: '0',
+      at: '2026-01-01T00:00:00.000Z',
+      receipts: [],
+      allowRuleScripts: true,
+    })
+    expect((globalThis as Record<string, unknown>)['__mvuProbe']).toBe(1)
+    expect((result.variables['stat_data'] as Record<string, unknown>)['hp']).toBe(7)
+    expect(result.receipt?.status).toBe('updated')
+    delete (globalThis as Record<string, unknown>)['__mvuProbe']
   })
 })
 
@@ -347,6 +390,7 @@ describe('settlement undo and retry', () => {
       turnKey: '2',
       at: '2026-01-01T00:06:00.000Z',
       receipts: result.receipts,
+      allowRuleScripts: false,
       messageIndex: 2,
     })
     expect((retried.variables['stat_data'] as Record<string, unknown>)['hp']).toBe(12)
@@ -383,6 +427,7 @@ describe('MVU RPCs', () => {
       turnKey: '0',
       at: '2026-01-01T00:00:00.000Z',
       receipts: [],
+      allowRuleScripts: false,
     })
     await mutateChatMetadata(harness.context, 'Mvu Guard', created.chatId, (metadata) => ({
       ...metadata,

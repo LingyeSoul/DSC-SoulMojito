@@ -1581,6 +1581,8 @@ const readIdbRecordWithLegacy = async (
 export const installTavernHelperBridge = (options: TavernHelperBridgeOptions): TavernHelperBridge => {
   const { frame, token, character, mode, onFramePrefs } = options
   const messageOps: ReadonlySet<string> = new Set(MESSAGE_FRONTEND_OPS)
+  const messageFrontendWritesEnabled = (): boolean =>
+    useChatStore.getState().settings?.allowMessageFrontendWrites === true
   let disposed = false
   // The prelude already serializes its own writes; this keeps two frames' worth of
   // messages from interleaving their read-modify-write of the chat variable map.
@@ -1615,9 +1617,9 @@ export const installTavernHelperBridge = (options: TavernHelperBridgeOptions): T
     op: string,
     payload: Readonly<Record<string, unknown>>
   ): Promise<unknown> => {
-    if (mode === 'message' && !messageOps.has(op)) {
+    if (mode === 'message' && !messageOps.has(op) && !messageFrontendWritesEnabled()) {
       throw new Error(
-        `TavernHelper op "${op}" is not available to a message frontend; run the card script to use it`
+        `TavernHelper op "${op}" is not available to a message frontend; enable "Allow message frontend writes" in Settings → Defaults or run the card script to use it`
       )
     }
     switch (op) {
@@ -1999,7 +2001,11 @@ export const installTavernHelperBridge = (options: TavernHelperBridgeOptions): T
 
   return {
     refresh,
-    supportedOps: mode === 'message' ? MESSAGE_FRONTEND_OPS : SUPPORTED_TAVERN_HELPER_OPS,
+    get supportedOps(): readonly string[] {
+      return mode === 'message' && !messageFrontendWritesEnabled()
+        ? MESSAGE_FRONTEND_OPS
+        : SUPPORTED_TAVERN_HELPER_OPS
+    },
     dispose: () => {
       disposed = true
       helperFrames.delete(token)

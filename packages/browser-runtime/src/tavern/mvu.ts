@@ -97,6 +97,8 @@ export interface MvuSettlementInput {
   readonly receipts: readonly MvuReceipt[]
   /** `chat_metadata.initial_variables`: the world-book `[InitialVariables]` fallback for `$schema` / `$rules`. */
   readonly initialVariables?: unknown
+  /** True only when the workspace trust switch allows arbitrary JS in `$rules`. */
+  readonly allowRuleScripts: boolean
 }
 
 export interface MvuSettlement {
@@ -933,6 +935,7 @@ export const settleMvuReply = (input: MvuSettlementInput): MvuSettlement => {
       after: guarded.variables,
       card: input.card,
       initialVariables: input.initialVariables ?? null,
+      allowScript: input.allowRuleScripts,
     })
     failures.push(...ruled.failures)
     const notes = mergeMvuRuleNotes(guarded.notes, ruled.notes)
@@ -1180,6 +1183,8 @@ export const replaceMvuVariables = (input: {
   readonly receipts: readonly MvuReceipt[]
   readonly card: CharacterCardIR | undefined
   readonly initialVariables?: unknown
+  /** True only when the workspace trust switch allows arbitrary JS in `$rules`. */
+  readonly allowRuleScripts: boolean
   readonly turnKey: string
   readonly at: string
 }): MvuReplacement => {
@@ -1205,6 +1210,7 @@ export const replaceMvuVariables = (input: {
     after: guarded.variables,
     card: input.card,
     initialVariables: input.initialVariables ?? null,
+    allowScript: input.allowRuleScripts,
   })
   failures.push(...ruled.failures)
   const notes = mergeMvuRuleNotes(guarded.notes, ruled.notes)

@@ -128,10 +128,17 @@ test('enabled card scripts auto-run inside the message frontend', async ({ page 
   await waitForReply(page)
   await expect(inner.locator('#event-probe')).toHaveText('message:2')
 
-  // The setting gates auto-run: off rebuilds the frontend without scripts, on
-  // injects them again.
+  // The message-frontend write trust switch is off by default; enabling it
+  // lets the card UI call generate through the full helper surface.
   await testId(page, 'open-settings').click()
   await testId(page, 'settings-tab-defaults').click()
+  const messageWritesSwitch = testId(page, 'setting-message-frontend-writes').getByRole('switch')
+  await expect(messageWritesSwitch).toHaveAttribute('aria-checked', 'false')
+  await messageWritesSwitch.click()
+  await expect(messageWritesSwitch).toHaveAttribute('aria-checked', 'true')
+
+  // The setting gates auto-run: off rebuilds the frontend without scripts, on
+  // injects them again.
   const autoRunSwitch = testId(page, 'setting-card-scripts-auto-run').getByRole('switch')
   await expect(autoRunSwitch).toHaveAttribute('aria-checked', 'true')
   await autoRunSwitch.click()
@@ -147,4 +154,5 @@ test('enabled card scripts auto-run inside the message frontend', async ({ page 
   ).toHaveAttribute('aria-checked', 'true')
   await page.keyboard.press('Escape')
   await expect(inner.locator('#auto-probe')).toHaveText('auto-ok', { timeout: 30_000 })
+  await expect(inner.locator('#generate-probe')).toContainText('done:', { timeout: 30_000 })
 })

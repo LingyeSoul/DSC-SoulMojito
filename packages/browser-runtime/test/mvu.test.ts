@@ -183,6 +183,7 @@ describe('settlement and receipts', () => {
       turnKey: '2',
       at: '2026-01-01T00:00:00.000Z',
       receipts: [],
+      allowRuleScripts: false,
     })
     expect(result.variables['stat_data']).toEqual({ 属性: { 生命: 7 }, 关系: { 好感: 8 } })
     expect(result.variables['previous_stat_data']).toEqual({
@@ -217,6 +218,7 @@ describe('settlement and receipts', () => {
       turnKey: '1',
       at: '2026-01-01T00:00:00.000Z',
       receipts: [],
+      allowRuleScripts: false,
     })
     expect(result.variables['stat_data']).toEqual(stat)
     expect(result.receipt?.status).toBe('failed')
@@ -233,6 +235,7 @@ describe('settlement and receipts', () => {
       turnKey: '0',
       at: '2026-01-01T00:00:00.000Z',
       receipts: [],
+      allowRuleScripts: false,
     })
     expect(result.receipt?.status).toBe('updated')
     expect(result.variables).toEqual({
@@ -250,6 +253,7 @@ describe('settlement and receipts', () => {
       turnKey: '0',
       at: '2026-01-01T00:00:00.000Z',
       receipts: [],
+      allowRuleScripts: false,
     })
     expect(result.receipt).toBeNull()
     expect(result.variables).toEqual({})
