@@ -135,8 +135,25 @@ const helperFrames = new Map<string, HelperFrame>()
 const MIN_FRAME_HEIGHT = 120
 const MAX_FRAME_HEIGHT = 720
 
-/** The ops a framed assistant message may call: its snapshot and frame geometry. */
-export const MESSAGE_FRONTEND_OPS = ['snapshot', 'frame.prefs'] as const
+/**
+ * The ops a framed assistant message may call: its snapshot, the current
+ * character, frame geometry, and the sandbox's own localStorage / IndexedDB
+ * tables. Host writes and generation stay behind `allowMessageFrontendWrites`.
+ */
+export const MESSAGE_FRONTEND_OPS = [
+  'snapshot',
+  'frame.prefs',
+  'character.get',
+  'storage.set',
+  'idb.open',
+  'idb.store.create',
+  'idb.keys',
+  'idb.get',
+  'idb.put',
+  'idb.delete',
+  'idb.clear',
+  'idb.delete-db',
+] as const
 
 /** The ops a script container answers; every other op is rejected with an explicit error. */
 export const SUPPORTED_TAVERN_HELPER_OPS = [
@@ -808,6 +825,12 @@ const buildMessageSnapshot = (state: BridgeState): Readonly<Record<string, unkno
       chat: null,
     },
   }
+}
+
+/** A framed assistant message may read only the character it belongs to. */
+const isCurrentCharacterRef = (requested: unknown, character: string): boolean => {
+  const name = typeof requested === 'string' && requested.trim() !== '' ? requested.trim() : 'current'
+  return name === 'current' || name === character || name === `${character}.png`
 }
 
 /** Resolves a JSR character reference: `current`, a display name, or a `<name>.png` id. */
@@ -1698,6 +1721,11 @@ export const installTavernHelperBridge = (options: TavernHelperBridgeOptions): T
     if (mode === 'message' && !messageOps.has(op) && !messageFrontendWritesEnabled()) {
       throw new Error(
         `TavernHelper op "${op}" is not available to a message frontend; enable "Allow message frontend writes" in Settings → Defaults or run the card script to use it`
+      )
+    }
+    if (mode === 'message' && op === 'character.get' && !isCurrentCharacterRef(payload['name'], character)) {
+      throw new Error(
+        'TavernHelper op "character.get" can only read the current character from a message frontend'
       )
     }
     switch (op) {
