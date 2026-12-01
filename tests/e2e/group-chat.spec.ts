@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
-import { addModelService, messageBodies, testId, waitForReply } from './support'
+import { openManagementSection, addModelService, messageBodies, testId, waitForReply } from './support'
 
 interface GroupCardFixture {
   readonly name: string
@@ -44,8 +44,7 @@ const importCard = async (page: Page, fixture: GroupCardFixture): Promise<void> 
 }
 
 const createGroup = async (page: Page): Promise<void> => {
-  await testId(page, 'open-library').click()
-  await testId(page, 'library-tab-groups').click()
+  await openManagementSection(page, 'groups')
   await testId(page, 'library-group-new').click()
   await testId(page, 'group-name').fill(GROUP)
   await testId(page, `group-member-${ALICE}`).click()
@@ -129,8 +128,7 @@ test('a group file round-trips through export and import, and delete removes onl
   await importCard(page, { name: BOB, groupGreeting: `${BOB} opens the group.` })
   await createGroup(page)
 
-  await testId(page, 'open-library').click()
-  await testId(page, 'library-tab-groups').click()
+  await openManagementSection(page, 'groups')
   const downloadPromise = page.waitForEvent('download')
   await testId(page, 'library-group-export').first().click()
   const download = await downloadPromise

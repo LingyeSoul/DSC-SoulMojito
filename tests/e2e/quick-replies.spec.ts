@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { messageBodies, testId } from './support'
+import { openManagementSection, messageBodies, testId } from './support'
 
 const CARD = JSON.stringify({
   spec: 'chara_card_v2',
@@ -39,8 +39,7 @@ test('a saved quick reply set runs from the composer launcher', async ({ page })
   await expect(testId(page, 'chat-input')).toBeVisible()
 
   // Create the set in the library while the chat and its composer stay mounted.
-  await testId(page, 'open-library').click()
-  await testId(page, 'library-tab-quickReplies').click()
+  await openManagementSection(page, 'quickReplies')
   await testId(page, 'quick-reply-add').click()
   await testId(page, 'quick-reply-name').fill('Sentence starter')
   await testId(page, 'quick-reply-commands').fill('/send Quick reply fired')

@@ -60,6 +60,7 @@
   padding: var(--mo-space-2);
   background-color: var(--mo-glass-panel-bg);
   box-shadow: inset -1px 0 0 var(--glass-edge);
+  overflow-y: auto;
 }
 
 .navItem {

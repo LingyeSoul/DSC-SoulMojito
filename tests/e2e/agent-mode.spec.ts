@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer'
 import { expect, test, type Page } from '@playwright/test'
-import { addModelService, messageBodies, testId, waitForReply } from './support'
+import { openManagementSection, addModelService, messageBodies, testId, waitForReply } from './support'
 
 const CARD = {
   spec: 'chara_card_v2',
@@ -95,8 +95,7 @@ test('a chat toggles managed Agent mode and keeps it across reload', async ({ pa
 
 test('the settings dialog persists the managed load-rounds window', async ({ page }) => {
   await page.goto('/')
-  await testId(page, 'open-settings').click()
-  await testId(page, 'settings-tab-defaults').click()
+  await openManagementSection(page, 'settingsDefaults')
 
   const rounds = testId(page, 'setting-agent-history-rounds')
   await expect(rounds).toHaveValue('0')
@@ -104,12 +103,10 @@ test('the settings dialog persists the managed load-rounds window', async ({ pag
   await page.keyboard.press('Escape')
 
   // Reopening reads the store, which only changes after the settings RPC lands.
-  await testId(page, 'open-settings').click()
-  await testId(page, 'settings-tab-defaults').click()
+  await openManagementSection(page, 'settingsDefaults')
   await expect(testId(page, 'setting-agent-history-rounds')).toHaveValue('12')
 
   await page.reload()
-  await testId(page, 'open-settings').click()
-  await testId(page, 'settings-tab-defaults').click()
+  await openManagementSection(page, 'settingsDefaults')
   await expect(testId(page, 'setting-agent-history-rounds')).toHaveValue('12')
 })

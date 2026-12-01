@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { addModelService, testId } from './support'
+import { openManagementSection, addModelService, testId } from './support'
 
 const CARD = {
   spec: 'chara_card_v2',
@@ -49,8 +49,7 @@ test('data bank files import, search in the library and stay attached to one cha
   await expect(testId(page, 'chat-input')).toBeVisible()
 
   // Import one small markdown file from the library's data bank section.
-  await testId(page, 'open-library').click()
-  await testId(page, 'library-tab-dataBank').click()
+  await openManagementSection(page, 'dataBank')
   await expect(testId(page, 'data-bank')).toBeVisible()
   await expect(testId(page, 'data-bank-limit')).toContainText('2 MiB')
   // A file type the bank cannot store is refused before its bytes are read.
@@ -132,8 +131,7 @@ test('data bank files import, search in the library and stay attached to one cha
   await expect(testId(page, 'data-bank-attach-hits-empty')).toBeVisible()
 
   // Deleting from the library asks first, then the row and the bank are empty.
-  await testId(page, 'open-library').click()
-  await testId(page, 'library-tab-dataBank').click()
+  await openManagementSection(page, 'dataBank')
   const deleteRow = testId(page, 'data-bank-file').filter({ hasText: FILE_NAME })
   await expect(deleteRow).toBeVisible()
   await deleteRow.getByTestId('data-bank-file-delete').click()

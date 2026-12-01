@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { expectState, probeRow, probeRows, testId } from './support'
+import { openManagementSection, expectState, probeRow, probeRows, testId } from './support'
 
 test.skip(({ browserName }) => browserName === 'webkit', 'Playwright WebKit has no working OPFS (microsoft/playwright#18235)')
 
@@ -53,8 +53,7 @@ test('a browser without storage.persist still loads the workspace', async ({ pag
   await page.goto('/')
 
   await expect(testId(page, 'import-character-primary')).toBeVisible()
-  await testId(page, 'open-settings').click()
-  await testId(page, 'settings-tab-storage').click()
+  await openManagementSection(page, 'settingsStorage')
   await expect(testId(page, 'storage-persist')).toHaveCount(0)
   await expect(testId(page, 'storage-persist-unsupported')).toBeVisible()
 })

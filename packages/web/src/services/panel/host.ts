@@ -8,9 +8,10 @@
  * the chat-demo shell, maps the `--dsw-*` palette onto the tokens the shell
  * already defines, and exposes the mounting call the host uses.
  *
- * No panel bundle ships with this build. The shim is mounted so a bundle built
- * for the same contract can load without a DSH runtime; a missing bundle is not
- * an error and no fake panel is rendered in its place.
+ * The build ships one first-party bundle (`components/panel/bundle/register`)
+ * that registers the full management panel over the typed RPC. The host also
+ * serves the upstream contract (icons, locale, descriptor slots), so a DSH
+ * bundle built for the same interfaces can mount without a DSH runtime.
  */
 
 import {
@@ -23,17 +24,21 @@ import {
   Pill,
   Tooltip,
   UI_PRIMITIVES_SPECIFIER,
+  createLocaleService,
   slotRegistry,
   type HostSlotName,
+  type PanelLocaleService,
   type SlotComponent,
+  type SlotEntry,
+  type SlotOptions,
 } from '@dsc/panel'
+import { logError } from '../log.js'
+import { useSettings } from '../settings.js'
+import { PANEL_ICONS } from './icons.js'
 
 /** The slot descriptor shape the DSH panel passes to `ctx.slots.register`. */
-export interface PanelSlotDescriptor {
+export interface PanelSlotDescriptor extends SlotOptions {
   readonly name: string
-  readonly id?: string
-  readonly order?: number
-  [key: string]: unknown
 }
 
 /** The subset of `ctx` the panel bundle's `apply` entrypoint uses. */
@@ -41,9 +46,11 @@ export interface PanelHostContext {
   readonly slots: {
     readonly register: (descriptor: PanelSlotDescriptor, component: SlotComponent) => () => void
     readonly replace: (descriptor: PanelSlotDescriptor, component: SlotComponent) => () => void
-    readonly inject: (name: string, callback: () => () => void) => () => void
+    readonly inject: (name: string, callback: () => undefined | (() => void)) => () => void
     readonly get: (name: string) => SlotComponent | undefined
+    readonly entries: (name: string) => readonly SlotEntry[]
   }
+  readonly locale: PanelLocaleService
   readonly effect: (run: () => undefined | (() => void)) => () => void
 }
 
@@ -60,6 +67,7 @@ const PRIMITIVE_NAMESPACE = {
   Modal,
   Pill,
   Tooltip,
+  ...PANEL_ICONS,
 } as const
 
 const THEME_STYLE_ID = 'dsw-panel-theme'
@@ -85,14 +93,15 @@ const installPanelTheme = (): void => {
 /** `ctx.effect` runs now and returns the cleanup, matching the DSH plugin effect shape. */
 const runEffect = (run: () => undefined | (() => void)): (() => void) => run() ?? (() => undefined)
 
-const panelContext = (): PanelHostContext => ({
+const panelContext = (locale: PanelLocaleService): PanelHostContext => ({
   slots: {
-    register: (descriptor, component) =>
-      slotRegistry.registerSlot(descriptor.name, component),
-    replace: (descriptor, component) => slotRegistry.replaceSlot(descriptor.name, component),
-    inject: (_name, callback) => callback(),
+    register: (descriptor, component) => slotRegistry.registerDescriptor(descriptor, component),
+    replace: (descriptor, component) => slotRegistry.replaceDescriptor(descriptor, component),
+    inject: (name, callback) => slotRegistry.injectSlot(name, callback),
     get: (name) => slotRegistry.getSlot(name),
+    entries: (name) => slotRegistry.entries(name),
   },
+  locale,
   effect: runEffect,
 })
 
@@ -109,7 +118,11 @@ export const installPanelHost = (): PanelHostFacade => {
   }
   installPanelTheme()
   const loader = new ModuleLoader({ modules: { [UI_PRIMITIVES_SPECIFIER]: PRIMITIVE_NAMESPACE } })
-  const context = panelContext()
+  const locale = createLocaleService({
+    getLanguage: () => (useSettings.getState().locale === 'zh-CN' ? 'zh' : 'en'),
+    subscribe: (listener) => useSettings.subscribe(listener),
+  })
+  const context = panelContext(locale)
   const facade: PanelHostFacade = {
     context,
     mount: (id) => {
@@ -127,6 +140,13 @@ export const installPanelHost = (): PanelHostFacade => {
   window.__ModuleLoader__ = loader
   window.__SoulMojitoPanelHost__ = facade
   installed = facade
+  // The bundle is its own lazy chunk: the shell pays for the panel host first and
+  // the panel surface only when it is actually shipped and opened.
+  void import('../../components/panel/bundle/register.js')
+    .then((module) => module.bootPanelBundle())
+    .catch((error: unknown) => {
+      logError('panel.bundle_boot_failed', {}, error)
+    })
   return facade
 }
 

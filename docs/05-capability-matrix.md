@@ -41,7 +41,8 @@
 | 设置：外观、语言、发送键、我的名字、默认上下文与回复长度、流式、默认 Agent 模式与托管加载轮数、世界书扫描、存储用量、窗口侧持久化申请（Chromium / Edge）与美化前端存储清理 | ✅ | ✅ | `components/settings/*.tsx` |
 | 聊天侧面板 | — | ✅ 桌面可拖拽/方向键调宽并持久化；窄宽页签换行；移动端全屏 sheet | `panel/SidePanel.tsx`、`panel/panelState.ts`、`panel-resize.spec.ts` |
 | 简体中文 / English，浅色 / 深色 / 跟随系统，桌面 / 移动布局 | — | ✅ | `i18n/`、`app/theme.ts`、`app/viewport.ts` |
-| 面板宿主垫片（ModuleLoader / slots / primitives / `--dsw-*` 映射） | ✅ `window.__ModuleLoader__`、`apply(ctx)` 挂载入口、槽位订阅、主题别名 | ✅ shell overlay、设置「扩展面板」、侧栏底部、聊天头部、输入框五个槽位已挂载；无 bundle 时不占位 | `packages/panel`、`services/panel/host.ts`、`components/panel/PanelSlot.tsx`、`panel-host.spec.ts` |
+| 面板宿主垫片（ModuleLoader / slots / primitives / icons / locale / `--dsw-*` 映射） | ✅ `window.__ModuleLoader__`、`apply(ctx)` 挂载入口、descriptor 槽位与注入 props、23 个宿主图标名、namespace locale 服务、主题别名 | ✅ shell overlay、设置「扩展面板」、侧栏底部、聊天头部、输入框五个槽位已挂载；无 bundle 时不占位 | `packages/panel`、`services/panel/host.ts`、`services/panel/icons.tsx`、`components/panel/PanelSlot.tsx`、`panel-host.spec.ts` |
+| 管理面板 bundle（资料库 + 设置 + 会话 + JSR 合一） | ✅ 真实 ModuleLoader bundle：`apply(ctx)` 注册 footer、overlay；JSR 全局/预设脚本树与全局变量走 typed RPC 持久化；设置分区复用现有设置组件 | ✅ 侧栏底部全宽「管理面板」按钮；总览、角色、聊天、群组、世界书、预设、人设、快捷回复、正则、数据银行、JSR 脚本、上下文、笔记、会话、提示词、绑定、设置（通用 / 模型 / 默认 / 存储 / 关于，关于置末）、备份；已移除重复的“扩展面板”项 | `components/panel/bundle/*`、`components/panel/bundle/jsr/*`、`panel-host.spec.ts` |
 | parity CLI 与合成夹具 | ✅ | — | `scripts/compare-prompts.mjs`、`tests/parity` |
 
 ## 2. 未完成 / 推迟
@@ -51,7 +52,7 @@
 | 小说 / 写卡工作台 / 剧本游玩 / 数据银行面板之外的内容生产面 | 未迁移 | 上游体量大，浏览器主链路先保证角色扮演与资产管理 |
 | 游戏桥与 Mods | 未迁移 | 需要新的宿主编排与能力声明；不属于本轮 RP 主链路 |
 | JSR 无可承载存储的作用域 | 明确拒绝 | 非 global 正则写没有宿主存储；桥继续按 type 拒绝，而不是把 character/preset 正则偷写进全局表 |
-| JSR 完整面板 bundle | 未接入 | 面板垫片只提供现有 6 个 primitives（Button/Input/MarkdownText/Modal/Pill/Tooltip）；完整上游 panel bundle 还需要图标与 locale 服务，本轮没有硬塞假面板 |
+| DSH 上游二进制 panel bundle 原样分发 | 不随包分发 | 上游 bundle 直接调 `/api/dsh-soulmojito/*` 并依赖 DSH session/workspace 服务；静态壳没有这层 HTTP 宿主。本仓库用同一 ModuleLoader / 图标 / locale / descriptor 槽位契约提供一等 bundle，数据走 typed RPC，不用空数据伪装上游面板 |
 | 美化前端自动运行 enabled 卡脚本 | 默认开启（设置可关） | 实现见 `chat/Transcript.tsx`、`tavern/frontend.ts`；脚本在无 same-origin 的沙箱内，但 helper 桥可按白名单写聊天/变量，导入不可信卡前应确认 |
 | 美化前端外部资源 | 默认固定白名单，可放开任意 HTTPS | 默认放行内置 CDN 与 Google Fonts 样式表；开启「允许美化前端加载外部资源」后脚本/样式可来自任意 HTTPS 源，仅对信任的卡开启 |
 | 虚拟 IndexedDB 大记录 | 依赖 OPFS | 超过 1 MiB 的记录写 Origin Private File System；浏览器不暴露 OPFS 时显式失败，不伪造持久化 |

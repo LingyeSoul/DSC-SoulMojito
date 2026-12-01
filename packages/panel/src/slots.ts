@@ -2,10 +2,9 @@
  * Slot registry for the browser host.
  *
  * DSH lets a plugin attach components to named host slots (`settings.section`,
- * `shell.overlay`, `conversation.chat.node`, …) and that registry is only read
- * by the DSH web shell — the chat-demo shell renders no `ctx.slots` surface at
- * all. This registry keeps the same call shape so the ported panel code stays
- * readable, while only known slots are mounted.
+ * `shell.overlay`, `conversation.chat.node`, …). The chat-demo shell renders the
+ * five mounts in `MOUNTED_PANEL_SLOTS`; the rest of the contract exists so a
+ * panel bundle can register the same shape without a DSH runtime.
  *
  * Contract decisions (mirrored by `packages/panel/test`):
  * - Duplicate registration is an ERROR, never an implicit replacement: two
@@ -35,8 +34,31 @@ export const HOST_SLOTS = [
 /** One mount point name the browser host renders. */
 export type HostSlotName = (typeof HOST_SLOTS)[number]
 
-/** A component mounted into a slot. The browser host supplies no slot props. */
-export type SlotComponent = ComponentType
+/** Props a slot descriptor contributes at render time. */
+export type SlotProps = Readonly<Record<string, unknown>>
+
+/**
+ * The descriptor a DSH panel passes to `ctx.slots.register`. `inject` is the
+ * standard seat factory: the host calls it when the slot renders and spreads
+ * the result into the component, exactly like the DSH renderer.
+ */
+export interface SlotOptions {
+  readonly id?: string
+  readonly order?: number
+  readonly priority?: number
+  readonly key?: string
+  readonly inject?: () => SlotProps
+  readonly [key: string]: unknown
+}
+
+/** One mounted component plus the descriptor that mounted it. */
+export interface SlotEntry {
+  readonly component: SlotComponent
+  readonly options: SlotOptions
+}
+
+/** A component mounted into a slot. */
+export type SlotComponent = ComponentType<Record<string, unknown>>
 
 /** Thrown when a slot name is not one the browser host renders. */
 export class UnknownSlotError extends Error {
@@ -66,10 +88,28 @@ export class DuplicateSlotError extends Error {
 export interface SlotRegistry {
   /** Mount a component; throws {@link DuplicateSlotError} if the slot is taken. */
   registerSlot: (name: string, component: SlotComponent) => () => void
+  /** Mount a component from a descriptor; the descriptor supplies id/order/inject. */
+  registerDescriptor: (
+    options: SlotOptions & { readonly name: string },
+    component: SlotComponent
+  ) => () => void
   /** Mount a component, replacing any existing occupant; returns a disposer. */
   replaceSlot: (name: string, component: SlotComponent) => () => void
+  /** Replace the occupant from a descriptor. */
+  replaceDescriptor: (
+    options: SlotOptions & { readonly name: string },
+    component: SlotComponent
+  ) => () => void
   /** The occupant of a slot, or `undefined` when it is empty. */
   getSlot: (name: string) => SlotComponent | undefined
+  /** The descriptor that mounted the occupant, or `undefined` when it is empty. */
+  getSlotOptions: (name: string) => SlotOptions | undefined
+  /** Props for the occupant: the descriptor's `inject` result, or an empty object. */
+  getSlotProps: (name: string) => SlotProps
+  /** Entries mounted in one slot; DSH compatibility for `ctx.slots.entries`. */
+  entries: (name: string) => readonly SlotEntry[]
+  /** Run `callback` immediately for a known host slot; unknown names throw. */
+  injectSlot: (name: string, callback: () => undefined | (() => void)) => () => void
   /** Every slot the host renders, in {@link HOST_SLOTS} order. */
   listSlots: () => HostSlotName[]
   /** Slots that currently hold a component, in {@link HOST_SLOTS} order. */
@@ -86,37 +126,63 @@ function assertHostSlot(name: string): HostSlotName {
 
 /** Create an empty registry with no slots mounted. */
 export function createSlotRegistry(): SlotRegistry {
-  const mounted = new Map<HostSlotName, SlotComponent>()
+  const mounted = new Map<HostSlotName, SlotEntry>()
   const listeners = new Set<() => void>()
   const notify = (): void => {
     for (const listener of listeners) listener()
   }
 
-  function mount(slot: HostSlotName, component: SlotComponent): () => void {
-    mounted.set(slot, component)
+  function mount(slot: HostSlotName, entry: SlotEntry): () => void {
+    mounted.set(slot, entry)
     notify()
     return () => {
       // A disposer only clears its own occupant; a later replacement wins.
-      if (mounted.get(slot) === component) {
+      if (mounted.get(slot) === entry) {
         mounted.delete(slot)
         notify()
       }
     }
   }
 
+  const registerDescriptor = (
+    options: SlotOptions & { readonly name: string },
+    component: SlotComponent
+  ): (() => void) => {
+    const slot = assertHostSlot(options.name)
+    if (mounted.has(slot)) throw new DuplicateSlotError(slot)
+    return mount(slot, { component, options })
+  }
+
+  const replaceDescriptor = (
+    options: SlotOptions & { readonly name: string },
+    component: SlotComponent
+  ): (() => void) => mount(assertHostSlot(options.name), { component, options })
+
+  const readSlot = (name: string): SlotEntry | undefined => {
+    const slot = HOST_SLOTS.find((candidate) => candidate === name)
+    return slot === undefined ? undefined : mounted.get(slot)
+  }
+
   return {
-    registerSlot: (name: string, component: SlotComponent): (() => void) => {
-      const slot = assertHostSlot(name)
-      if (mounted.has(slot)) throw new DuplicateSlotError(slot)
-      return mount(slot, component)
+    registerSlot: (name: string, component: SlotComponent): (() => void) =>
+      registerDescriptor({ name }, component),
+    registerDescriptor,
+    replaceSlot: (name: string, component: SlotComponent): (() => void) =>
+      replaceDescriptor({ name }, component),
+    replaceDescriptor,
+    getSlot: (name: string): SlotComponent | undefined => readSlot(name)?.component,
+    getSlotOptions: (name: string): SlotOptions | undefined => readSlot(name)?.options,
+    getSlotProps: (name: string): SlotProps => {
+      const options = readSlot(name)?.options
+      return options?.inject === undefined ? {} : options.inject()
     },
-    replaceSlot: (name: string, component: SlotComponent): (() => void) => {
-      const slot = assertHostSlot(name)
-      return mount(slot, component)
+    entries: (name: string): readonly SlotEntry[] => {
+      const entry = readSlot(name)
+      return entry === undefined ? [] : [entry]
     },
-    getSlot: (name: string): SlotComponent | undefined => {
-      const slot = HOST_SLOTS.find((candidate) => candidate === name)
-      return slot === undefined ? undefined : mounted.get(slot)
+    injectSlot: (name: string, callback: () => undefined | (() => void)): (() => void) => {
+      assertHostSlot(name)
+      return callback() ?? (() => undefined)
     },
     listSlots: (): HostSlotName[] => [...HOST_SLOTS],
     listMountedSlots: (): HostSlotName[] => HOST_SLOTS.filter((slot) => mounted.has(slot)),

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { addModelService, testId, waitForReply } from './support'
+import { openManagementSection, addModelService, testId, waitForReply } from './support'
 
 const CARD = JSON.stringify({
   spec: 'chara_card_v2',
@@ -130,8 +130,7 @@ test('enabled card scripts auto-run inside the message frontend', async ({ page 
 
   // The message-frontend write trust switch is off by default; enabling it
   // lets the card UI call generate through the full helper surface.
-  await testId(page, 'open-settings').click()
-  await testId(page, 'settings-tab-defaults').click()
+  await openManagementSection(page, 'settingsDefaults')
   const messageWritesSwitch = testId(page, 'setting-message-frontend-writes').getByRole('switch')
   await expect(messageWritesSwitch).toHaveAttribute('aria-checked', 'false')
   await messageWritesSwitch.click()
@@ -146,8 +145,7 @@ test('enabled card scripts auto-run inside the message frontend', async ({ page 
   await page.keyboard.press('Escape')
   await expect(inner.locator('#auto-probe')).toHaveText('pending', { timeout: 30_000 })
 
-  await testId(page, 'open-settings').click()
-  await testId(page, 'settings-tab-defaults').click()
+  await openManagementSection(page, 'settingsDefaults')
   await testId(page, 'setting-card-scripts-auto-run').getByRole('switch').click()
   await expect(
     testId(page, 'setting-card-scripts-auto-run').getByRole('switch')

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { addModelService, testId } from './support'
+import { openManagementSection, addModelService, testId } from './support'
 
 const ALICE = 'E2E Group Alice'
 const BOB = 'E2E Group Bob'
@@ -61,8 +61,7 @@ const importCard = async (page: Page, fixture: GroupCardFixture): Promise<void> 
 }
 
 const createGroup = async (page: Page): Promise<void> => {
-  await testId(page, 'open-library').click()
-  await testId(page, 'library-tab-groups').click()
+  await openManagementSection(page, 'groups')
   await testId(page, 'library-group-new').click()
   await testId(page, 'group-name').fill(GROUP)
   await testId(page, `group-member-${ALICE}`).click()

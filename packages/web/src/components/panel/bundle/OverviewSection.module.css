@@ -1,0 +1,136 @@
+/* Overview: one hero row, a stat strip that navigates, and quick links. */
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-4);
+  padding: var(--mo-space-1) var(--mo-space-1) var(--mo-space-4);
+}
+
+.hero {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--mo-space-3);
+}
+
+.heroTitle {
+  margin: 0;
+  font-family: var(--mo-font-display);
+  font-size: var(--mo-text-2xl);
+  font-weight: 600;
+  line-height: var(--mo-leading-tight);
+  color: var(--mo-ink);
+}
+
+.heroHint {
+  margin: var(--mo-space-1) 0 0;
+  color: var(--mo-ink-3);
+  font-size: var(--mo-text-sm);
+}
+
+.owner {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 120px;
+  padding: var(--mo-space-2) var(--mo-space-3);
+  border-radius: var(--mo-r-md);
+  background-color: var(--mo-glass-well-bg);
+  box-shadow: var(--mo-glass-well-shadow);
+}
+
+.ownerLabel {
+  color: var(--mo-ink-3);
+  font-size: var(--mo-text-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.ownerName {
+  overflow: hidden;
+  color: var(--mo-ink);
+  font-size: var(--mo-text-md);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  gap: var(--mo-space-2);
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--mo-space-3);
+  border: none;
+  border-radius: var(--mo-r-lg);
+  background-color: var(--mo-glass-panel-bg);
+  box-shadow: var(--mo-glass-panel-shadow);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--mo-dur) ease;
+}
+
+.stat:hover {
+  background-color: var(--mo-glass-hover);
+}
+
+.stat:focus-visible {
+  outline: 2px solid var(--mo-focus-ring);
+  outline-offset: 2px;
+}
+
+.statIcon {
+  display: inline-flex;
+  color: var(--mo-accent-ink);
+}
+
+.statValue {
+  color: var(--mo-ink);
+  font-family: var(--mo-font-display);
+  font-size: var(--mo-text-2xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.statLabel {
+  color: var(--mo-ink-3);
+  font-size: var(--mo-text-xs);
+}
+
+.links {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-2);
+}
+
+.linksTitle {
+  margin: 0;
+  color: var(--mo-ink-3);
+  font-size: var(--mo-text-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.linkGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mo-space-2);
+}
+
+.error {
+  margin: 0;
+  color: var(--mo-danger);
+  font-size: var(--mo-text-sm);
+}

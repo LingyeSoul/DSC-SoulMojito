@@ -10,7 +10,7 @@
 | P1 运行时地基 | 完成 | vendor 纯核心 + 哈希清单、OPFS、恢复、CAS、零 `node:` |
 | P2 pi 宿主适配 | 完成 | LLM、工具、prepareRequest、压缩写回、中止 / usage；Agent 托管模式已进入聊天主链路，工具步骤可观测 |
 | P3 Web 壳集成 | 完成 | chat-demo 壳经 `services/tavern/rpc.ts` 连接 Tavern worker；导入卡、创建聊天、流式回复、刷新恢复 |
-| P4 面板与资产 | 完成 | 资料库九个分区（角色、群组、世界书、预设、正则、人设、快捷回复、数据银行、备份）与设置分区都已接线；面板垫片（ModuleLoader / slots / `--dsw-*`）已挂到界面五个槽位 |
+| P4 面板与资产 | 完成 | 资料库九个分区与设置分区都已接线；面板垫片（ModuleLoader / slots / icons / locale / `--dsw-*`）已挂到五个槽位；真实 bundle 提供总览、资产九分区、聊天列表、JSR 三棵脚本树、脚本变量与会话上下文 |
 | P5 ST 对齐 | 完成主链路 | swipe / regenerate / continue / impersonate / trigger、STscript（含 `/trigger <member>`、`/gen`、`/message`、`/emote`、`/inject`）、作者注释、提示词查看器、上下文压缩、切换开场白、群聊、美化前端、卡脚本运行器与 helper 桥（读面 + 写面/GM 面）、EJS 预览、MVU 补丁/`$schema` 守卫/`$rules`/撤销与重试已接线 |
 | P6 硬化 | 部分 | parity、bundle、runtime 测试、三引擎 Playwright、密钥 origin 绑定、导入上限、错误边界已落地；正则单字符桥接已加固、预设模板默认关闭并迁入卡前端 iframe / 预览沙箱、MVU 任意 JS 规则与 message 前端写面默认关闭并可显式开启；worker → 主线程消息校验与宿主 CSP 未做 |
 
@@ -29,31 +29,34 @@
 9. 美化前端：完整 HTML / 片段 / html 围栏（可夹在正文中，正文保留）在无 `allow-same-origin` 的沙箱 iframe 中运行；iframe 内嵌 TavernHelper 运行（helper 库、同步 getter、变量/消息/角色/世界书/预设/生成/按钮/事件（chat 变量支持嵌套 JSON）、虚拟 localStorage/IndexedDB），最新楼层承载 enabled 卡脚本自动运行（设置可关），群聊楼层按发言者绑卡；虚拟 IndexedDB 小记录进宿主 IDB、>1 MiB 进 OPFS，资源包库跨卡共享，删除角色时清理该卡的私有记录；外部脚本/样式默认固定白名单 + Google Fonts，可在设置中放开任意 HTTPS；支持手动拖拽高度与双击复位；全屏时隐藏预览栏，提供浮动退出按钮并响应 ESC；设置「存储」可清理全部美化前端 localStorage、虚拟 IndexedDB 与共享资源包；持久化申请改在窗口侧调用，Chromium / Edge 可正常申请；宿主只接收 token 匹配的 helper 请求与高度；可切回源码。
 10. 输入框里以 `/` 开头的是 STscript（如 `/trigger`）；快捷回复集合可从输入框一键执行。
 11. 刷新后从 OPFS 重新读取角色与聊天，并回到上次打开的聊天。
+12. 侧栏底部的全宽「管理面板」按钮打开统一面板：总览、资料库九分区、设置（通用 / 模型 / 默认 / 存储 / 关于置末）、聊天列表、JSR 全局/预设/角色脚本树、全局脚本变量、运行开关，以及当前聊天的上下文 / 笔记 / 会话 / 提示词 / 绑定；不保留重复的「扩展面板」项，脚本树保存后由 typed RPC 持久化。
 
 ## 3. 验证
 
-2026-12-01 在 HEAD `49099f7` 加本次工作树修正后的结果：
+2026-12-01 在当前工作树（HEAD `efc6a9b` 加上本轮面板 bundle 改动）的结果：
 
 | 检查 | 结果 |
 | --- | --- |
 | `pnpm typecheck` | contracts / browser-runtime / web / panel 全过 |
 | `pnpm --filter @dsc/browser-runtime test` | 33 个文件，239 个用例全过 |
 | `pnpm test:parity` | 8 个用例全过 |
-| `pnpm --filter @dsc/panel test` | 4 个文件，29 个用例全过 |
+| `pnpm --filter @dsc/panel test` | 5 个文件，34 个用例全过 |
 | `pnpm build` | vendor + runtime + web 成功；产物只有 `index.html` 与 `spike.html`；唯一的警告来自 `pi-ai` 的动态 import（dev 与 production 各报一次） |
-| `pnpm check:node` | runtime worker 1 个文件、web 114 个文件零 `node:` |
-| `pnpm check:bundle` | 初始 JS `395,846` 字节（预算 `836,826`）；聊天面、设置、资料库九个分区与面板宿主按需加载 |
-| Playwright Chromium | 56 条：55 通过、1 跳过（WebKit-only 用例）、0 失败 |
-| Playwright Firefox | 56 条：55 通过、1 跳过、0 失败 |
-| Playwright WebKit | 56 条：6 通过、50 跳过、0 失败；OPFS 依赖用例按既有缺陷跳过，跳过不等于通过 |
+| `pnpm check:node` | runtime worker 1 个文件、web 139 个文件零 `node:` |
+| `pnpm check:bundle` | 初始 JS `397,215` 字节（预算 `836,826`）；聊天面、设置、资料库九个分区、面板宿主与管理面板 bundle 按需加载 |
+| Playwright Chromium（本轮） | 全套 60 条：59 通过、1 跳过；`panel-host.spec.ts` 6 条全过（合成槽位、管理面板打开、JSR 脚本树持久化、设置合并/About 置末/全宽入口、主题映射、折叠侧栏入口） |
+| Playwright Firefox（本轮） | `panel-host.spec.ts` 6 条全过：合成槽位替换、真实 bundle、JSR 脚本树持久化、设置合并/About 置末/全宽入口、主题映射、折叠侧栏入口 |
+| Playwright WebKit（本轮） | `panel-host.spec.ts` 5 通过、1 跳过（JSR 脚本树写入依赖 OPFS，按 microsoft/playwright#18235 跳过）；跳过不等于通过 |
+
 
 - 三引擎按项目顺序、单 worker 执行；本机并发跑全套浏览器实例会触发宿主内存耗尽（`VirtualAlloc failed`），不是产品断言失败。
 
-- 重点端到端证据：`panel-host.spec.ts`（真实 ModuleLoader 注册后五个槽位渲染）、`card-scripts-bridge.spec.ts`（JSR 整卡 create/replace/delete、character/message 变量、三类型脚本树跨 iframe 读回，非 global 正则显式拒绝）、`frontend-frame.spec.ts`（iframe 内 `TavernHelper.getCharacter`、localStorage 与虚拟 IndexedDB 真实读写、拖拽高度与双击复位、全屏隐藏预览栏与退出）、`frontend-jsr.spec.ts`（enabled 卡脚本在美化前端自动运行、脚本 scope/按钮、`message_received` 事件、`should_stream` 增量与完成事件、自动运行开关）、`frontend-external.spec.ts`（Google Fonts 样式表默认放行；未知脚本默认阻断，开启外部资源后放行）、`frontend-idb.spec.ts`（2 MiB 二进制行按 keyPath 写入 OPFS、sha256/expiresAt 元数据跨刷新读取，资源包库落在共享 scope）、`storage-clear.spec.ts`（设置中清理前端 IndexedDB 与 localStorage）、`frontend-group.spec.ts`（群聊楼层按发言者绑卡并运行脚本）、`agent-mode.spec.ts`、`group-chat.spec.ts`、`data-bank.spec.ts`、`card-scripts.spec.ts`、`panel-resize.spec.ts`、`quick-replies.spec.ts`、`preset-prompts.spec.ts`、`chat-session-controls.spec.ts`。
+- 重点端到端证据：`panel-host.spec.ts`（合成 bundle 的槽位替换；真实 bundle 打开管理面板；JSR 全局脚本树写入后刷新读回；设置合并 / About 置末 / 全宽入口）、`card-scripts-bridge.spec.ts`（JSR 整卡 create/replace/delete、character/message 变量、三类型脚本树跨 iframe 读回，非 global 正则显式拒绝）、`frontend-frame.spec.ts`（iframe 内 `TavernHelper.getCharacter`、localStorage 与虚拟 IndexedDB 真实读写、拖拽高度与双击复位、全屏隐藏预览栏与退出）、`frontend-jsr.spec.ts`（enabled 卡脚本在美化前端自动运行、脚本 scope/按钮、`message_received` 事件、`should_stream` 增量与完成事件、自动运行开关）、`frontend-external.spec.ts`（Google Fonts 样式表默认放行；未知脚本默认阻断，开启外部资源后放行）、`frontend-idb.spec.ts`（2 MiB 二进制行按 keyPath 写入 OPFS、sha256/expiresAt 元数据跨刷新读取，资源包库落在共享 scope）、`storage-clear.spec.ts`（设置中清理前端 IndexedDB 与 localStorage）、`frontend-group.spec.ts`（群聊楼层按发言者绑卡并运行脚本）、`agent-mode.spec.ts`、`group-chat.spec.ts`、`data-bank.spec.ts`、`card-scripts.spec.ts`、`panel-resize.spec.ts`、`quick-replies.spec.ts`、`preset-prompts.spec.ts`、`chat-session-controls.spec.ts`。
+- 面板运行时证据：`locale.test.ts`（namespace 注册、语言切换、英文/键回退、revision）、`slots.test.ts`（descriptor、inject props、entries、injectSlot 清理）、`loader.test.ts`（`react/jsx-runtime` builtin）、`panel-host.spec.ts` 的真实 bundle 用例。
 - 运行时证据：`mvu-guard.test.ts`（`$schema` clamp/step/enum/ro/structure、`$rules` 链式与失败隔离、撤销/重试/直写）、`frontend.test.ts`（srcdoc 的 prelude/storage/IDB/脚本注入/seed 转义）、`tavern-library.test.ts`（整卡 ST 写、预设/全局脚本树、脚本树写与节点补丁、脚本变量表）、`tavern-chat-actions.test.ts`（moveTo / rotate、message 变量按 swipe 隔离）、`managed-agent.test.ts`（托管参数持久化、历史窗口与工具预算）、`tavern-group.test.ts`、`agent-observability.test.ts`、`data-bank-rpc.test.ts`、`mvu.test.ts`、`tavern-stscript.test.ts`。
 - 做过变异验证的端到端用例：`provider-key.spec.ts` 的三条、`import-limits.spec.ts`、`streaming-runs.spec.ts`。
 - 错误边界没有写进仓库的测试：没有正当的触发条件，不想为此在产品代码里留后门。它用临时故障注入在真实浏览器里验证过 24 项检查，注入随后全部移除。
-- WebKit 的 50 条跳过里，绝大多数是依赖 OPFS 的用例；6 条通过的是壳挂载、折叠侧栏、WebKit OPFS 显式报错、面板垫片与设置 token 校验。跳过不等于通过。
+- 上一轮完整矩阵中 WebKit 的 50 条跳过，绝大多数是依赖 OPFS 的用例；本轮只重跑 `panel-host.spec.ts`，其中 1 条 JSR 持久化因同一 OPFS 缺陷跳过。跳过不等于通过。
 - 早先的独立代码审查报出 15 条：P0 0、P1 1、P2 7、P3 7，其中 14 条核实后已修，1 条（开始界面出错时只有重新加载）记为已知限制。
 
 ## 4. 与设计文档的偏离
@@ -72,6 +75,6 @@
 
 ## 5. 结论
 
-主链路与 ST 兼容主能力已闭环：角色卡、世界书、预设、正则、人设、群聊、数据银行、聊天、备份、设置、Agent 托管模式与可配置加载轮数 / 工具预算、美化前端、JSR 写面/GM 面、MVU 守卫/规则/撤销与重试、面板宿主垫片在三引擎上都有当前证据，WebKit 缺 OPFS 时显式报错。
+主链路与 ST 兼容主能力已闭环：角色卡、世界书、预设、正则、人设、群聊、数据银行、聊天、备份、设置、Agent 托管模式与可配置加载轮数 / 工具预算、美化前端、JSR 写面/GM 面、MVU 守卫/规则/撤销与重试、面板宿主垫片与管理面板 bundle 都有当前证据；本轮只重跑 Chromium 面板用例，Firefox / WebKit 的上一轮矩阵不作为本次证明。WebKit 缺 OPFS 时仍显式报错。
 
 仍未迁移：小说 / 写卡工作台 / 剧本游玩 / 游戏 / Mods、向量与本地 embedding、IM。它们不阻塞当前角色扮演主链路，但不应被写成已完成。

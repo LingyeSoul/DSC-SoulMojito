@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { testId } from './support'
+import { openManagementSection, testId } from './support'
 
 test('token lengths accept k/M shorthand and commit after editing', async ({ page, browserName }) => {
   test.skip(
@@ -7,8 +7,7 @@ test('token lengths accept k/M shorthand and commit after editing', async ({ pag
     'Playwright WebKit has no working OPFS (microsoft/playwright#18235); the settings ids need the loaded workspace'
   )
   await page.goto('/')
-  await testId(page, 'open-settings').click()
-  await testId(page, 'settings-tab-defaults').click()
+  await openManagementSection(page, 'settingsDefaults')
 
   const context = testId(page, 'setting-context-tokens')
   const response = testId(page, 'setting-response-tokens')
@@ -38,16 +37,14 @@ test('token lengths accept k/M shorthand and commit after editing', async ({ pag
   // A reopened dialog reads the stored settings, so this proves the edits persisted.
   await page.keyboard.press('Escape')
   await page.reload()
-  await testId(page, 'open-settings').click()
-  await testId(page, 'settings-tab-defaults').click()
+  await openManagementSection(page, 'settingsDefaults')
   await expect(testId(page, 'setting-context-tokens')).toHaveValue('1000000')
   await expect(testId(page, 'setting-response-tokens')).toHaveValue('128000')
 })
 
 test('an invalid token draft blocks saving a model service', async ({ page }) => {
   await page.goto('/')
-  await testId(page, 'open-settings').click()
-  await testId(page, 'settings-tab-models').click()
+  await openManagementSection(page, 'settingsModels')
   await testId(page, 'model-add').click()
 
   const maxTokens = testId(page, 'model-max-tokens')

@@ -7,7 +7,7 @@
  */
 
 import { useSyncExternalStore } from 'react'
-import { getSlot, slotRegistry, type HostSlotName, type SlotComponent } from '@dsc/panel'
+import { slotRegistry, type HostSlotName, type SlotEntry } from '@dsc/panel'
 
 const subscribe = (listener: () => void): (() => void) => slotRegistry.subscribe(listener)
 
@@ -27,17 +27,18 @@ interface PanelSlotProps {
 
 /** Renders the component registered in `name`; nothing when the slot is empty. */
 export const PanelSlot = ({ name, testId }: PanelSlotProps) => {
-  const Component: SlotComponent | undefined = useSyncExternalStore(
+  const entry: SlotEntry | undefined = useSyncExternalStore(
     subscribe,
-    () => getSlot(name),
+    () => slotRegistry.entries(name)[0],
     () => undefined
   )
-  if (Component === undefined) {
+  if (entry === undefined) {
     return null
   }
+  const props = entry.options.inject === undefined ? {} : entry.options.inject()
   return (
     <div data-panel-slot={name} data-testid={testId}>
-      <Component />
+      <entry.component {...props} />
     </div>
   )
 }

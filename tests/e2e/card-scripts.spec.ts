@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { testId } from './support'
+import { openManagementSection, testId } from './support'
 
 const CARD = JSON.stringify({
   spec: 'chara_card_v2',
@@ -52,8 +52,7 @@ test('a card script runs in the scripts dialog and never gets a same-origin fram
   })
   await expect(testId(page, 'start-screen')).toBeVisible()
 
-  await testId(page, 'open-library').click()
-  await testId(page, 'library-tab-characters').click()
+  await openManagementSection(page, 'characters')
   await testId(page, 'character-scripts').click()
   await expect(testId(page, 'card-scripts-dialog')).toBeVisible()
   await expect(testId(page, 'script-row-probe')).toBeVisible()

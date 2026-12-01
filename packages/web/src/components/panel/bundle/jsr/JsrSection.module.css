@@ -1,0 +1,61 @@
+/* JSR section: compact rows and switches that sit inside the full panel cards. */
+.saveRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mo-space-2);
+  margin-top: var(--mo-space-3);
+}
+
+.characterList,
+.variableList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.characterRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mo-space-3);
+  min-height: 36px;
+  padding: 0 var(--mo-space-2);
+  border-radius: var(--mo-r-md);
+  background-color: var(--mo-glass-well-bg);
+  box-shadow: var(--mo-glass-well-shadow);
+}
+
+.characterName {
+  overflow: hidden;
+  color: var(--mo-ink);
+  font-size: var(--mo-text-sm);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.variableRow {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--mo-space-2);
+  min-width: 0;
+}
+
+.variableName {
+  flex: 1 1 140px;
+  min-width: 100px;
+}
+
+.variableValue {
+  flex: 2 1 180px;
+  min-width: 120px;
+}
+
+.toggles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-2);
+}

@@ -8,12 +8,13 @@ import {
 import type { PanelRequire } from '../src/loader.js'
 
 describe('createModuleLoader', () => {
-  it('resolves the three host builtins', () => {
+  it('resolves the four host builtins, including the JSX runtime', () => {
     const loader = createModuleLoader({})
     expect(loader.has('react')).toBe(true)
     expect(loader.require('react')).toMatchObject({ createElement: expect.any(Function) })
     expect(loader.require('react-dom')).toMatchObject({ createPortal: expect.any(Function) })
     expect(loader.require('react-dom/client')).toMatchObject({ createRoot: expect.any(Function) })
+    expect(loader.require('react/jsx-runtime')).toMatchObject({ jsx: expect.any(Function) })
   })
 
   it('materializes a factory once and caches its exports', () => {

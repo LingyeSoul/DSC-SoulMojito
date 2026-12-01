@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { addModelService, testId, waitForReply } from './support'
+import { openManagementSection, addModelService, testId, waitForReply } from './support'
 
 const CARD = {
   spec: 'chara_card_v2',
@@ -90,8 +90,7 @@ test('external resources stay blocked until the setting opens HTTPS sources', as
   expect(defaultDoc).not.toContain("script-src 'unsafe-inline' 'unsafe-eval' https:;")
 
   // Opening the setting rebuilds the document with HTTPS sources.
-  await testId(page, 'open-settings').click()
-  await testId(page, 'settings-tab-defaults').click()
+  await openManagementSection(page, 'settingsDefaults')
   const externalSwitch = testId(page, 'setting-frontend-external-resources').getByRole('switch')
   await expect(externalSwitch).toHaveAttribute('aria-checked', 'false')
   await externalSwitch.click()

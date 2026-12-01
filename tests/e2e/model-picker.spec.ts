@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import {
+  openManagementSection,
   addModelService,
   startEndpoint,
   startEndpointWithModels,
@@ -91,8 +92,7 @@ test('the model form searches, multi-selects and matches model capabilities', as
   const endpoint = await startEndpointWithModels(['gpt-4o', 'o3-mini', 'hy4-flash', 'custom-vision-x'])
   try {
     await page.goto('/')
-    await testId(page, 'open-settings').click()
-    await testId(page, 'settings-tab-models').click()
+    await openManagementSection(page, 'settingsModels')
     await testId(page, 'model-add').click()
     await testId(page, 'model-name').fill('catalog')
     await testId(page, 'model-base-url').fill(`${endpoint.origin}/v1`)
@@ -151,8 +151,7 @@ test('the model form searches, multi-selects and matches model capabilities', as
     // Saving all three models survives a reload, and the active model comes back with them.
     await page.reload()
     await expect(testId(page, 'import-character-primary')).toBeVisible()
-    await testId(page, 'open-settings').click()
-    await testId(page, 'settings-tab-models').click()
+    await openManagementSection(page, 'settingsModels')
     await expect(testId(page, 'model-profile')).toContainText(/4 (?:models|个模型)/)
     await expect(testId(page, 'model-profile')).toContainText('gpt-4o')
     await page.keyboard.press('Escape')
@@ -196,8 +195,7 @@ test('an existing single-model profile migrates into the multi-model form', asyn
     localStorage.setItem('soulmojito:provider-key:old-profile', 'legacy-key')
   })
   await page.goto('/')
-  await testId(page, 'open-settings').click()
-  await testId(page, 'settings-tab-models').click()
+  await openManagementSection(page, 'settingsModels')
   await expect(testId(page, 'model-profile')).toContainText('legacy-model')
   await testId(page, 'model-edit').click()
   await expect(testId(page, 'model-selected-legacy-model')).toBeVisible()
@@ -241,8 +239,7 @@ test('an unmatched saved model can be matched again from the editor', async ({ p
     localStorage.setItem('soulmojito:provider-key:unmatched', 'key')
   })
   await page.goto('/')
-  await testId(page, 'open-settings').click()
-  await testId(page, 'settings-tab-models').click()
+  await openManagementSection(page, 'settingsModels')
   await testId(page, 'model-edit').click()
   await expect(testId(page, 'model-selected-hy4-flash')).toContainText(
     /Not in the model catalog|未匹配到模型目录/

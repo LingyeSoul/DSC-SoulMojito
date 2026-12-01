@@ -8,7 +8,7 @@
 flowchart LR
   subgraph Browser
     UI["chat-demo 壳（React 19）<br/>消息 / 输入 / 设置 / 移动端"]
-    Panel["SoulMojito 面板<br/>宿主垫片挂载"]
+    Panel["管理面板<br/>宿主垫片挂载"]
     W["Web Worker<br/>业务核心 + HTTP 路由"]
     S["OPFS<br/>TavernStore 真源"]
     A["pi-agent-core<br/>Agent + 工具循环"]
@@ -361,14 +361,14 @@ OPFS 不保证 POSIX 的“rename 覆盖已存在文件”是原子的。策略�
 - Agent 的 process / tool 步进作为附属节点，只展示、不进入模型上下文。
 - 删除、复制、移动、重生成、继续、Impersonate 沿用现有语义；UI 动作直接调用我们的 API。
 
-### 11.3 面板垫片
+### 11.3 面板垫片与完整 bundle
 
-- `window.__ModuleLoader__.load` 垫片：提供 `require('react')`、`require('react-dom')` 与 UI 原语映射。
-- `ctx.slots` 注册表：`conversation.view` 等 DSH 专属槽位不注册；只挂 `PanelHost` 与设置入口。
-- 6 个非图标原语（Button / Modal / Input / Pill / Tooltip / MarkdownText）由壳提供；图标缺失由现有 `resolveUiPrimitives` 兜底。
+- `window.__ModuleLoader__.load` 垫片：提供 `require('react')`、`require('react-dom')`、`require('react/jsx-runtime')` 与 UI 原语映射。
+- `ctx.slots` 注册表：descriptor 形态（`name` / `id` / `order` / `inject`）、`entries`、挂载时注入 props；`conversation.view` 等 DSH 专属槽位不注册，只挂 footer、overlay 与设置入口。
+- 6 个非图标原语（Button / Modal / Input / Pill / Tooltip / MarkdownText）与 23 个宿主图标名由壳提供；图标保持 16px / 1.5px。
 - 29 个 `--dsw-*` CSS 变量映射到 chat-demo 主题；不复制一份硬编码色板。
-- `ctx.sessions` / `ctx.workspaces` 的 DSH 语义在垫片里改为我们的聊天树；相关 DOM adapter 删除。
-- locale：壳用 chat-demo 的 i18n，面板用我们的字典；当前语言只有一个来源。
+- `ctx.locale`：namespace 注册、`bind`、`subscribe`、revision；语言来自壳的唯一 i18n 状态，不维护第二份偏好。
+- 管理面板 bundle 走同一契约：`components/panel/bundle` 在 lazy chunk 里调用 `load({ id, factory })`，`apply(ctx)` 注册 footer 与 overlay；数据走 typed RPC，不调 DSH 的 `/api/dsh-soulmojito` HTTP 路由，也不伪造空数据。
 
 ### 11.5 玻璃组件层
 

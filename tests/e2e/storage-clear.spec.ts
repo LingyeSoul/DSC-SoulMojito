@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { testId } from './support'
+import { openManagementSection, testId } from './support'
 
 const CARD = JSON.stringify({
   spec: 'chara_card_v2',
@@ -77,8 +77,7 @@ test('settings can clear frontend IndexedDB and localStorage', async ({ page }) 
     )
     .toBe(true)
 
-  await testId(page, 'open-settings').click()
-  await testId(page, 'settings-tab-storage').click()
+  await openManagementSection(page, 'settingsStorage')
   await expect(testId(page, 'storage-persist')).toBeVisible()
   await testId(page, 'storage-frontend-clear').click()
   await testId(page, 'confirm-accept').click()

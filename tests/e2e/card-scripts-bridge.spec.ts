@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { testId } from './support'
+import { openManagementSection, testId } from './support'
 
 /**
  * The card-script iframe is a token-checked helper client: its prelude posts
@@ -179,8 +179,7 @@ test('card scripts reach the host bridge for supported ops and see a clear rejec
   await testId(page, 'greeting-0').click()
   await expect(testId(page, 'chat-input')).toBeVisible()
 
-  await testId(page, 'open-library').click()
-  await testId(page, 'library-tab-characters').click()
+  await openManagementSection(page, 'characters')
   await testId(page, 'character-scripts').click()
   await expect(testId(page, 'card-scripts-dialog')).toBeVisible()
 

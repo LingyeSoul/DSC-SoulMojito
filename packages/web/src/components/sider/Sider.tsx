@@ -11,11 +11,9 @@ import { closeChat, importCharacterCard, useChatStore } from '../../services/cha
 import { setSiderCollapsed } from '../../services/settings.js'
 import { IconButton } from '../base/IconButton.js'
 import { Logo } from '../base/Logo.js'
-import { IconPanelLeftOutline16, IconSettingsOutline16 } from '../base/icons.js'
-import { IconBook16, IconImport16, IconPlus16 } from '../base/icons-extra.js'
-import { openLibrary } from '../library/libraryState.js'
+import { IconPanelLeftOutline16 } from '../base/icons.js'
+import { IconImport16, IconPlus16 } from '../base/icons-extra.js'
 import { PanelSlot } from '../panel/PanelSlot.js'
-import { openSettings } from '../settings/settingsDialogState.js'
 import { ChatList } from './ChatList.js'
 import { CharacterList } from './CharacterList.js'
 import { GroupList } from './GroupList.js'
@@ -24,7 +22,7 @@ import styles from './Sider.module.css'
 
 /**
  * Navigation rail: characters on top, the chats of the active character below,
- * and the library and settings at the bottom. On mobile it lives in a drawer.
+ * and the management panel at the bottom. On mobile it lives in a drawer.
  */
 export const Sider = ({ mobile }: { mobile: boolean }) => {
   const t = useTranslate()
@@ -97,30 +95,6 @@ export const Sider = ({ mobile }: { mobile: boolean }) => {
       <CharacterList />
       <ChatList />
       <div className={styles.footer}>
-        <button
-          type="button"
-          className={styles.footerButton}
-          data-testid="open-library"
-          onClick={() => {
-            openLibrary('characters')
-            closeMobileSider()
-          }}
-        >
-          <IconBook16 />
-          <span>{t('library')}</span>
-        </button>
-        <button
-          type="button"
-          className={styles.footerButton}
-          data-testid="open-settings"
-          onClick={() => {
-            openSettings('general')
-            closeMobileSider()
-          }}
-        >
-          <IconSettingsOutline16 />
-          <span>{t('settings')}</span>
-        </button>
         <PanelSlot name="sidebar.footer.action" testId="panel-sidebar-footer" />
       </div>
     </div>

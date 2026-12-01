@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { addModelService, messageBodies, testId, waitForReply } from './support'
+import { openManagementSection, addModelService, messageBodies, testId, waitForReply } from './support'
 
 const CARD = {
   spec: 'chara_card_v2',
@@ -107,8 +107,7 @@ test('the shell configures a model service, imports a card, chats, triggers, and
 test('the library creates a world info file with an entry and keeps it across a reload', async ({ page }) => {
   await page.goto('/')
 
-  await testId(page, 'open-library').click()
-  await testId(page, 'library-tab-worlds').click()
+  await openManagementSection(page, 'worlds')
   await testId(page, 'world-new').click()
   await testId(page, 'world-new-name').fill('Harbor')
   await testId(page, 'world-create-confirm').click()
@@ -128,8 +127,7 @@ test('the library creates a world info file with an entry and keeps it across a 
 
   // The entry is read back from storage after a reload, not from the editor's memory.
   await page.reload()
-  await testId(page, 'open-library').click()
-  await testId(page, 'library-tab-worlds').click()
+  await openManagementSection(page, 'worlds')
   await testId(page, 'world-open').click()
   await expect(testId(page, 'world-entry-item')).toHaveText('The dock')
   await expect(testId(page, 'world-entry-content')).toHaveValue('The dock is empty at night.')

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { testId } from './support'
+import { openManagementSection, testId } from './support'
 
 const CARD = JSON.stringify({
   spec: 'chara_card_v2',
@@ -24,8 +24,7 @@ const CARD = JSON.stringify({
 
 /** Opens the editor of the one character of the workspace. */
 const openCharacterEditor = async (page: Page): Promise<void> => {
-  await testId(page, 'open-library').click()
-  await testId(page, 'library-tab-characters').click()
+  await openManagementSection(page, 'characters')
   await testId(page, 'character-open').click()
   await expect(testId(page, 'character-editor')).toBeVisible()
 }
@@ -60,8 +59,7 @@ test('the character editor keeps what was saved, before and after a reload', asy
 
 test('a saved quick reply set is still listed after a reload', async ({ page }) => {
   const openQuickReplies = async (): Promise<void> => {
-    await testId(page, 'open-library').click()
-    await testId(page, 'library-tab-quickReplies').click()
+    await openManagementSection(page, 'quickReplies')
   }
   await page.goto('/')
   await openQuickReplies()
@@ -80,9 +78,9 @@ test('a saved quick reply set is still listed after a reload', async ({ page }) 
   await expect(testId(page, 'quick-reply-name')).toHaveValue('Greetings')
 })
 
-test('the library dialog uses the large desktop frame', async ({ page }) => {
+test('the management panel uses the large desktop frame', async ({ page }) => {
   await page.goto('/')
-  await testId(page, 'open-library').click()
+  await openManagementSection(page, 'characters')
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
   // The dialog springs in; measure after its transform has settled.
@@ -93,8 +91,7 @@ test('the library dialog uses the large desktop frame', async ({ page }) => {
 test('world entry selectors do not overlap at a narrow desktop width', async ({ page }) => {
   await page.setViewportSize({ width: 804, height: 600 })
   await page.goto('/')
-  await testId(page, 'open-library').click()
-  await testId(page, 'library-tab-worlds').click()
+  await openManagementSection(page, 'worlds')
   await testId(page, 'world-new').click()
   await testId(page, 'world-new-name').fill('Narrow Harbor')
   await testId(page, 'world-create-confirm').click()
@@ -126,8 +123,7 @@ test('world entry selectors do not overlap at a narrow desktop width', async ({ 
 
 test('a regex import waits for unsaved edits', async ({ page }) => {
   await page.goto('/')
-  await testId(page, 'open-library').click()
-  await testId(page, 'library-tab-regex').click()
+  await openManagementSection(page, 'regex')
   await expect(testId(page, 'regex-import')).toBeEnabled()
 
   // An import replaces the stored table, so it must not land under edits that are not saved yet.

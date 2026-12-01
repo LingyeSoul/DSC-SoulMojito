@@ -36,7 +36,7 @@
 | D2 | 聊天与资产真源为 `TavernStore`（OPFS）；pi Agent 不持久化会话。 |
 | D3 | fork `chat-demo` 作为唯一聊天壳；替换其 `services/api` 与 `services/chat`。 |
 | D4 | HTTP 路由层原样进 Worker，用结构化 req/res 桥接；不重写 31 个路由模块。 |
-| D5 | SoulMojito 面板通过宿主垫片整体挂载；不逐屏重写 28 个分区。 |
+| D5 | 管理面板通过宿主垫片整体挂载；不逐屏重写 28 个分区。 |
 | D6 | 业务核心与 DSH 插件共享；禁止复制后各改各的。 |
 | D7 | DSH 插件保留为 parity oracle；对齐测试是发布门禁。 |
 | D8 | Worker 构建产物零 `node:` 导入，作为硬门禁。 |

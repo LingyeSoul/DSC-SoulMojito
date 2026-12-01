@@ -1,0 +1,88 @@
+/* JSR script-tree editor: a dense recursive list inside the full panel. */
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-3);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mo-space-2);
+}
+
+.empty {
+  margin: 0;
+  color: var(--mo-ink-3);
+  font-size: var(--mo-text-sm);
+}
+
+.roots,
+.children {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.children {
+  margin-top: var(--mo-space-2);
+  margin-left: var(--mo-space-4);
+  padding-left: var(--mo-space-3);
+  box-shadow: inset 2px 0 0 var(--mo-line);
+}
+
+.node {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-2);
+  min-width: 0;
+}
+
+.nodeHead {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--mo-space-2);
+  min-width: 0;
+}
+
+.kind {
+  flex-shrink: 0;
+  min-width: 44px;
+  color: var(--mo-ink-3);
+  font-size: var(--mo-text-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.nameField {
+  flex: 1 1 180px;
+  min-width: 120px;
+}
+
+.content {
+  border-radius: var(--mo-r-md);
+  background-color: var(--mo-glass-well-bg);
+  box-shadow: var(--mo-glass-well-shadow);
+  padding: var(--mo-space-2) var(--mo-space-3);
+}
+
+.content > summary {
+  cursor: pointer;
+  color: var(--mo-ink-2);
+  font-size: var(--mo-text-sm);
+  font-weight: 500;
+}
+
+.content > summary:focus-visible {
+  outline: 2px solid var(--mo-focus-ring);
+  outline-offset: 2px;
+}
+
+.content > :not(summary) {
+  margin-top: var(--mo-space-2);
+}

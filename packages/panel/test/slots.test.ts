@@ -64,6 +64,36 @@ describe('createSlotRegistry', () => {
     expect(slots.listSlots().includes('shell.overlay')).toBe(true)
   })
 
+  it('stores a descriptor and exposes its injected props and entries', () => {
+    const slots = createSlotRegistry()
+    const dispose = slots.registerDescriptor(
+      { name: 'settings.section', id: 'panel', order: 10, inject: () => ({ session: 'chat-1' }) },
+      First
+    )
+    expect(slots.getSlot('settings.section')).toBe(First)
+    expect(slots.getSlotOptions('settings.section')).toMatchObject({ id: 'panel', order: 10 })
+    expect(slots.getSlotProps('settings.section')).toEqual({ session: 'chat-1' })
+    expect(slots.entries('settings.section')).toHaveLength(1)
+    expect(slots.entries('settings.section')[0]?.component).toBe(First)
+    expect(slots.entries('shell.overlay')).toEqual([])
+    dispose()
+    expect(slots.getSlot('settings.section')).toBeUndefined()
+    expect(slots.getSlotProps('settings.section')).toEqual({})
+    expect(slots.entries('settings.section')).toEqual([])
+  })
+
+  it('injects only into known host slots and returns the callback cleanup', () => {
+    const slots = createSlotRegistry()
+    let disposed = false
+    const dispose = slots.injectSlot('shell.overlay', () => () => {
+      disposed = true
+    })
+    expect(disposed).toBe(false)
+    dispose()
+    expect(disposed).toBe(true)
+    expect(() => slots.injectSlot('not.a.slot', () => undefined)).toThrow(UnknownSlotError)
+  })
+
   it('keeps independent registries isolated', () => {
     const left = createSlotRegistry()
     const right = createSlotRegistry()

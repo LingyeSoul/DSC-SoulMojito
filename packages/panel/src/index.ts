@@ -38,7 +38,22 @@ export {
   replaceSlot,
   slotRegistry,
 } from './slots.js'
-export type { HostSlotName, SlotComponent, SlotRegistry } from './slots.js'
+export type {
+  HostSlotName,
+  SlotComponent,
+  SlotEntry,
+  SlotOptions,
+  SlotProps,
+  SlotRegistry,
+} from './slots.js'
+
+export { createLocaleService } from './locale.js'
+export type {
+  PanelLanguage,
+  PanelLocaleDictionaries,
+  PanelLocaleHost,
+  PanelLocaleService,
+} from './locale.js'
 
 export { Button, Input, MarkdownText, Modal, Pill, Tooltip } from './primitives.js'
 export type {

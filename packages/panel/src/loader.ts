@@ -22,6 +22,7 @@
 import * as React from 'react'
 import * as ReactDOM from 'react-dom'
 import * as ReactDOMClient from 'react-dom/client'
+import * as ReactJSXRuntime from 'react/jsx-runtime'
 
 /** Specifier of the namespace holding the panel UI primitives. */
 export const UI_PRIMITIVES_SPECIFIER = '@deepseek-ai/dsh-client-ui-primitives'
@@ -147,6 +148,7 @@ export function createBuiltinModules(): Record<string, unknown> {
     react: React,
     'react-dom': ReactDOM,
     'react-dom/client': ReactDOMClient,
+    'react/jsx-runtime': ReactJSXRuntime,
   }
 }
 

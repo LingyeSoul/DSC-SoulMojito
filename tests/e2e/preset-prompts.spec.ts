@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { testId } from './support'
+import { openManagementSection, testId } from './support'
 
 const PRESET = {
   prompts: [
@@ -35,15 +35,13 @@ const PRESET = {
 }
 
 const openPreset = async (page: Page): Promise<void> => {
-  await testId(page, 'open-library').click()
-  await testId(page, 'library-tab-presets').click()
+  await openManagementSection(page, 'presets')
   await testId(page, 'preset-item').filter({ hasText: 'e2e-preset' }).getByTestId('preset-open').click()
   await expect(testId(page, 'preset-editor')).toBeVisible()
 }
 
 const importPreset = async (page: Page): Promise<void> => {
-  await testId(page, 'open-library').click()
-  await testId(page, 'library-tab-presets').click()
+  await openManagementSection(page, 'presets')
   await testId(page, 'preset-import-input').setInputFiles({
     name: 'e2e-preset.json',
     mimeType: 'application/json',
@@ -165,8 +163,7 @@ test('the preset editor previews an EJS prompt against the open chat', async ({ 
   await testId(page, 'greeting-0').click()
   await expect(testId(page, 'chat-input')).toBeVisible()
 
-  await testId(page, 'open-library').click()
-  await testId(page, 'library-tab-presets').click()
+  await openManagementSection(page, 'presets')
   await testId(page, 'preset-import-input').setInputFiles({
     name: 'e2e-ejs-preset.json',
     mimeType: 'application/json',

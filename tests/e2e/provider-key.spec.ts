@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { addModelService, startEndpoint, testId, waitForReply } from './support'
+import { openManagementSection, addModelService, startEndpoint, testId, waitForReply } from './support'
 
 /** A valid character card: enough to start a chat from its opening line. */
 const CARD = JSON.stringify({
@@ -28,8 +28,7 @@ const LEGACY_KEYS = ['chat-demo:provider-base-url', 'chat-demo:provider-model', 
 
 /** Opens the editor of the one saved service. */
 const openServiceEditor = async (page: Page): Promise<void> => {
-  await testId(page, 'open-settings').click()
-  await testId(page, 'settings-tab-models').click()
+  await openManagementSection(page, 'settingsModels')
   await testId(page, 'model-edit').click()
   await expect(testId(page, 'model-profile-form')).toBeVisible()
 }
@@ -131,8 +130,7 @@ test('a service moved over from the chat demo is not rebuilt once deleted', asyn
   expect(legacyLeft).toEqual([null, null, null])
 
   const openServices = async (): Promise<void> => {
-    await testId(page, 'open-settings').click()
-    await testId(page, 'settings-tab-models').click()
+    await openManagementSection(page, 'settingsModels')
   }
   await openServices()
   await expect(testId(page, 'model-profile')).toHaveCount(1)
@@ -151,8 +149,7 @@ test('the model list can be fetched before a model or key is chosen', async ({ p
   const endpoint = await startEndpoint()
   try {
     await page.goto('/')
-    await testId(page, 'open-settings').click()
-    await testId(page, 'settings-tab-models').click()
+    await openManagementSection(page, 'settingsModels')
     await testId(page, 'model-add').click()
 
     // Only the address is filled in: name, model and key stay empty.

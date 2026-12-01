@@ -3,6 +3,12 @@ import { expect, type Locator, type Page } from '@playwright/test'
 
 export const testId = (page: Page, id: string): Locator => page.getByTestId(id)
 
+/** Opens the one management-panel entry and selects one of its sections. */
+export const openManagementSection = async (page: Page, section: string): Promise<void> => {
+  await testId(page, 'open-management-panel').click()
+  await testId(page, `full-panel-tab-${section}`).click()
+}
+
 export const readState = async (locator: Locator): Promise<string> => {
   const attribute = await locator.getAttribute('data-status')
   if (attribute !== null) {
@@ -41,12 +47,16 @@ export const configureOpenAiCompatibleProvider = async (page: Page): Promise<voi
 }
 
 /**
- * Adds an OpenAI-compatible model service through the chat shell's settings
- * dialog. A freshly created profile becomes the active one.
+ * Adds an OpenAI-compatible model service through the chat shell's management
+ * panel. A freshly created profile becomes the active one.
  */
-export const addModelService = async (page: Page, baseUrl: string, model: string, apiKey: string): Promise<void> => {
-  await testId(page, 'open-settings').click()
-  await testId(page, 'settings-tab-models').click()
+export const addModelService = async (
+  page: Page,
+  baseUrl: string,
+  model: string,
+  apiKey: string
+): Promise<void> => {
+  await openManagementSection(page, 'settingsModels')
   await testId(page, 'model-add').click()
   await testId(page, 'model-name').fill('e2e')
   await testId(page, 'model-base-url').fill(baseUrl)

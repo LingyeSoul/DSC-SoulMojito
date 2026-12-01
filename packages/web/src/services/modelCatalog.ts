@@ -402,9 +402,9 @@ const fetchCatalog = async (etag: string | null): Promise<CatalogFetch> => {
           attempt,
           error: error instanceof Error ? error.message : String(error),
         })
-        const { promise, resolve } = Promise.withResolvers<void>()
-        setTimeout(resolve, CATALOG_RETRY_DELAY_MS)
-        await promise
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, CATALOG_RETRY_DELAY_MS)
+        })
       }
     }
   }
