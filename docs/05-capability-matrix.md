@@ -1,6 +1,6 @@
 # 能力矩阵与已知限制
 
-> 快照：2026-11-29。根路径 `/` 的 chat-demo 壳经 `services/tavern/rpc.ts` 连接 Tavern worker。下表区分 **runtime 已实现** 与 **UI 已接线**，不把未接线写成可用；证据列只列真实存在的测试或文件。
+> 快照：2026-12-01。根路径 `/` 的 chat-demo 壳经 `services/tavern/rpc.ts` 连接 Tavern worker。下表区分 **runtime 已实现** 与 **UI 已接线**，不把未接线写成可用；证据列只列真实存在的测试或文件。
 
 ## 1. 能力矩阵
 
@@ -29,9 +29,9 @@
 | Agent 工具（角色 / 世界书 / 历史 / 变量 / 记忆 / 数据银行） | ✅ 9 件，按聊天身份绑定 | ✅ 工具步骤在回复内可展开 | `tavern/tools.ts`、`data-bank-context.ts`、`chat/AgentTrace.tsx`、`ui/tool-steps.tsx`、`ui/reasoning.tsx`、`agent-observability.test.ts` |
 | 数据银行（文本入库、分块、词法检索、聊天附件、提示词注入） | ✅ 无向量；同内容幂等；单文件 2 MiB | ✅ 资料库导入/删除/检索；侧栏按聊天附加与检索 | `tavern/data-bank-core.ts`、`data-bank-store.ts`、`handlers/data-bank.ts`、`library/DataBankSection.tsx`、`data-bank-rpc.test.ts`、`data-bank.spec.ts` |
 | OpenAI 兼容端点（自定义 Base URL / model / key） | ✅ | ✅ 设置中的「模型服务」；可拉取模型列表 | `services/provider.ts`、`tavern/provider-probe.ts`、`provider-key.spec.ts` |
-| 多 provider 档案 | ✅ | ✅ 名称 / Base URL / 模型 / 密钥 / 温度 / 最大回复长度，启用与删除；其他标签页的改动即时跟上 | `components/settings/ModelsSection.tsx`、`provider-key.spec.ts` |
+| 多 provider 档案 | ✅ | ✅ 名称 / Base URL / 模型 / 密钥 / 温度 / 最大回复长度，启用与删除；其他标签页的改动即时跟上；模型匹配走 models.dev 公开目录 | `components/settings/ModelsSection.tsx`、`services/modelCatalog.ts`、`provider-key.spec.ts` |
 | 输入框模型选择与思考强度 | ✅ | ✅ Solid Glass / shadcn/ui 玻璃弹层搜索已保存的模型服务；滑杆切换 off / low / medium / high，带流动渐变与光点动画，按档案持久化并以 `reasoning_effort` 发送 | `chatInput/ModelPicker.tsx`、`components/ui/`、`app/ui.css`、`services/provider.ts`、`agent/providers.ts`、`model-picker.spec.ts` |
-| 美化前端（完整 HTML / 片段 / html 围栏，围栏外正文保留） | — | ✅ 沙箱 iframe（无 `allow-same-origin`）、CSP、自动高度、源码切换；内嵌 TavernHelper 运行（message 模式默认只提供当前角色与当前聊天的只读 snapshot；写操作与生成默认拒绝，设置 `allowMessageFrontendWrites` 开启后放行，EJS 仍只在角色「脚本」对话框显式运行时可用）；最新楼层的 enabled 卡脚本共享该文档自动运行（设置可关），群聊楼层按发言者绑卡；虚拟 IndexedDB 持久化（小记录进宿主 IDB，>1 MiB 进 OPFS，资源包库跨卡共享）；外部脚本/样式默认走固定白名单 + Google Fonts，可在设置中放开任意 HTTPS；支持手动拖拽高度与双击复位、全屏（全屏时隐藏预览栏，浮动退出按钮/ESC） | `components/frontend/frontendDocuments.ts`、`frontend/FrontendFrame.tsx`、`frontend/frontendIdb.ts`、`tavern/frontend.ts`、`tavern/frontend-idb.ts`、`frontend-frame.spec.ts`、`frontend-jsr.spec.ts`、`frontend-external.spec.ts`、`frontend-idb.spec.ts`、`frontend-group.spec.ts` |
+| 美化前端（完整 HTML / 片段 / html 围栏，围栏外正文保留） | — | ✅ 沙箱 iframe（无 `allow-same-origin`）、CSP、自动高度、源码切换；内嵌 TavernHelper 运行（message 模式默认提供当前角色与当前聊天的只读 snapshot、当前角色读取，以及卡内虚拟 localStorage / IndexedDB；宿主写操作与生成默认拒绝，设置 `allowMessageFrontendWrites` 开启后放行，EJS 仍只在角色「脚本」对话框显式运行时可用）；最新楼层的 enabled 卡脚本共享该文档自动运行（设置可关），群聊楼层按发言者绑卡；虚拟 IndexedDB 持久化（小记录进宿主 IDB，>1 MiB 进 OPFS，资源包库跨卡共享）；外部脚本/样式默认走固定白名单 + Google Fonts，可在设置中放开任意 HTTPS；支持手动拖拽高度与双击复位、全屏（全屏时隐藏预览栏，浮动退出按钮/ESC） | `components/frontend/frontendDocuments.ts`、`frontend/FrontendFrame.tsx`、`frontend/frontendIdb.ts`、`tavern/frontend.ts`、`tavern/frontend-idb.ts`、`frontend-frame.spec.ts`、`frontend-jsr.spec.ts`、`frontend-external.spec.ts`、`frontend-idb.spec.ts`、`frontend-group.spec.ts` |
 | 卡脚本 JSR 查看、运行与宿主桥 | ✅ 查看脚本树 + 沙箱 srcdoc + token 校验的 helper 应答；写面覆盖消息增删改/旋转、世界书读写、角色整卡 create/replace/delete/update、角色/预设/全局脚本树、character/message 变量（chat 变量支持嵌套 JSON 对象/数组/null）、预设/人设写、全局正则、模型列表与生成/停止、MVU 直写（过守卫）、composer、iframe 广播；非 global 正则仍显式拒绝，未承载作用域不伪造成功 | ✅ 资料库角色行「脚本」；单脚本运行/停止；美化前端自动运行 + 脚本按钮；读写与 GM 写面可用 | `tavern/characters.ts`、`tavern/script-assets.ts`、`frontend/tavernHelperBridge.ts`、`library/CardScriptsDialog.tsx`、`card-scripts.spec.ts`、`card-scripts-bridge.spec.ts`、`frontend-jsr.spec.ts`、`tavern-library.test.ts`、`tavern-chat-actions.test.ts` |
 | EJS Prompt Template（preset + JSR EjsTemplate） | ✅ 默认不执行；卡脚本调用 `EjsTemplate` 时在**卡前端同一个 iframe** 内执行（`template.prepare` 取数据、iframe 求值、`template.apply` 落写），与卡 HTML/卡脚本共享 realm；无卡前端的预设预览走页面侧不透明源沙箱；作者面是预设 prompt content / 世界书特殊条目 | ✅ 编辑 content；预设编辑器可对含 `<% %>` 的 prompt 做真实预览/错误展示 | `services/templateSandbox.ts`、`template/evaluator.ts`、`template/runtime.ts`、`template/prompt.ts`、`library/PresetsSection.tsx`、`preset-prompts.spec.ts`、`card-scripts-bridge.spec.ts` |
 | JSR generate / stop / slash / template.render | ✅ | 显式运行的卡脚本经 helper 桥可用；message 前端默认只读，写操作与生成被拒绝，设置 `allowMessageFrontendWrites` 开启后放行完整 helper 面；卡未显式带 `max_tokens` 时使用当前预设的 `maxResponseTokens`；`should_stream` 的增量事件已转发 | `handlers/script.ts`、`frontend/tavernHelperBridge.ts`、`services/tavern/rpc.ts` |
@@ -52,7 +52,7 @@
 | 游戏桥与 Mods | 未迁移 | 需要新的宿主编排与能力声明；不属于本轮 RP 主链路 |
 | JSR 无可承载存储的作用域 | 明确拒绝 | 非 global 正则写没有宿主存储；桥继续按 type 拒绝，而不是把 character/preset 正则偷写进全局表 |
 | JSR 完整面板 bundle | 未接入 | 面板垫片只提供现有 6 个 primitives（Button/Input/MarkdownText/Modal/Pill/Tooltip）；完整上游 panel bundle 还需要图标与 locale 服务，本轮没有硬塞假面板 |
-| 美化前端自动运行 enabled 卡脚本 | `chat/Transcript.tsx`、`tavern/frontend.ts` | 由设置「自动运行卡脚本」控制（默认开启）；脚本在无 same-origin 的沙箱内，但 helper 桥可按白名单写聊天/变量，导入不可信卡前应确认 |
+| 美化前端自动运行 enabled 卡脚本 | 默认开启（设置可关） | 实现见 `chat/Transcript.tsx`、`tavern/frontend.ts`；脚本在无 same-origin 的沙箱内，但 helper 桥可按白名单写聊天/变量，导入不可信卡前应确认 |
 | 美化前端外部资源 | 默认固定白名单，可放开任意 HTTPS | 默认放行内置 CDN 与 Google Fonts 样式表；开启「允许美化前端加载外部资源」后脚本/样式可来自任意 HTTPS 源，仅对信任的卡开启 |
 | 虚拟 IndexedDB 大记录 | 依赖 OPFS | 超过 1 MiB 的记录写 Origin Private File System；浏览器不暴露 OPFS 时显式失败，不伪造持久化 |
 | 向量 / 本地 ONNX embedding | 推迟 | 用户明确暂缓；数据银行与记忆只走词法 |
@@ -64,9 +64,9 @@
 
 | 引擎 | OPFS / 根路径聊天 | 说明 |
 | --- | --- | --- |
-| Chromium | ✅ | 43 条通过、1 条 WebKit-only 跳过 |
-| Firefox | ✅ | 产品用例通过；本轮完整套件有 2 条浏览器进程崩溃，两条单独重跑通过；CORS 预检需允许 `x-stainless-*` 头 |
-| WebKit (Playwright) | ❌ | `navigator.storage.getDirectory()` 抛 `UnknownError`（microsoft/playwright#18235）。界面显式报「工作区无法加载」并给出重试，不会把读不出的工作区当成空的；依赖 OPFS 的用例跳过，跳过不等于通过 |
+| Chromium | ✅ | 56 条：55 通过、1 条 WebKit-only 跳过、0 失败 |
+| Firefox | ✅ | 56 条：55 通过、1 跳过、0 失败；CORS 预检需允许 `x-stainless-*` 头 |
+| WebKit (Playwright) | ❌ | `navigator.storage.getDirectory()` 抛 `UnknownError`（microsoft/playwright#18235）。界面显式报「工作区无法加载」并给出重试，不会把读不出的工作区当成空的；56 条中 6 通过、50 跳过（依赖 OPFS），跳过不等于通过 |
 
 Solid Glass 玻璃层使用 `oklch()` / `color-mix()`；构建目标为 Chromium / Edge 111、Safari 16.2、Firefox 113。低于此版本的浏览器会丢失玻璃面板的颜色与阴影层。具体跑过的用例数见[执行状态](07-execution-status.md)。真机 Safari 仍需单独验证；当前证据不能外推。
 
@@ -75,6 +75,7 @@ Solid Glass 玻璃层使用 `oklch()` / `color-mix()`；构建目标为 Chromium
 - 密钥只存 localStorage（`soulmojito:provider-key:*`），不写 OPFS、不写日志、不进导出与备份。
 - 密钥绑定端点的 origin（协议 + 主机 + 端口）：把 Base URL 改到另一个 origin 时，保存和拉取模型列表都会被拒绝，直到重新输入密钥（`services/provider.ts`、`provider-key.spec.ts`）。
 - 生成与拉取模型列表只用 worker 启动时捕获的 `fetch`（`browser-runtime/src/trustedFetch.ts`），预设模板替换 `globalThis.fetch` 也截不到密钥（`trusted-fetch.test.ts`）。
+- 模型目录从 models.dev 公开 API（`https://models.dev/catalog.json?type=all`）按需拉取，请求不携带密钥、聊天或本地配置；原始响应存入 IndexedDB（`soulmojito:model-catalog`），24 小时内直接复用，过期后用 ETag 后台刷新（`services/modelCatalog.ts`、`services/modelCatalogCache.ts`）。
 - EJS 求值只接收白名单载荷（模板输入、聊天变量、世界书条目、预设 prompt），provider 配置与密钥结构上不进入卡 iframe 或预览沙箱；卡 iframe 是 `sandbox="allow-scripts"` 的不透明源，`template.render` 通过每轮 token 校验；没有卡 iframe 的预览沙箱 worker `self.origin` 为 `null`，IndexedDB 抛 `SecurityError`，`fetch` 被 CSP 拦截（`template/evaluator.ts`、`services/templateSandbox.ts`、`preset-prompts.spec.ts`、`card-scripts-bridge.spec.ts`）。
 - Markdown 里的原始 HTML 只按文本显示（`<br>` 除外），图片渲染为链接、不自动请求外部资源；Mermaid 用 `securityLevel: 'strict'`，KaTeX 用默认 `trust: false`。
 - 美化前端在 `sandbox="allow-scripts allow-modals allow-forms"` 的 iframe 中运行，**没有 `allow-same-origin`**；宿主只接受 token 匹配、`event.source` 为该 iframe 的 helper 请求，以及它上报的高度；主题/视口消息只由宿主流向 iframe。helper 按已实现 op 白名单应答，未实现 op 显式拒绝。

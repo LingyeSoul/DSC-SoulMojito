@@ -1,6 +1,6 @@
 # 计划执行状态
 
-> 快照：2026-11-29。本文只记录当前状态、证据与未完成项；不把未接线能力写成完成。能力逐项状态见[能力矩阵](05-capability-matrix.md)，本文不重复。
+> 快照：2026-12-01。本文只记录当前状态、证据与未完成项；不把未接线能力写成完成。能力逐项状态见[能力矩阵](05-capability-matrix.md)，本文不重复。
 
 ## 1. 阶段
 
@@ -32,27 +32,28 @@
 
 ## 3. 验证
 
-2026-11-29 在当前工作树上的结果：
+2026-12-01 在 HEAD `49099f7` 加本次工作树修正后的结果：
 
 | 检查 | 结果 |
 | --- | --- |
 | `pnpm typecheck` | contracts / browser-runtime / web / panel 全过 |
-| `pnpm --filter @dsc/browser-runtime test` | 30 个文件，215 个用例全过 |
-| `pnpm test:parity` | 8 个用例全过（上一轮快照，本轮未重跑） |
-| `pnpm --filter @dsc/panel test` | 4 个文件，29 个用例全过（上一轮快照，本轮未重跑） |
+| `pnpm --filter @dsc/browser-runtime test` | 33 个文件，239 个用例全过 |
+| `pnpm test:parity` | 8 个用例全过 |
+| `pnpm --filter @dsc/panel test` | 4 个文件，29 个用例全过 |
 | `pnpm build` | vendor + runtime + web 成功；产物只有 `index.html` 与 `spike.html`；唯一的警告来自 `pi-ai` 的动态 import（dev 与 production 各报一次） |
-| `pnpm check:node` | runtime worker 1 个文件、web 104 个文件零 `node:` |
-| `pnpm check:bundle` | 初始 JS `809,196` 字节（预算 `836,826`）；资料库九个分区与面板宿主按需加载 |
-| Playwright Chromium（本轮定向） | `card-scripts-bridge.spec.ts` 1 条通过、0 失败；覆盖整卡 CRUD、character/message 变量、三类型脚本树和非 global 正则拒绝 |
-| Playwright Chromium（上一轮全量） | 44 条：43 通过、1 跳过（WebKit-only 用例）、0 失败；本轮未重跑全量 |
-| Playwright Firefox（上一轮全量） | 44 条：41 通过、1 跳过、2 条浏览器进程崩溃（`settings-tokens` / `startup-recovery`，两条单独重跑通过）、0 条产品断言失败；本轮未重跑 |
-| Playwright WebKit（上一轮全量） | 44 条：6 通过、38 跳过、0 失败；OPFS 依赖用例按既有缺陷跳过，跳过不等于通过；本轮未重跑 |
+| `pnpm check:node` | runtime worker 1 个文件、web 114 个文件零 `node:` |
+| `pnpm check:bundle` | 初始 JS `395,846` 字节（预算 `836,826`）；聊天面、设置、资料库九个分区与面板宿主按需加载 |
+| Playwright Chromium | 56 条：55 通过、1 跳过（WebKit-only 用例）、0 失败 |
+| Playwright Firefox | 56 条：55 通过、1 跳过、0 失败 |
+| Playwright WebKit | 56 条：6 通过、50 跳过、0 失败；OPFS 依赖用例按既有缺陷跳过，跳过不等于通过 |
 
-- 本轮新增的端到端证据：`panel-host.spec.ts`（真实 ModuleLoader 注册后五个槽位渲染）、`card-scripts-bridge.spec.ts`（JSR 整卡 create/replace/delete、character/message 变量、三类型脚本树跨 iframe 读回，非 global 正则显式拒绝）、`frontend-frame.spec.ts`（iframe 内 `TavernHelper.getCharacter`、localStorage 与虚拟 IndexedDB 真实读写、拖拽高度与双击复位、全屏隐藏预览栏与退出）、`frontend-jsr.spec.ts`（enabled 卡脚本在美化前端自动运行、脚本 scope/按钮、`message_received` 事件、`should_stream` 增量与完成事件、自动运行开关）、`frontend-external.spec.ts`（Google Fonts 样式表默认放行；未知脚本默认阻断，开启外部资源后放行）、`frontend-idb.spec.ts`（2 MiB 二进制行按 keyPath 写入 OPFS、sha256/expiresAt 元数据跨刷新读取，资源包库落在共享 scope）、`storage-clear.spec.ts`（设置中清理前端 IndexedDB 与 localStorage）、`frontend-group.spec.ts`（群聊楼层按发言者绑卡并运行脚本）、`agent-mode.spec.ts`、`group-chat.spec.ts`、`data-bank.spec.ts`、`card-scripts.spec.ts`、`panel-resize.spec.ts`、`quick-replies.spec.ts`、`preset-prompts.spec.ts`、`chat-session-controls.spec.ts`。
+- 三引擎按项目顺序、单 worker 执行；本机并发跑全套浏览器实例会触发宿主内存耗尽（`VirtualAlloc failed`），不是产品断言失败。
+
+- 重点端到端证据：`panel-host.spec.ts`（真实 ModuleLoader 注册后五个槽位渲染）、`card-scripts-bridge.spec.ts`（JSR 整卡 create/replace/delete、character/message 变量、三类型脚本树跨 iframe 读回，非 global 正则显式拒绝）、`frontend-frame.spec.ts`（iframe 内 `TavernHelper.getCharacter`、localStorage 与虚拟 IndexedDB 真实读写、拖拽高度与双击复位、全屏隐藏预览栏与退出）、`frontend-jsr.spec.ts`（enabled 卡脚本在美化前端自动运行、脚本 scope/按钮、`message_received` 事件、`should_stream` 增量与完成事件、自动运行开关）、`frontend-external.spec.ts`（Google Fonts 样式表默认放行；未知脚本默认阻断，开启外部资源后放行）、`frontend-idb.spec.ts`（2 MiB 二进制行按 keyPath 写入 OPFS、sha256/expiresAt 元数据跨刷新读取，资源包库落在共享 scope）、`storage-clear.spec.ts`（设置中清理前端 IndexedDB 与 localStorage）、`frontend-group.spec.ts`（群聊楼层按发言者绑卡并运行脚本）、`agent-mode.spec.ts`、`group-chat.spec.ts`、`data-bank.spec.ts`、`card-scripts.spec.ts`、`panel-resize.spec.ts`、`quick-replies.spec.ts`、`preset-prompts.spec.ts`、`chat-session-controls.spec.ts`。
 - 运行时证据：`mvu-guard.test.ts`（`$schema` clamp/step/enum/ro/structure、`$rules` 链式与失败隔离、撤销/重试/直写）、`frontend.test.ts`（srcdoc 的 prelude/storage/IDB/脚本注入/seed 转义）、`tavern-library.test.ts`（整卡 ST 写、预设/全局脚本树、脚本树写与节点补丁、脚本变量表）、`tavern-chat-actions.test.ts`（moveTo / rotate、message 变量按 swipe 隔离）、`managed-agent.test.ts`（托管参数持久化、历史窗口与工具预算）、`tavern-group.test.ts`、`agent-observability.test.ts`、`data-bank-rpc.test.ts`、`mvu.test.ts`、`tavern-stscript.test.ts`。
 - 做过变异验证的端到端用例：`provider-key.spec.ts` 的三条、`import-limits.spec.ts`、`streaming-runs.spec.ts`。
 - 错误边界没有写进仓库的测试：没有正当的触发条件，不想为此在产品代码里留后门。它用临时故障注入在真实浏览器里验证过 24 项检查，注入随后全部移除。
-- WebKit 的 38 条跳过里，绝大多数是依赖 OPFS 的用例；6 条通过的是壳挂载、折叠侧栏、WebKit OPFS 显式报错、面板垫片与设置 token 校验。跳过不等于通过。
+- WebKit 的 50 条跳过里，绝大多数是依赖 OPFS 的用例；6 条通过的是壳挂载、折叠侧栏、WebKit OPFS 显式报错、面板垫片与设置 token 校验。跳过不等于通过。
 - 早先的独立代码审查报出 15 条：P0 0、P1 1、P2 7、P3 7，其中 14 条核实后已修，1 条（开始界面出错时只有重新加载）记为已知限制。
 
 ## 4. 与设计文档的偏离
