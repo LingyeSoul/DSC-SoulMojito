@@ -1,3 +1,9 @@
+import type {
+  TavernSandboxPresetPrompt,
+  TavernSandboxWorldEntry,
+  TavernSandboxWrite,
+  TavernTemplatePayload,
+} from '@dsc/contracts'
 import { compileTemplateBody } from './syntax.js'
 
 /** Blocks whose `<%` tags are literal rather than executable. */
@@ -37,15 +43,16 @@ const FACTORY_CACHE_MAX = 128
 
 /**
  * Compiles with the Function constructor because browsers have no sync vm.
- * This is not a security boundary: templates must come from user-trusted cards
- * and run in the dedicated worker, never in the page or a privileged context.
+ * This is the local fallback used by unit tests and by callers that never
+ * cross the worker boundary. Production renders go through
+ * `renderSandboxedTemplate`, which hands the body to the page's opaque-origin
+ * iframe sandbox.
  */
-const compile = (source: string): TemplateFactory => {
-  const cached = factoryCache.get(source)
+const compile = (body: string): TemplateFactory => {
+  const cached = factoryCache.get(body)
   if (cached !== undefined) {
     return cached
   }
-  const body = compileTemplateBody(protectTemplateBlocks(source))
   const factory = new Function(
     '__env',
     '__append',
@@ -58,7 +65,7 @@ const compile = (source: string): TemplateFactory => {
       factoryCache.delete(oldest)
     }
   }
-  factoryCache.set(source, factory)
+  factoryCache.set(body, factory)
   return factory
 }
 
@@ -66,15 +73,14 @@ export interface RenderTemplateOptions {
   readonly where: string
 }
 
-/** Renders ST/JSR EJS source against a flat synchronous environment. */
-export const renderTemplate = async (
-  source: string,
+const renderBody = async (
+  body: string,
   env: Readonly<Record<string, unknown>>,
-  options: RenderTemplateOptions
+  where: string
 ): Promise<string> => {
   const output: string[] = []
   try {
-    const factory = compile(source)
+    const factory = compile(body)
     await factory(
       env,
       (value) => {
@@ -85,6 +91,158 @@ export const renderTemplate = async (
     return output.join('')
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    throw new Error(`template execution failed (${options.where}): ${message}`, { cause: error })
+    throw new Error(`template execution failed (${where}): ${message}`, { cause: error })
   }
+}
+
+/** Renders ST/JSR EJS source against a flat synchronous environment. */
+export const renderTemplate = async (
+  source: string,
+  env: Readonly<Record<string, unknown>>,
+  options: RenderTemplateOptions
+): Promise<string> => {
+  const body = compileTemplateBody(protectTemplateBlocks(source))
+  return renderBody(body, env, options.where)
+}
+
+/**
+ * Everything an EJS template may read. Deliberately data-only: no provider
+ * endpoint, no API key, no functions. Structured cloning this payload is the
+ * isolation boundary between the runtime worker and the page sandbox.
+ */
+export interface TemplateSandboxInput {
+  readonly code: string
+  readonly where: string
+  readonly values: Readonly<Record<string, unknown>>
+  readonly variables: Readonly<Record<string, unknown>>
+  readonly globalVariables: Readonly<Record<string, unknown>>
+  readonly worlds: readonly TavernSandboxWorldEntry[]
+  readonly presets: readonly TavernSandboxPresetPrompt[]
+  readonly character: unknown
+  readonly characterName: string
+  /** Only `template.render` persists writes; preset assembly rejects them. */
+  readonly allowWrites: boolean
+}
+
+export interface TemplateSandboxOutput {
+  readonly text: string
+  readonly writes: readonly TavernSandboxWrite[]
+}
+
+/** The data-only payload shared by the worker, the page and the iframe evaluator. */
+export type TemplateSandboxPayload = TavernTemplatePayload
+
+export type TemplateSandboxTransport = (
+  payload: TemplateSandboxPayload
+) => Promise<TemplateSandboxOutput>
+
+let sandboxTransport: TemplateSandboxTransport | null = null
+
+/**
+ * Installs the worker's page-sandbox bridge. Tests and non-worker callers keep
+ * the local fallback, so template semantics stay testable without a browser.
+ */
+export const setTemplateSandboxTransport = (transport: TemplateSandboxTransport | null): void => {
+  sandboxTransport = transport
+}
+
+const worldEntryOf = (
+  worlds: readonly TavernSandboxWorldEntry[],
+  title: unknown,
+  book: unknown
+): string => {
+  const selected =
+    typeof book === 'string' && book.trim() !== ''
+      ? worlds.filter((world) => world.book === book)
+      : worlds
+  for (const world of selected) {
+    if (typeof title === 'number' ? world.uid === title : world.comment === String(title)) {
+      return world.content
+    }
+  }
+  return ''
+}
+
+const presetPromptOf = (
+  presets: readonly TavernSandboxPresetPrompt[],
+  name: unknown
+): TavernSandboxPresetPrompt | null =>
+  presets.find((prompt) => prompt.name === String(name)) ?? null
+
+const characterOf = (input: TemplateSandboxPayload, name: unknown): unknown => {
+  const target = typeof name === 'string' && name !== '' && name !== 'current' ? name : input.characterName
+  return target === input.characterName ? input.character : null
+}
+
+/** Builds the local environment plus the writes it recorded, mirroring the sandbox. */
+const localEnvironment = (
+  input: TemplateSandboxPayload
+): { readonly env: Record<string, unknown>; readonly writes: TavernSandboxWrite[] } => {
+  const writes: TavernSandboxWrite[] = []
+  const variables: Record<string, unknown> = { ...input.variables }
+  const globalVariables: Record<string, unknown> = { ...input.globalVariables }
+  const rejectWrite = (name: string): never => {
+    throw new Error(`${name} is not available while rendering ${input.where}`)
+  }
+  const env: Record<string, unknown> = { ...input.values }
+  env['getvar'] = (key: unknown): unknown => variables[String(key)]
+  env['setvar'] = input.allowWrites
+    ? (key: unknown, value: unknown): unknown => {
+        const name = String(key)
+        variables[name] = value
+        writes.push({ scope: 'chat', name, value })
+        return value
+      }
+    : (): never => rejectWrite('setvar')
+  env['getglobalvar'] = (key: unknown): unknown => globalVariables[String(key)]
+  env['setglobalvar'] = input.allowWrites
+    ? (key: unknown, value: unknown): unknown => {
+        const name = String(key)
+        globalVariables[name] = value
+        writes.push({ scope: 'global', name, value })
+        return value
+      }
+    : (): never => rejectWrite('setglobalvar')
+  env['getwi'] = (title: unknown, book: unknown): string => worldEntryOf(input.worlds, title, book)
+  env['getchar'] = (name: unknown): unknown => characterOf(input, name)
+  env['getpreset'] = (name: unknown): TavernSandboxPresetPrompt | null =>
+    presetPromptOf(input.presets, name)
+  return { env, writes }
+}
+
+/**
+ * Renders an already-compiled payload through the worker's page-sandbox
+ * transport, or locally when none is installed (unit tests, non-worker
+ * callers). Provider settings and API keys are structurally absent from
+ * {@link TemplateSandboxPayload}.
+ */
+export const renderPreparedTemplate = async (
+  payload: TemplateSandboxPayload
+): Promise<TemplateSandboxOutput> => {
+  const transport = sandboxTransport
+  if (transport !== null) {
+    return transport(payload)
+  }
+  const { env, writes } = localEnvironment(payload)
+  const text = await renderBody(payload.body, env, payload.where)
+  return { text, writes }
+}
+
+/** Compiles `input.code` into the shared payload, then renders it. */
+export const renderSandboxedTemplate = async (
+  input: TemplateSandboxInput
+): Promise<TemplateSandboxOutput> => {
+  const body = compileTemplateBody(protectTemplateBlocks(input.code))
+  return renderPreparedTemplate({
+    body,
+    where: input.where,
+    values: input.values,
+    variables: input.variables,
+    globalVariables: input.globalVariables,
+    worlds: input.worlds,
+    presets: input.presets,
+    character: input.character,
+    characterName: input.characterName,
+    allowWrites: input.allowWrites,
+  })
 }

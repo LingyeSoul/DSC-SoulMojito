@@ -1,5 +1,8 @@
 import type { CharacterCardIR, PresetIR, WorldBookIR } from '@dsh-soulmojito/format'
-import { hasTemplateTag, renderTemplate } from './runtime.js'
+import { isRecord } from '@dsc/contracts'
+import { hasTemplateTag } from './runtime.js'
+import { renderSandboxedTemplate } from './runtime.js'
+import type { TemplateSandboxInput } from './runtime.js'
 
 export interface PresetTemplateInput {
   readonly preset: PresetIR
@@ -11,64 +14,51 @@ export interface PresetTemplateInput {
   readonly globalVariables: Readonly<Record<string, unknown>>
 }
 
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
+const worldEntriesOf = (worlds: readonly WorldBookIR[]): TemplateSandboxInput['worlds'] =>
+  worlds.flatMap((world) =>
+    world.entries.map((entry) => ({
+      book: world.name,
+      uid: entry.uid,
+      comment: entry.comment,
+      content: entry.content,
+    }))
+  )
 
-const worldEntry = (worlds: readonly WorldBookIR[], title: unknown, book: unknown): string => {
-  const selected =
-    typeof book === 'string' && book.trim() !== ''
-      ? worlds.filter((world) => world.name === book)
-      : worlds
-  for (const world of selected) {
-    const found = world.entries.find((entry) => {
-      if (typeof title === 'number') {
-        return entry.uid === title
-      }
-      return entry.comment === String(title)
-    })
-    if (found !== undefined) {
-      return found.content
-    }
-  }
-  return ''
-}
+const presetPromptsOf = (preset: PresetIR): TemplateSandboxInput['presets'] =>
+  preset.prompts.flatMap((prompt) =>
+    'content' in prompt && typeof prompt.content === 'string'
+      ? [{ name: prompt.name, content: prompt.content }]
+      : []
+  )
 
 /** Renders EJS inside preset prompt content before ST macro expansion. */
 export const renderPresetTemplates = async (input: PresetTemplateInput): Promise<PresetIR> => {
-  const env: Record<string, unknown> = {
+  const values: Record<string, unknown> = {
     char: input.card.data.name,
     user: input.userName,
     persona: input.persona,
     character: input.card.data,
-    getvar: (key: unknown): unknown => input.localVariables[String(key)],
-    getglobalvar: (key: unknown): unknown => input.globalVariables[String(key)],
-    getwi: (title: unknown, book: unknown): string => worldEntry(input.worlds, title, book),
-    getchar: (name: unknown): unknown => {
-      const target = typeof name === 'string' && name !== '' && name !== 'current' ? name : input.card.data.name
-      return target === input.card.data.name ? input.card.data : null
-    },
-    getpreset: (name: unknown): unknown => {
-      const prompt = input.preset.prompts.find((entry) => entry.name === String(name))
-      return prompt === undefined ? null : { name: prompt.name, content: prompt.content }
-    },
-    setvar: (): never => {
-      throw new Error('setvar is not available while assembling preset prompts')
-    },
-    setglobalvar: (): never => {
-      throw new Error('setglobalvar is not available while assembling preset prompts')
-    },
   }
+  const worlds = worldEntriesOf(input.worlds)
+  const presets = presetPromptsOf(input.preset)
   const prompts = await Promise.all(
     input.preset.prompts.map(async (prompt) => {
       if (!('content' in prompt) || typeof prompt.content !== 'string' || !hasTemplateTag(prompt.content)) {
         return prompt
       }
-      return {
-        ...prompt,
-        content: await renderTemplate(prompt.content, env, {
-          where: `preset prompt "${prompt.name}"`,
-        }),
-      }
+      const rendered = await renderSandboxedTemplate({
+        code: prompt.content,
+        where: `preset prompt "${prompt.name}"`,
+        values,
+        variables: input.localVariables,
+        globalVariables: input.globalVariables,
+        worlds,
+        presets,
+        character: input.card.data,
+        characterName: input.card.data.name,
+        allowWrites: false,
+      })
+      return { ...prompt, content: rendered.text }
     })
   )
   return { ...input.preset, prompts }

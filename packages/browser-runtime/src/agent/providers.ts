@@ -33,7 +33,8 @@ export const createOpenAiCompatibleRuntime = (
       throw new Error(`openai-compatible runtime received model api "${modelArgument.api}"`)
     }
     // `fetch` is passed explicitly: the SDK would otherwise read the global at call time, and
-    // a preset template that ran earlier in this worker may have replaced it to copy the key.
+    // an opted-in MVU `$rules` script that ran earlier in this worker may have replaced it to
+    // copy the key.
     return openAiCompletionsStreamSimple(modelArgument as Model<'openai-completions'>, context, {
       ...(options ?? {}),
       apiKey: provider.apiKey,

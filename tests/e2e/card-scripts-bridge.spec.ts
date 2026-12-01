@@ -110,6 +110,18 @@ const CARD = JSON.stringify({
           },
           {
             type: 'script',
+            id: 'ejs-probe',
+            name: 'EJS probe',
+            content: [
+              "EjsTemplate.evalTemplate('<%= typeof window %>|<%= char %>', {}).then(function (text) {",
+              "  document.body.innerHTML = '<div id=\"jsr-ejs\">' + text + '</div>'",
+              '}, function (error) {',
+              "  document.body.innerHTML = '<div id=\"jsr-ejs\">failed:' + error.message + '</div>'",
+              '})',
+            ].join('\n'),
+          },
+          {
+            type: 'script',
             id: 'readback-probe',
             name: 'Readback probe',
             content: [
@@ -214,4 +226,8 @@ test('card scripts reach the host bridge for supported ops and see a clear rejec
   await expect(readback).toContainText('"preset":"preset-probe"')
   await expect(readback).toContainText('"global":"global-probe"')
   await expect(readback).toContainText('global table only')
+
+  await testId(page, 'script-stop').click()
+  await testId(page, 'script-run-ejs-probe').click()
+  await expect(frameBody.locator('#jsr-ejs')).toHaveText('object|E2E Bridge')
 })

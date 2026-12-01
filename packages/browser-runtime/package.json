@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./worker": "./src/worker.ts"
+    "./worker": "./src/worker.ts",
+    "./template/evaluator": "./src/template/evaluator.ts"
   },
   "scripts": {
     "build": "rspack build -c rspack.config.ts",

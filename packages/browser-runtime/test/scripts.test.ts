@@ -63,6 +63,7 @@ describe('card scripts', () => {
     expect(html).toContain('token-123')
     expect(html).toContain('console.log(1)')
     expect(html).toContain('dsh-soulmojito:helper')
+    expect(html).toContain('soulmojito:ejs')
     expect(html).toContain('__dshTavernStorage')
     expect(html).toContain('storage.set')
   })

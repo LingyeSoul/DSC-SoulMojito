@@ -7,6 +7,8 @@ import {
   type TavernResult,
   type TavernRpcRequest,
   type TavernRpcResult,
+  type TavernSandboxRenderRequest,
+  type TavernSandboxRenderResult,
   type TavernScriptEvent,
   type WorkerToMain,
 } from '@dsc/contracts'
@@ -82,10 +84,44 @@ const dispatchScriptEvent = (message: WorkerToMain): void => {
   }
 }
 
+const sandboxFailure = (request: TavernSandboxRenderRequest, cause: unknown): TavernSandboxRenderResult => ({
+  type: 'tavern.sandbox.result',
+  protocol: PROTOCOL_VERSION,
+  id: request.id,
+  ok: false,
+  text: '',
+  writes: [],
+  error: cause instanceof Error ? cause.message : String(cause),
+})
+
+/** Loads the sandbox only when a render arrives; it is not part of the first paint. */
+const renderSandboxed = async (
+  request: TavernSandboxRenderRequest
+): Promise<TavernSandboxRenderResult> => {
+  const { renderInTemplateSandbox } = await import('../templateSandbox.js')
+  return renderInTemplateSandbox(request)
+}
+
+/** The worker asks the page to run one EJS body; only the sandbox iframe sees it. */
+const dispatchSandbox = (message: WorkerToMain): void => {
+  if (message.type !== 'tavern.sandbox') {
+    return
+  }
+  void renderSandboxed(message).then(
+    (result) => {
+      getWorker().postMessage(result)
+    },
+    (cause: unknown) => {
+      getWorker().postMessage(sandboxFailure(message, cause))
+    }
+  )
+}
+
 const handleMessage = (event: MessageEvent<WorkerToMain>): void => {
   settle(event.data)
   dispatchChatEvent(event.data)
   dispatchScriptEvent(event.data)
+  dispatchSandbox(event.data)
 }
 
 /** Lazily creates the single runtime worker; the page never talks to it directly. */

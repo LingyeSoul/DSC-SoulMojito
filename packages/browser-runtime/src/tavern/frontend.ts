@@ -14,6 +14,7 @@ import type {
   FrontendScriptInput,
 } from '@dsc/contracts'
 import { indexedDbIframeSource } from './frontend-idb.js'
+import { buildTemplateEvaluatorScript } from '../template/evaluator.js'
 
 /** Host channels; the iframe script tags its reports with the frame token. */
 export const FRONTEND_HEIGHT_MESSAGE = 'soulmofrontend:height'
@@ -419,7 +420,7 @@ const buildDocument = (
     { localStorage: localStorageIframeSource(), indexedDb: indexedDbIframeSource() },
     null
   )
-  const head = `${cspMeta(externalResources)}<script>${frontendUnloadCompatScript()}</script><script>${frontendFormCompatScript()}</script>${reset}<script>${frontendViewportScript()}</script><script>${frontendThemeScript()}</script>${helperLibraryTags()}<script>${prelude}</script>`
+  const head = `${cspMeta(externalResources)}<script>${frontendUnloadCompatScript()}</script><script>${frontendFormCompatScript()}</script>${reset}<script>${frontendViewportScript()}</script><script>${frontendThemeScript()}</script>${helperLibraryTags()}<script>${prelude}</script><script>${buildTemplateEvaluatorScript(token)}</script>`
   const reporter = `<script>${frontendHeightReporter(token)}</script>`
   if (HEAD_OPEN.test(source)) {
     const withHead = source.replace(HEAD_OPEN, (tag) => `${tag}${head}`)

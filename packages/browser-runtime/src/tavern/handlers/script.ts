@@ -3,7 +3,7 @@
  * requests proxied through the worker, and EJS template rendering.
  */
 
-import type { AgentProvider, ChatVariableValue, TavernParams } from '@dsc/contracts'
+import type { AgentProvider, ChatVariableValue, TavernParams, TavernSandboxWrite } from '@dsc/contracts'
 import { isRecord, PROTOCOL_VERSION } from '@dsc/contracts'
 import type { Decoder } from '../../protocol/decode.js'
 import {
@@ -21,7 +21,7 @@ import { readTavernState, updateTavernState } from '../state.js'
 import { toPresetSampler } from '../preset-format.js'
 import { readChat, readPreset } from '../store.js'
 import type { TavernContext } from '../store.js'
-import { renderChatTemplate } from '../../template/render.js'
+import { renderChatTemplate, applyChatTemplateWrites, prepareChatTemplate } from '../../template/render.js'
 import { streamChatCompletion } from '../generate.js'
 import { abortScriptGeneration, registerScriptGeneration, releaseScriptGeneration } from '../script-generations.js'
 import { runTavernScript } from '../stscript.js'
@@ -39,6 +39,29 @@ const templateSchema: Decoder<TavernParams<'template.render'>> = object({
   context: rawObject,
   character: nonEmptyString,
   chatId: nonEmptyString,
+})
+
+const sandboxWriteSchema: Decoder<TavernSandboxWrite> = {
+  read: (input, path) => {
+    if (!isRecord(input)) {
+      throw new DecodeError(path, 'an object with scope, name and value')
+    }
+    const scope = input['scope']
+    if (scope !== 'chat' && scope !== 'global') {
+      throw new DecodeError(`${path}.scope`, '"chat" or "global"')
+    }
+    const name = input['name']
+    if (typeof name !== 'string' || name === '') {
+      throw new DecodeError(`${path}.name`, 'a non-empty string')
+    }
+    return { scope, name, value: input['value'] }
+  },
+}
+
+const templateApplySchema: Decoder<TavernParams<'template.apply'>> = object({
+  character: nonEmptyString,
+  chatId: nonEmptyString,
+  writes: array(sandboxWriteSchema),
 })
 
 const generateSchema: Decoder<TavernParams<'script.generate'>> = object({
@@ -159,6 +182,16 @@ const runScriptGenerate = async (
 export const scriptHandlers: TavernHandlerTable = {
   'template.render': async (ctx, params) =>
     renderChatTemplate(ctx, decode(params, templateSchema, 'template.render.params')),
+  'template.prepare': async (ctx, params) =>
+    prepareChatTemplate(ctx, decode(params, templateSchema, 'template.prepare.params')),
+  'template.apply': async (ctx, params) => {
+    const { character, chatId, writes } = decode(
+      params,
+      templateApplySchema,
+      'template.apply.params'
+    )
+    return { applied: await applyChatTemplateWrites(ctx, character, chatId, writes) }
+  },
   'script.generate': async (ctx, params, deps) => {
     const { generationId, provider, config, character, chatId } = decode(
       params,

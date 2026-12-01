@@ -1,10 +1,12 @@
 /**
  * The fetch the worker was started with, captured at module evaluation.
  *
- * Preset templates run through `new Function` inside this worker (see
- * `template/runtime.ts`), so imported content can replace `globalThis.fetch`.
- * Every request that carries the API key is sent through this function instead,
- * which a replaced global cannot reach.
+ * Opted-in MVU `$rules` scripts still run through `new Function` inside this
+ * worker (see `tavern/mvu-rules.ts`), so imported card content can replace
+ * `globalThis.fetch` before the next generation. Preset EJS no longer runs
+ * here, but the MVU path keeps the same defence. Every request that carries
+ * the API key goes through this function instead, which a replaced global
+ * cannot reach.
  */
 
 type FetchLike = typeof globalThis.fetch

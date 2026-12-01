@@ -82,42 +82,49 @@ export const DefaultsSection = () => {
         disabled={false}
         testId="setting-card-scripts-auto-run"
       />
-      <Toggle
-        checked={settings.frontendExternalResources}
-        onChange={(frontendExternalResources) =>
-          void patchSettings({ frontendExternalResources })
-        }
-        label={t('defaultsFrontendExternalResources')}
-        description={t('defaultsFrontendExternalResourcesHint')}
-        disabled={false}
-        testId="setting-frontend-external-resources"
-      />
-      <Toggle
-        checked={settings.allowPresetTemplates}
-        onChange={(allowPresetTemplates) => void patchSettings({ allowPresetTemplates })}
-        label={t('defaultsPresetTemplates')}
-        description={t('defaultsPresetTemplatesHint')}
-        disabled={false}
-        testId="setting-preset-templates"
-      />
-      <Toggle
-        checked={settings.allowMvuRuleScripts}
-        onChange={(allowMvuRuleScripts) => void patchSettings({ allowMvuRuleScripts })}
-        label={t('defaultsMvuRuleScripts')}
-        description={t('defaultsMvuRuleScriptsHint')}
-        disabled={false}
-        testId="setting-mvu-rule-scripts"
-      />
-      <Toggle
-        checked={settings.allowMessageFrontendWrites}
-        onChange={(allowMessageFrontendWrites) =>
-          void patchSettings({ allowMessageFrontendWrites })
-        }
-        label={t('defaultsMessageFrontendWrites')}
-        description={t('defaultsMessageFrontendWritesHint')}
-        disabled={false}
-        testId="setting-message-frontend-writes"
-      />
+      <section className={styles.trustGroup} data-testid="settings-execution-isolation">
+        <div className={styles.trustHead}>
+          <span className={styles.trustTitle}>{t('defaultsSandboxTitle')}</span>
+          <span className={styles.trustBadge}>{t('defaultsSandboxBadge')}</span>
+        </div>
+        <p className={styles.trustHint}>{t('defaultsSandboxHint')}</p>
+        <Toggle
+          checked={settings.frontendExternalResources}
+          onChange={(frontendExternalResources) =>
+            void patchSettings({ frontendExternalResources })
+          }
+          label={t('defaultsFrontendExternalResources')}
+          description={t('defaultsFrontendExternalResourcesHint')}
+          disabled={false}
+          testId="setting-frontend-external-resources"
+        />
+        <Toggle
+          checked={settings.allowPresetTemplates}
+          onChange={(allowPresetTemplates) => void patchSettings({ allowPresetTemplates })}
+          label={t('defaultsPresetTemplates')}
+          description={t('defaultsPresetTemplatesHint')}
+          disabled={false}
+          testId="setting-preset-templates"
+        />
+        <Toggle
+          checked={settings.allowMvuRuleScripts}
+          onChange={(allowMvuRuleScripts) => void patchSettings({ allowMvuRuleScripts })}
+          label={t('defaultsMvuRuleScripts')}
+          description={t('defaultsMvuRuleScriptsHint')}
+          disabled={false}
+          testId="setting-mvu-rule-scripts"
+        />
+        <Toggle
+          checked={settings.allowMessageFrontendWrites}
+          onChange={(allowMessageFrontendWrites) =>
+            void patchSettings({ allowMessageFrontendWrites })
+          }
+          label={t('defaultsMessageFrontendWrites')}
+          description={t('defaultsMessageFrontendWritesHint')}
+          disabled={false}
+          testId="setting-message-frontend-writes"
+        />
+      </section>
       <Toggle
         checked={settings.defaultAgentMode}
         onChange={(defaultAgentMode) => void patchSettings({ defaultAgentMode })}

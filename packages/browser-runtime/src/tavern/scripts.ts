@@ -3,6 +3,7 @@ import { buildIframeScript, helperLibraryTags } from '@dsh-soulmojito/jsr/client
 import type { CharacterScriptsView, CharacterScriptView } from '@dsc/contracts'
 import { cspMeta, localStorageIframeSource, serializeFrontendStorageSeed } from './frontend.js'
 import { indexedDbIframeSource } from './frontend-idb.js'
+import { buildTemplateEvaluatorScript } from '../template/evaluator.js'
 
 interface ScriptNode {
   readonly id?: unknown
@@ -88,7 +89,7 @@ export const buildCardScriptDocument = (
   return `<!doctype html>
 <html lang="zh-CN">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${cspMeta(false)}${helperLibraryTags()}</head>
-<body><script>${prelude}</script><script>if (window.EjsTemplate) { window.EjsTemplate.getFeatures = function () { return { enabled: true, generate_enabled: true, generate_loader_enabled: false, inject_loader_enabled: false, render_enabled: true, render_loader_enabled: false, code_blocks_enabled: true, raw_message_evaluation_enabled: false, filter_message_enabled: false, depth_limit: 0, autosave_enabled: false, preload_worldinfo_enabled: false, with_context_disabled: true, debug_enabled: false, invert_enabled: false, compile_workers: false, sandbox: true }; }; }</script><script>${body}</script></body>
+<body><script>${prelude}</script><script>${buildTemplateEvaluatorScript(token)}</script><script>if (window.EjsTemplate) { window.EjsTemplate.getFeatures = function () { return { enabled: true, generate_enabled: true, generate_loader_enabled: false, inject_loader_enabled: false, render_enabled: true, render_loader_enabled: false, code_blocks_enabled: true, raw_message_evaluation_enabled: false, filter_message_enabled: false, depth_limit: 0, autosave_enabled: false, preload_worldinfo_enabled: false, with_context_disabled: true, debug_enabled: false, invert_enabled: false, compile_workers: false, sandbox: true }; }; }</script><script>${body}</script></body>
 </html>`
 }
 

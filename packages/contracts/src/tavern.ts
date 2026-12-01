@@ -102,6 +102,25 @@ export interface TavernScriptMethodMap {
     }
     readonly result: { readonly text: string }
   }
+  /** Gathers the data-only payload; the card iframe evaluates it locally. */
+  readonly 'template.prepare': {
+    readonly params: {
+      readonly code: string
+      readonly context: Readonly<Record<string, unknown>>
+      readonly character: string
+      readonly chatId: string
+    }
+    readonly result: TavernTemplatePayload
+  }
+  /** Persists the writes a card-iframe evaluation returned. */
+  readonly 'template.apply': {
+    readonly params: {
+      readonly character: string
+      readonly chatId: string
+      readonly writes: readonly TavernSandboxWrite[]
+    }
+    readonly result: { readonly applied: number }
+  }
   readonly 'script.generate': {
     readonly params: {
       readonly generationId: string
@@ -279,6 +298,8 @@ export const TAVERN_METHOD_NAMES = [
   'backup.export',
   'backup.import',
   'template.render',
+  'template.prepare',
+  'template.apply',
   'script.generate',
   'script.abort',
   'script.slash',
@@ -322,6 +343,68 @@ export interface TavernRpcError {
 }
 
 export type TavernRpcResult = TavernRpcOk | TavernRpcError
+
+/** Host/frame channels for the EJS evaluator injected into card iframes. */
+export const TEMPLATE_EJS_MESSAGE = 'soulmojito:ejs'
+export const TEMPLATE_EJS_RESULT_MESSAGE = 'soulmojito:ejs-result'
+
+/**
+ * Data-only template input shared by the worker, the page and the sandboxed
+ * iframe. Provider endpoints and API keys are deliberately absent.
+ */
+export interface TavernTemplatePayload {
+  /** Compiled body from the runtime's EJS syntax pass. */
+  readonly body: string
+  readonly where: string
+  readonly values: Readonly<Record<string, unknown>>
+  readonly variables: Readonly<Record<string, unknown>>
+  readonly globalVariables: Readonly<Record<string, unknown>>
+  readonly worlds: readonly TavernSandboxWorldEntry[]
+  readonly presets: readonly TavernSandboxPresetPrompt[]
+  readonly character: unknown
+  readonly characterName: string
+  readonly allowWrites: boolean
+}
+
+/**
+ * One EJS render handed to a sandboxed iframe. The payload is a deliberate
+ * whitelist: template input, chat variables, world entries and preset prompts
+ * only. Provider endpoints and API keys never belong here.
+ */
+export interface TavernSandboxRenderRequest extends TavernTemplatePayload {
+  readonly type: 'tavern.sandbox'
+  readonly protocol: typeof PROTOCOL_VERSION
+  readonly id: string
+}
+
+export interface TavernSandboxWorldEntry {
+  readonly book: string
+  readonly uid: number
+  readonly comment: string
+  readonly content: string
+}
+
+export interface TavernSandboxPresetPrompt {
+  readonly name: string
+  readonly content: string
+}
+
+export interface TavernSandboxWrite {
+  readonly scope: 'chat' | 'global'
+  readonly name: string
+  readonly value: unknown
+}
+
+/** The sandbox's answer; `writes` is non-empty only when `allowWrites` was true. */
+export interface TavernSandboxRenderResult {
+  readonly type: 'tavern.sandbox.result'
+  readonly protocol: typeof PROTOCOL_VERSION
+  readonly id: string
+  readonly ok: boolean
+  readonly text: string
+  readonly writes: readonly TavernSandboxWrite[]
+  readonly error: string
+}
 
 /** One card-script generation progress event, posted while `script.generate` runs. */
 export interface TavernScriptEvent {

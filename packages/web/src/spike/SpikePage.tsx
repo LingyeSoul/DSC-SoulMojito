@@ -205,6 +205,7 @@ export const SpikePage = () => {
       if (
         message.type === 'tavern.rpc.result' ||
         message.type === 'tavern.script.event' ||
+        message.type === 'tavern.sandbox' ||
         message.type.startsWith('tavern.chat.')
       ) {
         return

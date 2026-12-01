@@ -1,7 +1,12 @@
 // First on purpose: it captures the worker's own `fetch` before any imported content can run.
 import './trustedFetch.js'
 import { isRecord } from '@dsc/contracts'
-import type { MainToWorker, StorageProbeResult, WorkerToMain } from '@dsc/contracts'
+import type {
+  MainToWorker,
+  StorageProbeResult,
+  TavernSandboxRenderResult,
+  WorkerToMain,
+} from '@dsc/contracts'
 import { startAgentRun } from './agent/runner.js'
 import type { AgentRunHandle, AgentSession } from './agent/runner.js'
 import { createAtomicWriter } from './fs/atomic.js'
@@ -13,6 +18,8 @@ import { createConsoleLogger, createBrowserPluginContext } from './tavern/host-c
 import { handleTavernRpc } from './tavern/rpc.js'
 import type { TavernContext } from './tavern/store.js'
 import { ensureTavernDirs } from './tavern/store.js'
+import { setTemplateSandboxTransport } from './template/runtime.js'
+import type { TemplateSandboxOutput, TemplateSandboxPayload } from './template/runtime.js'
 
 const workerScope = self as unknown as DedicatedWorkerGlobalScope
 const activeRuns = new Map<string, AgentRunHandle>()
@@ -22,6 +29,52 @@ const tavernLogger = createConsoleLogger('tavern')
 const post = (message: WorkerToMain): void => {
   workerScope.postMessage(message)
 }
+
+const SANDBOX_TIMEOUT_MS = 30_000
+const pendingSandbox = new Map<
+  string,
+  { readonly resolve: (result: TavernSandboxRenderResult) => void; readonly reject: (error: Error) => void; readonly timer: ReturnType<typeof setTimeout> }
+>()
+
+/**
+ * Sends one compiled template body to the page's opaque-origin iframe. The
+ * runtime worker keeps provider settings and API keys; only template input,
+ * chat variables, world entries and preset prompts cross this boundary.
+ */
+const requestSandboxRender = (payload: TemplateSandboxPayload): Promise<TemplateSandboxOutput> => {
+  const id = `sandbox-${crypto.randomUUID()}`
+  const { promise, resolve, reject } = Promise.withResolvers<TemplateSandboxOutput>()
+  const timer = setTimeout(() => {
+    if (pendingSandbox.delete(id)) {
+      reject(new Error('The template sandbox did not answer within 30 seconds'))
+    }
+  }, SANDBOX_TIMEOUT_MS)
+  pendingSandbox.set(id, {
+    resolve: (result) => {
+      if (result.ok) {
+        resolve({ text: result.text, writes: result.writes })
+      } else {
+        reject(new Error(result.error === '' ? 'The template sandbox failed' : result.error))
+      }
+    },
+    reject,
+    timer,
+  })
+  post({ type: 'tavern.sandbox', protocol: 1, id, ...payload })
+  return promise
+}
+
+const settleSandbox = (result: TavernSandboxRenderResult): void => {
+  const pending = pendingSandbox.get(result.id)
+  if (pending === undefined) {
+    return
+  }
+  pendingSandbox.delete(result.id)
+  clearTimeout(pending.timer)
+  pending.resolve(result)
+}
+
+setTemplateSandboxTransport(requestSandboxRender)
 
 const getLockManager = (): LockManagerLike => {
   const locks = navigator.locks
@@ -160,6 +213,10 @@ const handleProbe = async (message: Extract<MainToWorker, { type: 'storage.probe
 }
 
 const handle = async (message: MainToWorker): Promise<void> => {
+  if (message.type === 'tavern.sandbox.result') {
+    settleSandbox(message)
+    return
+  }
   if (message.type === 'agent.abort') {
     const runHandle = activeRuns.get(message.runId)
     if (runHandle === undefined) {
@@ -196,6 +253,10 @@ workerScope.addEventListener('message', (event: MessageEvent<unknown>) => {
       return
     }
     throw error
+  }
+  if (message.type === 'tavern.sandbox.result') {
+    settleSandbox(message)
+    return
   }
   void handle(message).catch((error: unknown) => {
     const detail = error instanceof Error ? error.message : String(error)

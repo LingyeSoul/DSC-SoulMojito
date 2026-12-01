@@ -1,6 +1,12 @@
-import { describe, expect, it } from 'vitest'
-import { renderTemplate } from '../src/template/runtime.js'
+import { afterEach, describe, expect, it } from 'vitest'
+import { renderTemplate, renderSandboxedTemplate, setTemplateSandboxTransport } from '../src/template/runtime.js'
+import type { TemplateSandboxPayload } from '../src/template/runtime.js'
 import { compileTemplateBody } from '../src/template/syntax.js'
+import { buildTemplateEvaluatorScript, templateEvaluatorSource } from '../src/template/evaluator.js'
+
+afterEach(() => {
+  setTemplateSandboxTransport(null)
+})
 
 describe('browser EJS template', () => {
   it('renders escaped/raw expressions and async values', async () => {
@@ -30,5 +36,88 @@ describe('browser EJS template', () => {
       { where: 'protected' }
     )
     expect(text).toContain('<%= name %>')
+  })
+
+  it('emits a syntactically valid iframe evaluator script', () => {
+    expect(() => new Function(buildTemplateEvaluatorScript('token-1'))).not.toThrow()
+    expect(buildTemplateEvaluatorScript('token-1')).toContain('soulmojito:ejs-result')
+  })
+
+  it('evaluates a compiled body and returns writes from the shared evaluator', async () => {
+    const evaluate = new Function(`return ${templateEvaluatorSource}`)() as (
+      data: unknown,
+      reply: (result: {
+        readonly ok: boolean
+        readonly text: string
+        readonly writes: readonly unknown[]
+        readonly error: string
+      }) => void
+    ) => void
+    const { promise, resolve } = Promise.withResolvers<{
+      readonly ok: boolean
+      readonly text: string
+      readonly writes: readonly unknown[]
+      readonly error: string
+    }>()
+    evaluate(
+      {
+        body: compileTemplateBody('<%= char %>-<%= await setvar("mood", "calm") %>'),
+        values: { char: 'Hero' },
+        variables: {},
+        globalVariables: {},
+        worlds: [],
+        presets: [],
+        character: null,
+        characterName: 'Hero',
+        allowWrites: true,
+        where: 'test',
+      },
+      resolve
+    )
+    await expect(promise).resolves.toEqual({
+      ok: true,
+      text: 'Hero-calm',
+      writes: [{ scope: 'chat', name: 'mood', value: 'calm' }],
+      error: '',
+    })
+  })
+
+  it('hands the sandbox a data-only whitelist, never provider settings', async () => {
+    const seen: TemplateSandboxPayload[] = []
+    setTemplateSandboxTransport(async (payload) => {
+      seen.push(payload)
+      return { text: payload.where, writes: [] }
+    })
+    const text = await renderSandboxedTemplate({
+      code: '<%= char %>',
+      where: 'sandbox-test',
+      values: { char: 'Hero' },
+      variables: { mood: 'calm' },
+      globalVariables: {},
+      worlds: [{ book: 'Lore', uid: 1, comment: 'Gate', content: 'The gate is open.' }],
+      presets: [{ name: 'Style', content: 'Be brief.' }],
+      character: { name: 'Hero' },
+      characterName: 'Hero',
+      allowWrites: true,
+    })
+    expect(text.text).toBe('sandbox-test')
+    expect(seen).toHaveLength(1)
+    const payload = seen[0]
+    if (payload === undefined) {
+      throw new Error('the sandbox transport was not called')
+    }
+    expect(Object.keys(payload).sort()).toEqual([
+      'allowWrites',
+      'body',
+      'character',
+      'characterName',
+      'globalVariables',
+      'presets',
+      'values',
+      'variables',
+      'where',
+      'worlds',
+    ])
+    expect(payload.body).toContain('__append')
   })
 })

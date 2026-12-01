@@ -33,7 +33,7 @@
 | 输入框模型选择与思考强度 | ✅ | ✅ Solid Glass / shadcn/ui 玻璃弹层搜索已保存的模型服务；滑杆切换 off / low / medium / high，带流动渐变与光点动画，按档案持久化并以 `reasoning_effort` 发送 | `chatInput/ModelPicker.tsx`、`components/ui/`、`app/ui.css`、`services/provider.ts`、`agent/providers.ts`、`model-picker.spec.ts` |
 | 美化前端（完整 HTML / 片段 / html 围栏，围栏外正文保留） | — | ✅ 沙箱 iframe（无 `allow-same-origin`）、CSP、自动高度、源码切换；内嵌 TavernHelper 运行（message 模式默认只提供当前角色与当前聊天的只读 snapshot；写操作与生成默认拒绝，设置 `allowMessageFrontendWrites` 开启后放行，EJS 仍只在角色「脚本」对话框显式运行时可用）；最新楼层的 enabled 卡脚本共享该文档自动运行（设置可关），群聊楼层按发言者绑卡；虚拟 IndexedDB 持久化（小记录进宿主 IDB，>1 MiB 进 OPFS，资源包库跨卡共享）；外部脚本/样式默认走固定白名单 + Google Fonts，可在设置中放开任意 HTTPS；支持手动拖拽高度与双击复位、全屏（全屏时隐藏预览栏，浮动退出按钮/ESC） | `components/frontend/frontendDocuments.ts`、`frontend/FrontendFrame.tsx`、`frontend/frontendIdb.ts`、`tavern/frontend.ts`、`tavern/frontend-idb.ts`、`frontend-frame.spec.ts`、`frontend-jsr.spec.ts`、`frontend-external.spec.ts`、`frontend-idb.spec.ts`、`frontend-group.spec.ts` |
 | 卡脚本 JSR 查看、运行与宿主桥 | ✅ 查看脚本树 + 沙箱 srcdoc + token 校验的 helper 应答；写面覆盖消息增删改/旋转、世界书读写、角色整卡 create/replace/delete/update、角色/预设/全局脚本树、character/message 变量（chat 变量支持嵌套 JSON 对象/数组/null）、预设/人设写、全局正则、模型列表与生成/停止、MVU 直写（过守卫）、composer、iframe 广播；非 global 正则仍显式拒绝，未承载作用域不伪造成功 | ✅ 资料库角色行「脚本」；单脚本运行/停止；美化前端自动运行 + 脚本按钮；读写与 GM 写面可用 | `tavern/characters.ts`、`tavern/script-assets.ts`、`frontend/tavernHelperBridge.ts`、`library/CardScriptsDialog.tsx`、`card-scripts.spec.ts`、`card-scripts-bridge.spec.ts`、`frontend-jsr.spec.ts`、`tavern-library.test.ts`、`tavern-chat-actions.test.ts` |
-| EJS Prompt Template（preset + JSR EjsTemplate） | ✅ 默认不执行；设置 `allowPresetTemplates` 开启后在 worker 内执行；作者面是预设 prompt content / 世界书特殊条目 | ✅ 编辑 content；预设编辑器可对含 `<% %>` 的 prompt 做真实预览/错误展示 | `template/runtime.ts`、`template/prompt.ts`、`library/PresetsSection.tsx`、`preset-prompts.spec.ts` |
+| EJS Prompt Template（preset + JSR EjsTemplate） | ✅ 默认不执行；卡脚本调用 `EjsTemplate` 时在**卡前端同一个 iframe** 内执行（`template.prepare` 取数据、iframe 求值、`template.apply` 落写），与卡 HTML/卡脚本共享 realm；无卡前端的预设预览走页面侧不透明源沙箱；作者面是预设 prompt content / 世界书特殊条目 | ✅ 编辑 content；预设编辑器可对含 `<% %>` 的 prompt 做真实预览/错误展示 | `services/templateSandbox.ts`、`template/evaluator.ts`、`template/runtime.ts`、`template/prompt.ts`、`library/PresetsSection.tsx`、`preset-prompts.spec.ts`、`card-scripts-bridge.spec.ts` |
 | JSR generate / stop / slash / template.render | ✅ | 显式运行的卡脚本经 helper 桥可用；message 前端默认只读，写操作与生成被拒绝，设置 `allowMessageFrontendWrites` 开启后放行完整 helper 面；卡未显式带 `max_tokens` 时使用当前预设的 `maxResponseTokens`；`should_stream` 的增量事件已转发 | `handlers/script.ts`、`frontend/tavernHelperBridge.ts`、`services/tavern/rpc.ts` |
 | 整库 ZIP 备份 / 恢复 | ✅ | ✅ 资料库「备份」页；合并或替换 | `tavern/backup.ts`、`components/library/BackupSection.tsx` |
 | 导入大小上限 | — | ✅ 读入前拒绝：单个文件 64 MiB、备份 1 GiB、数据银行单文件 2 MiB | `utils/files.ts`、`import-limits.spec.ts`、`tavern/data-bank-core.ts` |
@@ -75,6 +75,7 @@ Solid Glass 玻璃层使用 `oklch()` / `color-mix()`；构建目标为 Chromium
 - 密钥只存 localStorage（`soulmojito:provider-key:*`），不写 OPFS、不写日志、不进导出与备份。
 - 密钥绑定端点的 origin（协议 + 主机 + 端口）：把 Base URL 改到另一个 origin 时，保存和拉取模型列表都会被拒绝，直到重新输入密钥（`services/provider.ts`、`provider-key.spec.ts`）。
 - 生成与拉取模型列表只用 worker 启动时捕获的 `fetch`（`browser-runtime/src/trustedFetch.ts`），预设模板替换 `globalThis.fetch` 也截不到密钥（`trusted-fetch.test.ts`）。
+- EJS 求值只接收白名单载荷（模板输入、聊天变量、世界书条目、预设 prompt），provider 配置与密钥结构上不进入卡 iframe 或预览沙箱；卡 iframe 是 `sandbox="allow-scripts"` 的不透明源，`template.render` 通过每轮 token 校验；没有卡 iframe 的预览沙箱 worker `self.origin` 为 `null`，IndexedDB 抛 `SecurityError`，`fetch` 被 CSP 拦截（`template/evaluator.ts`、`services/templateSandbox.ts`、`preset-prompts.spec.ts`、`card-scripts-bridge.spec.ts`）。
 - Markdown 里的原始 HTML 只按文本显示（`<br>` 除外），图片渲染为链接、不自动请求外部资源；Mermaid 用 `securityLevel: 'strict'`，KaTeX 用默认 `trust: false`。
 - 美化前端在 `sandbox="allow-scripts allow-modals allow-forms"` 的 iframe 中运行，**没有 `allow-same-origin`**；宿主只接受 token 匹配、`event.source` 为该 iframe 的 helper 请求，以及它上报的高度；主题/视口消息只由宿主流向 iframe。helper 按已实现 op 白名单应答，未实现 op 显式拒绝。
 - 卡脚本 helper 桥只接受 `event.source === iframe.contentWindow` 且 token 匹配的请求；未实现的 op 返回显式错误，不会伪造成功。
@@ -91,7 +92,6 @@ Solid Glass 玻璃层使用 `oklch()` / `color-mix()`；构建目标为 Chromium
 | 世界书关键词的正则可以卡死 worker（ReDoS） | vendor `tavern-lore/src/buffer.ts` | 在 vendor 内，禁止手改 |
 | 正则安全检查仍是启发式，未覆盖全部多项式形状 | vendor `tavern-script/src/regex-safety.ts` | 已加固单字符桥接的重叠无界量词；彻底解决仍要换正则引擎 |
 | 打开聊天就会执行卡里的展示层脚本 | `tavern/handlers/project.ts` | 脚本在 JSR sandbox iframe 内，但「打开即执行」是 SillyTavern 兼容行为 |
-| 开启 `allowPresetTemplates` 后，预设 EJS 仍经 `new Function` 在 worker 内执行 | `template/runtime.ts:49` | 默认关闭；开启后模板代码可以发网络请求、读写 OPFS；要迁进沙箱得改 vendor 的宿主契约 |
 | 开启 `allowMvuRuleScripts` 后，`$rules` 的 `when`/`then` 经 `new Function` 在 worker 内执行任意 JS | `tavern/mvu-rules.ts` | 默认关闭；开启后规则代码可触达 worker 全局；只对信任的卡开启 |
 | 开启 `allowMessageFrontendWrites` 后，message 前端可调用完整 TavernHelper 写面 | `frontend/tavernHelperBridge.ts` | 默认关闭；开启后卡 UI 可改消息、预设并消耗生成额度；只对信任的卡开启 |
 | 主线程不校验 worker 发来的消息 | `services/tavern/rpc.ts` | 被攻破的 worker 本就握着密钥和 OPFS，伪造消息只会让界面出错；错误边界能兜住白屏，但不构成隔离 |

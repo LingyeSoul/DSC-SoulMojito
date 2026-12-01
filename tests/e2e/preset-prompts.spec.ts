@@ -146,7 +146,8 @@ const EJS_PRESET = {
       name: 'EJS greeting',
       identifier: 'ejs',
       role: 'system',
-      content: 'Hello <%= char %>, this is a preset preview.',
+      content:
+        'Hello <%= char %>, this is a preset preview. origin=<%= self.origin %> idb=<% try { indexedDB.open("probe"); %>open<% } catch (error) { %><%= error.name %><% } %> net=<% try { await fetch("http://127.0.0.1:8090/"); %>open<% } catch (error) { %><%= error.name %><% } %>',
       system_prompt: true,
     },
   ],
@@ -178,10 +179,12 @@ test('the preset editor previews an EJS prompt against the open chat', async ({ 
     .click()
   await expect(testId(page, 'preset-editor')).toBeVisible()
 
-  // Preview renders through the runtime's real template renderer, with the open chat's card.
+  // Preview renders through the page sandbox: the worker's opaque origin cannot
+  // reach IndexedDB, `self.origin` is "null", and CSP connect-src 'none' blocks
+  // even a same-host fetch that would otherwise reach the dev server.
   await testId(page, 'preset-prompt-preview-ejs').click()
   await expect(testId(page, 'preset-prompt-preview-result-ejs')).toContainText(
-    'Hello Preview Bard',
+    'Hello Preview Bard, this is a preset preview. origin=null idb=SecurityError net=TypeError',
     { timeout: 15_000 }
   )
   // It is a preview only: the preset is still unsaved and the chat is untouched.

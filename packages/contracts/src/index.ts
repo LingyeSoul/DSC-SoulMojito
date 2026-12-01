@@ -4,7 +4,14 @@
  * `PROTOCOL_VERSION` when a message shape changes incompatibly.
  */
 
-import type { TavernChatEvent, TavernRpcResult, TavernScriptEvent } from './tavern.js'
+import type {
+  TavernChatEvent,
+  TavernRpcRequest,
+  TavernRpcResult,
+  TavernSandboxRenderRequest,
+  TavernSandboxRenderResult,
+  TavernScriptEvent,
+} from './tavern.js'
 
 export const PROTOCOL_VERSION = 1 as const
 
@@ -85,7 +92,12 @@ export interface StorageProbeRequest {
   readonly probeId: string
 }
 
-export type MainToWorker = AgentRunRequest | AgentAbortRequest | StorageProbeRequest | import('./tavern.js').TavernRpcRequest
+export type MainToWorker =
+  | AgentRunRequest
+  | AgentAbortRequest
+  | StorageProbeRequest
+  | TavernRpcRequest
+  | TavernSandboxRenderResult
 
 export type ToolExecutionPhase = 'start' | 'update' | 'end'
 
@@ -166,6 +178,7 @@ export type WorkerToMain =
   | TavernRpcResult
   | TavernChatEvent
   | TavernScriptEvent
+  | TavernSandboxRenderRequest
 
 export const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   value !== null && typeof value === 'object' && !Array.isArray(value)

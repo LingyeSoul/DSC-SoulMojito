@@ -12,7 +12,7 @@
 | P3 Web 壳集成 | 完成 | chat-demo 壳经 `services/tavern/rpc.ts` 连接 Tavern worker；导入卡、创建聊天、流式回复、刷新恢复 |
 | P4 面板与资产 | 完成 | 资料库九个分区（角色、群组、世界书、预设、正则、人设、快捷回复、数据银行、备份）与设置分区都已接线；面板垫片（ModuleLoader / slots / `--dsw-*`）已挂到界面五个槽位 |
 | P5 ST 对齐 | 完成主链路 | swipe / regenerate / continue / impersonate / trigger、STscript（含 `/trigger <member>`、`/gen`、`/message`、`/emote`、`/inject`）、作者注释、提示词查看器、上下文压缩、切换开场白、群聊、美化前端、卡脚本运行器与 helper 桥（读面 + 写面/GM 面）、EJS 预览、MVU 补丁/`$schema` 守卫/`$rules`/撤销与重试已接线 |
-| P6 硬化 | 部分 | parity、bundle、runtime 测试、三引擎 Playwright、密钥 origin 绑定、导入上限、错误边界已落地；正则单字符桥接已加固、预设模板默认关闭、MVU 任意 JS 规则与 message 前端写面默认关闭并可显式开启；worker → 主线程消息校验与宿主 CSP 未做 |
+| P6 硬化 | 部分 | parity、bundle、runtime 测试、三引擎 Playwright、密钥 origin 绑定、导入上限、错误边界已落地；正则单字符桥接已加固、预设模板默认关闭并迁入卡前端 iframe / 预览沙箱、MVU 任意 JS 规则与 message 前端写面默认关闭并可显式开启；worker → 主线程消息校验与宿主 CSP 未做 |
 
 ## 2. 当前可运行界面
 
@@ -62,7 +62,7 @@
 | 项 | 设计 | 现状 |
 | --- | --- | --- |
 | 密钥与设置存储 | IndexedDB | localStorage（`soulmojito:*`），沿用 chat-demo 的机制 |
-| EJS 模板 | v1 不执行 | 默认不执行；设置 `allowPresetTemplates` 开启后经 `new Function` 在 worker 内运行 |
+| EJS 模板 | v1 不执行 | 默认不执行；卡脚本的 `EjsTemplate` 在卡前端同一个 iframe 内求值，与卡 HTML/卡脚本共享 realm；无卡前端的预设预览走页面侧不透明源沙箱 |
 | CSP | 默认只允许自身脚本与样式 | 没有宿主 CSP；美化前端 iframe 自带 CSP |
 | 数据银行 | 远程 embedding | 仅词法检索；向量检索按用户要求暂缓 |
 | IM | 非目标 | 按用户要求暂缓 |

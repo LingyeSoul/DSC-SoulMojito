@@ -23,7 +23,7 @@
  * - `models`, `generate`, `generate.stop`, `generate.stop-all`.
  * - `mvu.replace`: `chat.mvuReplace`, so a direct `Mvu.replaceMvuData` still
  *   passes the `$schema` guard and `$rules`.
- * - `slash`, `template.render` (script containers only), `composer.fill` / `send`,
+ * - `slash`, `template.render` (evaluated in this same card iframe), `composer.fill` / `send`,
  *   `iframe.list` / broadcast, and the iframe height/hidden preference.
  * - `storage.set` plus the virtual `idb.*` table ops backing the sandboxed
  *   localStorage and IndexedDB shims.
@@ -52,11 +52,17 @@ import type {
   RegexScriptView,
   ScriptTreeNode,
   ScriptVariableTree,
+  TavernSandboxWrite,
   TavernSettings,
+  TavernTemplatePayload,
   WorldEntry,
   WorldView,
 } from '@dsc/contracts'
-import { DEFAULT_PRESET_NAME } from '@dsc/contracts'
+import {
+  DEFAULT_PRESET_NAME,
+  TEMPLATE_EJS_MESSAGE,
+  TEMPLATE_EJS_RESULT_MESSAGE,
+} from '@dsc/contracts'
 import { logWarn } from '../../services/log.js'
 import { isMvuJsonValue } from '@dsc/contracts'
 import { setDraftText } from '../../services/chat/drafts.js'
@@ -969,23 +975,21 @@ const runSlash = async (
   return { output: result.output }
 }
 
-const renderTemplate = async (
-  chat: ChatView | null,
-  payload: Readonly<Record<string, unknown>>
-): Promise<{ readonly text: string }> => {
-  if (typeof payload['code'] !== 'string') {
-    throw new Error('TavernHelper template.render needs the template code as a string')
+const templateWritesOf = (value: unknown): readonly TavernSandboxWrite[] => {
+  if (!Array.isArray(value)) {
+    throw new Error('The card iframe replied without a writes array')
   }
-  if (chat === null) {
-    throw new Error('TavernHelper template.render needs an existing chat for this character')
-  }
-  const result = await tavernRpc.call('template.render', {
-    code: payload['code'],
-    context: isRecord(payload['context']) ? payload['context'] : {},
-    character: chat.character,
-    chatId: chat.chatId,
+  return value.map((entry, index) => {
+    if (!isRecord(entry)) {
+      throw new Error(`The card iframe writes[${String(index)}] is not an object`)
+    }
+    const scope = entry['scope']
+    const name = entry['name']
+    if ((scope !== 'chat' && scope !== 'global') || typeof name !== 'string' || name === '') {
+      throw new Error(`The card iframe writes[${String(index)}] is malformed`)
+    }
+    return { scope, name, value: entry['value'] }
   })
-  return { text: result.text }
 }
 
 const framePrefs = (
@@ -1599,6 +1603,80 @@ export const installTavernHelperBridge = (options: TavernHelperBridgeOptions): T
     frame.contentWindow?.postMessage(message, '*', [...transfer])
   }
 
+  interface FrameTemplateResult {
+    readonly ok: boolean
+    readonly text: string
+    readonly writes: readonly TavernSandboxWrite[]
+    readonly error: string
+  }
+
+  const pendingTemplates = new Map<
+    string,
+    {
+      readonly resolve: (result: FrameTemplateResult) => void
+      readonly reject: (error: Error) => void
+      readonly timer: ReturnType<typeof setTimeout>
+    }
+  >()
+
+  /**
+   * Evaluates EJS in this same card iframe. The worker only prepares a
+   * data-only payload and persists returned writes; provider settings and API
+   * keys never enter the frame.
+   */
+  const renderTemplateInFrame = async (
+    chat: ChatView,
+    payload: Readonly<Record<string, unknown>>
+  ): Promise<{ readonly text: string }> => {
+    const code = payload['code']
+    if (typeof code !== 'string' || code === '') {
+      throw new Error('TavernHelper template.render needs the template code as a string')
+    }
+    const prepared: TavernTemplatePayload = await tavernRpc.call('template.prepare', {
+      code,
+      context: isRecord(payload['context']) ? payload['context'] : {},
+      character: chat.character,
+      chatId: chat.chatId,
+    })
+    const target = frame.contentWindow
+    if (target === null) {
+      throw new Error('TavernHelper template.render needs a mounted card iframe')
+    }
+    const id = `ejs-${crypto.randomUUID()}`
+    const { promise, resolve, reject } = Promise.withResolvers<FrameTemplateResult>()
+    const timer = setTimeout(() => {
+      if (pendingTemplates.delete(id)) {
+        reject(new Error('The card iframe did not render the template within 30 seconds'))
+      }
+    }, 30_000)
+    pendingTemplates.set(id, {
+      resolve,
+      reject: (error) => reject(error),
+      timer,
+    })
+    try {
+      target.postMessage({ type: TEMPLATE_EJS_MESSAGE, token, id, ...prepared }, '*')
+    } catch (error) {
+      clearTimeout(timer)
+      pendingTemplates.delete(id)
+      throw error
+    }
+    const result = await promise
+    if (!result.ok) {
+      throw new Error(result.error === '' ? 'Template rendering failed in the card iframe' : result.error)
+    }
+    if (result.writes.length > 0) {
+      await tavernRpc.call('template.apply', {
+        character: chat.character,
+        chatId: chat.chatId,
+        writes: result.writes,
+      })
+      // Keep the iframe's snapshot in step with the variables the template wrote.
+      void refresh()
+    }
+    return { text: result.text }
+  }
+
   // Binary IndexedDB rows are asset packs; transfer the buffer instead of
   // cloning hundreds of megabytes twice on the way back to the iframe.
   const resultTransfer = (value: unknown): readonly Transferable[] => {
@@ -1778,7 +1856,10 @@ export const installTavernHelperBridge = (options: TavernHelperBridgeOptions): T
       }
       case 'template.render': {
         const chat = await readSelectedChat(character)
-        return renderTemplate(chat, payload)
+        if (chat === null) {
+          throw new Error('TavernHelper template.render needs an existing chat for this character')
+        }
+        return renderTemplateInFrame(chat, payload)
       }
       case 'frame.prefs':
         // A stopped frame's late preference must not resize the next run's frame.
@@ -1942,6 +2023,26 @@ export const installTavernHelperBridge = (options: TavernHelperBridgeOptions): T
       options.onScriptButtons?.(scriptId, helperButtonsOf(data['buttons']))
       return
     }
+    if (data['type'] === TEMPLATE_EJS_RESULT_MESSAGE) {
+      const id = data['id']
+      const entry = typeof id === 'string' ? pendingTemplates.get(id) : undefined
+      if (entry === undefined || typeof id !== 'string') {
+        return
+      }
+      pendingTemplates.delete(id)
+      clearTimeout(entry.timer)
+      try {
+        entry.resolve({
+          ok: data['ok'] === true,
+          text: typeof data['text'] === 'string' ? data['text'] : '',
+          writes: templateWritesOf(data['writes']),
+          error: typeof data['error'] === 'string' ? data['error'] : '',
+        })
+      } catch (error) {
+        entry.reject(error instanceof Error ? error : new Error(String(error)))
+      }
+      return
+    }
     if (data['type'] !== HELPER_MESSAGE) {
       return
     }
@@ -2010,6 +2111,11 @@ export const installTavernHelperBridge = (options: TavernHelperBridgeOptions): T
       disposed = true
       helperFrames.delete(token)
       window.removeEventListener('message', onMessage)
+      for (const entry of pendingTemplates.values()) {
+        clearTimeout(entry.timer)
+        entry.reject(new Error('The card iframe was disposed before the template finished'))
+      }
+      pendingTemplates.clear()
     },
   }
 }

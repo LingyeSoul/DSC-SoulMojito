@@ -4,6 +4,7 @@ import type {
   CanonicalContextInput,
   MainToWorker,
   TavernMethod,
+  TavernSandboxWrite,
 } from '@dsc/contracts'
 import { PROTOCOL_VERSION, isRecord } from '@dsc/contracts'
 import { parseAgentProvider } from './provider.js'
@@ -14,6 +15,30 @@ const requireString = (record: Readonly<Record<string, unknown>>, field: string)
     throw new Error(`worker message: field "${field}" must be a string`)
   }
   return value
+}
+
+const requireBoolean = (record: Readonly<Record<string, unknown>>, field: string): boolean => {
+  const value = record[field]
+  if (typeof value !== 'boolean') {
+    throw new Error(`worker message: field "${field}" must be a boolean`)
+  }
+  return value
+}
+
+const parseSandboxWrites = (value: unknown): readonly TavernSandboxWrite[] => {
+  if (!Array.isArray(value)) {
+    throw new Error('worker message: field "writes" must be an array')
+  }
+  return value.map((entry, index) => {
+    if (!isRecord(entry)) {
+      throw new Error(`worker message: writes[${String(index)}] must be an object`)
+    }
+    const scope = entry['scope']
+    if (scope !== 'chat' && scope !== 'global') {
+      throw new Error(`worker message: writes[${String(index)}].scope must be "chat" or "global"`)
+    }
+    return { scope, name: requireString(entry, 'name'), value: entry['value'] }
+  })
 }
 
 const isTavernMethod = (value: string): value is TavernMethod =>
@@ -81,6 +106,17 @@ export const parseMainToWorker = (value: unknown): MainToWorker => {
       type,
       protocol: PROTOCOL_VERSION,
       probeId: requireString(value, 'probeId'),
+    }
+  }
+  if (type === 'tavern.sandbox.result') {
+    return {
+      type,
+      protocol: PROTOCOL_VERSION,
+      id: requireString(value, 'id'),
+      ok: requireBoolean(value, 'ok'),
+      text: requireString(value, 'text'),
+      writes: parseSandboxWrites(value.writes),
+      error: requireString(value, 'error'),
     }
   }
   if (type === 'tavern.rpc') {
