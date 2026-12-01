@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { useSettings } from '../services/settings.js'
 import { useIsMobile, useMobileViewport, usePreventPageScroll } from './viewport.js'
 import {
@@ -8,20 +8,30 @@ import {
   selectActiveGroup,
   useChatStore,
 } from '../services/chat/store.js'
-import { ChatScreen } from '../components/session/ChatScreen.js'
 import { EmptyWorkspace } from '../components/session/EmptyWorkspace.js'
 import { LoadScreen } from '../components/session/LoadScreen.js'
 import { StartScreen } from '../components/session/StartScreen.js'
 import { GroupStartScreen } from '../components/session/GroupStartScreen.js'
-import { SettingsDialog } from '../components/settings/SettingsDialog.js'
+import { useSettingsDialog } from '../components/settings/settingsDialogState.js'
+import { useLibraryDialog } from '../components/library/libraryState.js'
 import { PanelSlot } from '../components/panel/PanelSlot.js'
-import { LibraryDialog } from '../components/library/LibraryDialog.js'
 import { DisclaimerDialog } from '../components/disclaimer/DisclaimerDialog.js'
 import { Toast } from '../components/base/Toast.js'
 import { closeMobileSider } from '../components/sider/mobileSiderState.js'
 import { MobileSider, Sider } from '../components/sider/Sider.js'
 import { CollapsedSider } from '../components/sider/CollapsedSider.js'
 import styles from './App.module.css'
+
+/** The chat surface, settings and library load on first open; the start screen never pays for them. */
+const ChatScreen = lazy(async () => ({
+  default: (await import('../components/session/ChatScreen.js')).ChatScreen,
+}))
+const SettingsDialog = lazy(async () => ({
+  default: (await import('../components/settings/SettingsDialog.js')).SettingsDialog,
+}))
+const LibraryDialog = lazy(async () => ({
+  default: (await import('../components/library/LibraryDialog.js')).LibraryDialog,
+}))
 
 /** Chooses the screen the main area shows: the open chat, the character's start screen, or a status. */
 const MainStage = () => {
@@ -51,7 +61,11 @@ const MainStage = () => {
   if (chat === undefined) {
     return <LoadScreen error={chatError} onRetry={() => void reloadActiveChat()} />
   }
-  return <ChatScreen />
+  return (
+    <Suspense fallback={<LoadScreen error={null} onRetry={() => undefined} />}>
+      <ChatScreen />
+    </Suspense>
+  )
 }
 
 /** The application frame: the navigation rail and the main stage, with the dialogs above them. */
@@ -60,6 +74,8 @@ export const App = () => {
   const isMobile = useIsMobile()
   const siderCollapsed = useSettings((state) => state.siderCollapsed) && !isMobile
   const disclaimerAccepted = useSettings((state) => state.disclaimerAccepted)
+  const settingsOpen = useSettingsDialog((state) => state.open)
+  const libraryOpen = useLibraryDialog((state) => state.open)
   const frameRef = useMobileViewport(isMobile)
 
   usePreventPageScroll(isMobile)
@@ -87,8 +103,16 @@ export const App = () => {
           </div>
         </main>
       </div>
-      <SettingsDialog />
-      <LibraryDialog />
+      {settingsOpen && (
+        <Suspense fallback={null}>
+          <SettingsDialog />
+        </Suspense>
+      )}
+      {libraryOpen && (
+        <Suspense fallback={null}>
+          <LibraryDialog />
+        </Suspense>
+      )}
       <DisclaimerDialog />
       <PanelSlot name="shell.overlay" testId="panel-overlay" />
       <Toast />

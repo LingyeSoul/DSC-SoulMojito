@@ -2,21 +2,27 @@ import { useEffect, useState } from 'react'
 import { SegmentedControl, type SegmentOption } from '../base/SegmentedControl.js'
 import { TextField } from '../base/TextField.js'
 import { Toggle } from '../base/Toggle.js'
-import { useTranslate } from '../../i18n/index.js'
+import { changeLocale, useTranslate } from '../../i18n/index.js'
 import { patchSettings, useChatStore } from '../../services/chat/store.js'
 import {
   setAutoExpandReasoning,
-  setLocale,
   setSendWithEnter,
   setThemePreference,
   useSettings,
   type Locale,
   type ThemePreference,
 } from '../../services/settings.js'
+import { logError } from '../../services/log.js'
 import styles from './Settings.module.css'
 import { AccentField } from './AccentField.js'
 
 const NAME_MAX_LENGTH = 64
+
+const changeLanguage = (locale: Locale): void => {
+  void changeLocale(locale).catch((error: unknown) => {
+    logError('i18n.change_failed', { locale }, error)
+  })
+}
 
 const localeOptions: readonly SegmentOption<Locale>[] = [
   { value: 'zh-CN', label: '简体中文' },
@@ -67,7 +73,7 @@ export const GeneralSection = () => {
         <SegmentedControl<Locale>
           options={localeOptions}
           value={locale}
-          onChange={setLocale}
+          onChange={changeLanguage}
           ariaLabel={t('settingsLanguage')}
           size="m"
           disabled={false}
