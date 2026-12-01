@@ -37,9 +37,11 @@ const RESOURCE_SOURCES = [
 const FIXED_STYLE_SOURCES = `${RESOURCE_SOURCES} https://fonts.googleapis.com`
 
 /**
- * The default policy pins scripts/styles to the bundled CDNs (plus Google
- * Fonts' stylesheet); enabling external resources opens every HTTPS origin
- * while keeping nested frames, objects, and the base URL disabled.
+ * The default policy pins scripts/styles/connections to the bundled CDNs (plus
+ * Google Fonts) so a framed message cannot POST the chat it can read to an
+ * arbitrary origin. Enabling external resources is an explicit trust decision
+ * and opens every HTTPS origin while keeping nested frames, objects and the
+ * base URL disabled.
  */
 const contentSecurityPolicy = (externalResources: boolean): string =>
   [
@@ -50,18 +52,24 @@ const contentSecurityPolicy = (externalResources: boolean): string =>
     externalResources
       ? "style-src 'unsafe-inline' https:"
       : `style-src 'unsafe-inline' ${FIXED_STYLE_SOURCES}`,
-    'img-src data: blob: https:',
-    'font-src data: blob: https:',
-    'media-src data: blob: https:',
+    externalResources
+      ? 'img-src data: blob: https:'
+      : `img-src data: blob: ${RESOURCE_SOURCES}`,
+    externalResources
+      ? 'font-src data: blob: https:'
+      : `font-src data: blob: ${RESOURCE_SOURCES} https://fonts.gstatic.com`,
+    externalResources
+      ? 'media-src data: blob: https:'
+      : `media-src data: blob: ${RESOURCE_SOURCES}`,
     'worker-src blob:',
-    'connect-src https: blob:',
+    externalResources ? 'connect-src https: blob:' : `connect-src ${RESOURCE_SOURCES} blob:`,
     "frame-src 'none'",
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self' about: blob:",
   ].join('; ')
 
-const cspMeta = (externalResources: boolean): string =>
+export const cspMeta = (externalResources: boolean): string =>
   `<meta http-equiv="Content-Security-Policy" content="${contentSecurityPolicy(externalResources)}">`
 
 /** Escape a storage seed so card-written `</script>` and line separators cannot close the prelude. */

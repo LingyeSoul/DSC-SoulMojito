@@ -7,6 +7,7 @@ import {
 import { createMemoryFs, createMemoryLockManager } from '../src/fs/memory.js'
 import { splitPath } from '../src/fs/types.js'
 import { copyChatBranch, readRevision, saveRevision } from '../src/store/chat.js'
+import { safeSegment } from '../src/tavern/store.js'
 import { readPngSize } from '../src/store/png.js'
 import { CONTEXT_MARKERS, buildCanonicalPrompt, comparePrompts } from '../src/context/canonical.js'
 
@@ -155,5 +156,12 @@ describe('canonical context', () => {
 describe('path guard', () => {
   it('rejects traversal', () => {
     expect(() => splitPath('../secret')).toThrow('Path traversal')
+  })
+})
+describe('store path segments', () => {
+  it('rejects control characters that the archive guard also refuses', () => {
+    expect(() => safeSegment('Aria\u0000', 'character name')).toThrow(/control character/)
+    expect(() => safeSegment('Aria\nB', 'character name')).toThrow(/control character/)
+    expect(safeSegment('Aria', 'character name')).toBe('Aria')
   })
 })

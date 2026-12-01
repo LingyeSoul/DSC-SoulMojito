@@ -95,6 +95,8 @@ export const settingsEn: Record<keyof typeof settingsZh, string> = {
   defaultsCardScriptsAutoRunHint: 'Opening a chat injects the card’s enabled TavernHelper scripts into the newest HTML frontend; scripts share that document and can write variables/messages through the helper. Enable only for cards you trust.',
   defaultsFrontendExternalResources: 'Allow frontend external resources',
   defaultsFrontendExternalResourcesHint: 'By default only the bundled CDNs and the Google Fonts stylesheet are allowed; enabling lets frontend scripts and styles load from any HTTPS origin. Enable only for cards you trust.',
+  defaultsPresetTemplates: 'Execute preset EJS templates',
+  defaultsPresetTemplatesHint: 'Preset prompt content containing <% %> runs in the runtime worker; it can read the local store and make network requests. Leave off unless you trust the preset.',
   defaultsAgentMode: 'New chats use the managed Agent',
   defaultsAgentModeHint: 'Context is rebuilt from the stored chat each turn and the model may call chat tools (a tool-capable model is required). Each chat can switch later in its Session tab.',
   defaultsAgentMaxToolCalls: 'Tool calls per turn',

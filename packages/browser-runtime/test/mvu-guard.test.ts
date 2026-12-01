@@ -227,6 +227,40 @@ describe('$rules engine', () => {
     expect((result.variables['stat_data'] as Record<string, unknown>)['hp']).toBe(5)
     expect(result.receipt?.failures.join(' ')).toContain('then evaluation failed')
   })
+
+  it('rejects an IIFE instead of executing it in the worker', () => {
+    delete (globalThis as Record<string, unknown>)['__mvuProbe']
+    const card = {
+      ...CARD,
+      data: {
+        ...CARD.data,
+        extensions: {
+          agentTavern: {
+            initialVariables: {
+              stat_data: { hp: 10 },
+              $rules: [
+                {
+                  name: 'probe',
+                  when: '(function(){ globalThis.__mvuProbe = 1; return true })()',
+                  then: { 'stat_data.hp': 1 },
+                },
+              ],
+            },
+          },
+        },
+      },
+    } as unknown as CharacterCardIR
+    const result = settleMvuReply({
+      text: updateText('[{"op":"replace","path":"/hp","value":5}]'),
+      variables: { stat_data: { hp: 10 } },
+      card,
+      turnKey: '0',
+      at: '2026-01-01T00:00:00.000Z',
+      receipts: [],
+    })
+    expect(result.receipt?.failures.join(' ')).toContain('when evaluation failed')
+    expect((globalThis as Record<string, unknown>)['__mvuProbe']).toBeUndefined()
+  })
 })
 
 describe('settlement undo and retry', () => {

@@ -71,7 +71,7 @@ docs/
 
 ## 下一步
 
-按[能力矩阵](docs/05-capability-matrix.md)第 2、5 节收口：内容生产面（小说 / 写卡工作台 / 剧本 / 游戏 / Mods）、JSR TavernHelper 写面/GM 面、MVU `$schema`/`$rules` 守卫与 undo/retry、面板垫片挂载；需要决策的安全项（vendor 内的正则 ReDoS、EJS 模板沙箱、worker → 主线程消息校验、宿主 CSP），以及真机 Safari / WebKit 的 OPFS。IM 与向量检索按当前范围暂缓。NDJSON 不再保留第二套传输。
+按[能力矩阵](docs/05-capability-matrix.md)第 2、5 节收口：内容生产面（小说 / 写卡工作台 / 剧本 / 游戏 / Mods）、JSR TavernHelper 写面/GM 面、MVU `$schema`/`$rules` 守卫与 undo/retry、面板垫片挂载；需要决策的安全项（世界书关键词 ReDoS、worker → 主线程消息校验、宿主 CSP），以及真机 Safari / WebKit 的 OPFS。IM 与向量检索按当前范围暂缓。NDJSON 不再保留第二套传输。
 
 ## 许可证
 

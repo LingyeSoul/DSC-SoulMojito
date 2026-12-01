@@ -93,6 +93,14 @@ export const DefaultsSection = () => {
         testId="setting-frontend-external-resources"
       />
       <Toggle
+        checked={settings.allowPresetTemplates}
+        onChange={(allowPresetTemplates) => void patchSettings({ allowPresetTemplates })}
+        label={t('defaultsPresetTemplates')}
+        description={t('defaultsPresetTemplatesHint')}
+        disabled={false}
+        testId="setting-preset-templates"
+      />
+      <Toggle
         checked={settings.defaultAgentMode}
         onChange={(defaultAgentMode) => void patchSettings({ defaultAgentMode })}
         label={t('defaultsAgentMode')}

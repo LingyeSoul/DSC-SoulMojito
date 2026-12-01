@@ -101,10 +101,15 @@ test('enabled card scripts auto-run inside the message frontend', async ({ page 
   const inner = testId(page, 'message-0').frameLocator('[data-testid="frontend-frame"]')
   await expect(inner.locator('#auto-probe')).toHaveText('auto-ok')
   await expect(inner.locator('#scope-probe')).toHaveText('auto-probe')
-  await expect(inner.locator('#generate-probe')).toContainText('done:OpenAI 兼容链路 验证通过', {
+  // A message frontend is a read-only snapshot capability: generate is a
+  // write/spend op and is refused until the script is run from the Scripts dialog.
+  await expect(inner.locator('#generate-probe')).toContainText('failed:', {
     timeout: 30_000,
   })
-  await expect(inner.locator('#stream-probe')).toHaveText('full:OpenAI 兼容链路 验证通过')
+  await expect(inner.locator('#generate-probe')).toContainText(
+    'not available to a message frontend'
+  )
+  await expect(inner.locator('#stream-probe')).toHaveText('pending')
 
   // The script's button is broadcast to the host bar; clicking it dispatches the
   // prelude event the script is listening for.

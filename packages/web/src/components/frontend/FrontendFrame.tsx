@@ -146,6 +146,7 @@ export const FrontendFrame = ({
       character,
       scriptId: '',
       scriptName: '',
+      mode: 'message',
       onFramePrefs: (prefs) => {
         setHidden(prefs.hidden)
         if (prefs.height !== null) {

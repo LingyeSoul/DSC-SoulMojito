@@ -150,15 +150,19 @@ export const buildStoredRequest = async (input: StoredRequestInput): Promise<Sto
   })
   const localVariables = templateVariablesOf(metadata)
   const globalVariables = state.scriptGlobals
-  const rendered = await renderPresetTemplates({
-    preset,
-    card,
-    worlds: worlds.books,
-    userName: state.userName,
-    persona: persona?.description ?? '',
-    localVariables,
-    globalVariables,
-  })
+  // EJS execution is opt-in: the v1 spec ships with no template execution, and
+  // an imported preset must not run code on the next generation by default.
+  const rendered = state.allowPresetTemplates
+    ? await renderPresetTemplates({
+        preset,
+        card,
+        worlds: worlds.books,
+        userName: state.userName,
+        persona: persona?.description ?? '',
+        localVariables,
+        globalVariables,
+      })
+    : preset
   const timedState = timedStateOf(log)
   const windowed = withSummaryWindow(log, historyWindowOf(input.messages, input.historyRounds))
   const dataBankBlock = await dataBankRequestBlock(ctx, metadata, windowed)

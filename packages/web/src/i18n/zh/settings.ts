@@ -91,6 +91,8 @@ export const settingsZh = {
   defaultsCardScriptsAutoRunHint: '打开聊天时把卡里启用的 TavernHelper 脚本注入最新的美化前端；脚本共享该文档，并可通过 helper 写变量/消息。只对信任的卡开启。',
   defaultsFrontendExternalResources: '允许美化前端加载外部资源',
   defaultsFrontendExternalResourcesHint: '默认只放行内置 CDN 与 Google Fonts 样式表；开启后美化前端的脚本和样式可加载任意 HTTPS 源。只对信任的卡开启。',
+  defaultsPresetTemplates: '执行预设 EJS 模板',
+  defaultsPresetTemplatesHint: '预设 prompt 里的 <% %> 会在运行时 worker 执行，可读取本地存储并发起网络请求；只对信任的预设开启。',
   defaultsAgentMode: '新聊天默认使用 Agent 托管模式',
   defaultsAgentModeHint: '每轮从已存聊天重建上下文，模型可以调用聊天工具（需要模型支持工具调用）；单个聊天之后仍可在「会话」页签切换。',
   defaultsAgentMaxToolCalls: '单轮工具调用上限',

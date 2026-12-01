@@ -226,53 +226,416 @@ const SAFE_MATH: Readonly<Record<string, unknown>> = Object.freeze(
   Object.fromEntries(SAFE_MATH_KEYS.map((key) => [key, (Math as unknown as Record<string, unknown>)[key]]))
 )
 
-type RuleExpression = (vars: unknown, getvar: (path: unknown) => unknown, math: unknown) => unknown
+type RuleTokenKind = 'number' | 'string' | 'identifier' | 'punctuation' | 'end'
 
-const expressionCache = new Map<string, RuleExpression>()
+interface RuleToken {
+  readonly kind: RuleTokenKind
+  readonly value: string | number
+}
 
-/**
- * Compile one rule expression. Parameter names shadow the globals the expression
- * could reach (`Math`, `Date`, timers); `Math` is the deterministic view.
- */
-const compileRuleExpression = (expression: string): RuleExpression => {
+type RuleNode =
+  | { readonly kind: 'literal'; readonly value: unknown }
+  | { readonly kind: 'path'; readonly segments: readonly (string | number)[] }
+  | { readonly kind: 'getvar'; readonly argument: RuleNode }
+  | { readonly kind: 'math'; readonly name: string; readonly args: readonly RuleNode[] }
+  | { readonly kind: 'unary'; readonly op: '!' | '-' | '+'; readonly operand: RuleNode }
+  | { readonly kind: 'binary'; readonly op: string; readonly left: RuleNode; readonly right: RuleNode }
+
+const UNSAFE_PATH_SEGMENTS: ReadonlySet<string> = new Set(['__proto__', 'prototype', 'constructor'])
+const BINARY_PRECEDENCE: Readonly<Record<string, number>> = {
+  '||': 1,
+  '&&': 2,
+  '==': 3,
+  '!=': 3,
+  '===': 3,
+  '!==': 3,
+  '>': 4,
+  '>=': 4,
+  '<': 4,
+  '<=': 4,
+  '+': 5,
+  '-': 5,
+  '*': 6,
+  '/': 6,
+  '%': 6,
+}
+
+const assertSafePathSegment = (segment: string): void => {
+  if (segment === '' || UNSAFE_PATH_SEGMENTS.has(segment)) {
+    throw new Error(`the path segment "${segment}" is not readable from a rule`)
+  }
+}
+
+const readNumberToken = (source: string, start: number): { readonly value: number; readonly end: number } => {
+  let index = start
+  while (index < source.length && /[0-9]/.test(source[index]!)) index += 1
+  if (source[index] === '.') {
+    index += 1
+    while (index < source.length && /[0-9]/.test(source[index]!)) index += 1
+  }
+  if (source[index] === 'e' || source[index] === 'E') {
+    index += 1
+    if (source[index] === '+' || source[index] === '-') index += 1
+    const exponentStart = index
+    while (index < source.length && /[0-9]/.test(source[index]!)) index += 1
+    if (index === exponentStart) throw new Error(`invalid number exponent at offset ${start}`)
+  }
+  const value = Number(source.slice(start, index))
+  if (!Number.isFinite(value)) throw new Error(`invalid number at offset ${start}`)
+  return { value, end: index }
+}
+
+const tokenizeRuleExpression = (source: string): readonly RuleToken[] => {
+  const tokens: RuleToken[] = []
+  let index = 0
+  while (index < source.length) {
+    const char = source[index]!
+    if (/\s/.test(char)) {
+      index += 1
+      continue
+    }
+    if (/[0-9]/.test(char) || (char === '.' && /[0-9]/.test(source[index + 1] ?? ''))) {
+      const number = readNumberToken(source, index)
+      tokens.push({ kind: 'number', value: number.value })
+      index = number.end
+      continue
+    }
+    if (char === '"' || char === "'") {
+      const quote = char
+      index += 1
+      let text = ''
+      let closed = false
+      while (index < source.length) {
+        const current = source[index]!
+        if (current === '\\') {
+          const next = source[index + 1]
+          if (next === undefined) throw new Error(`unterminated escape at offset ${index}`)
+          text += next === 'n' ? '\n' : next === 't' ? '\t' : next === 'r' ? '\r' : next
+          index += 2
+          continue
+        }
+        if (current === quote) {
+          index += 1
+          closed = true
+          break
+        }
+        text += current
+        index += 1
+      }
+      if (!closed) throw new Error(`unterminated string at offset ${index}`)
+      tokens.push({ kind: 'string', value: text })
+      continue
+    }
+    if (/[A-Za-z_$]/.test(char)) {
+      const start = index
+      index += 1
+      while (index < source.length && /[A-Za-z0-9_$]/.test(source[index]!)) index += 1
+      tokens.push({ kind: 'identifier', value: source.slice(start, index) })
+      continue
+    }
+    const three = source.slice(index, index + 3)
+    if (three === '===' || three === '!==') {
+      tokens.push({ kind: 'punctuation', value: three })
+      index += 3
+      continue
+    }
+    const two = source.slice(index, index + 2)
+    if (two === '==' || two === '!=' || two === '>=' || two === '<=' || two === '&&' || two === '||') {
+      tokens.push({ kind: 'punctuation', value: two })
+      index += 2
+      continue
+    }
+    if ('+-*/%<>!()[].,'.includes(char)) {
+      tokens.push({ kind: 'punctuation', value: char })
+      index += 1
+      continue
+    }
+    throw new Error(`the character "${char}" at offset ${index} is not allowed in a rule expression`)
+  }
+  tokens.push({ kind: 'end', value: '' })
+  return tokens
+}
+
+/** Parse the documented `$rules` expression subset; no statements, calls or globals. */
+const parseRuleExpression = (source: string): RuleNode => {
+  const tokens = tokenizeRuleExpression(source)
+  let index = 0
+
+  const current = (): RuleToken => tokens[index]!
+  const take = (): RuleToken => {
+    const token = tokens[index]!
+    index += 1
+    return token
+  }
+  const isPunctuation = (value: string): boolean =>
+    current().kind === 'punctuation' && current().value === value
+  const expectPunctuation = (value: string): void => {
+    if (!isPunctuation(value)) throw new Error(`expected "${value}" at token ${String(index)}`)
+    index += 1
+  }
+
+  const parsePath = (): RuleNode => {
+    const segments: (string | number)[] = []
+    for (;;) {
+      if (isPunctuation('.')) {
+        index += 1
+        const token = take()
+        if (token.kind !== 'identifier') throw new Error(`expected a property name after "."`)
+        const name = String(token.value)
+        assertSafePathSegment(name)
+        segments.push(name)
+        continue
+      }
+      if (isPunctuation('[')) {
+        index += 1
+        const token = take()
+        if (token.kind === 'number' && Number.isInteger(token.value) && Number(token.value) >= 0) {
+          segments.push(Number(token.value))
+        } else if (token.kind === 'string') {
+          const name = String(token.value)
+          assertSafePathSegment(name)
+          segments.push(name)
+        } else {
+          throw new Error('a path index must be a non-negative integer or a string')
+        }
+        expectPunctuation(']')
+        continue
+      }
+      break
+    }
+    return { kind: 'path', segments }
+  }
+
+  const parsePrimary = (): RuleNode => {
+    const token = take()
+    if (token.kind === 'number' || token.kind === 'string') {
+      return { kind: 'literal', value: token.value }
+    }
+    if (token.kind === 'identifier') {
+      const name = String(token.value)
+      if (name === 'true') return { kind: 'literal', value: true }
+      if (name === 'false') return { kind: 'literal', value: false }
+      if (name === 'null') return { kind: 'literal', value: null }
+      if (name === 'vars') return parsePath()
+      if (name === 'getvar') {
+        expectPunctuation('(')
+        const argument = parseBinary(0)
+        expectPunctuation(')')
+        return { kind: 'getvar', argument }
+      }
+      if (name === 'Math') {
+        expectPunctuation('.')
+        const member = take()
+        if (member.kind !== 'identifier') throw new Error('expected a Math member after "Math."')
+        const memberName = String(member.value)
+        if (!Object.prototype.hasOwnProperty.call(SAFE_MATH, memberName)) {
+          throw new Error(`Math.${memberName} is not available to a rule`)
+        }
+        const entry = SAFE_MATH[memberName]
+        if (typeof entry !== 'function') {
+          return { kind: 'literal', value: entry }
+        }
+        expectPunctuation('(')
+        const args: RuleNode[] = []
+        if (!isPunctuation(')')) {
+          args.push(parseBinary(0))
+          while (isPunctuation(',')) {
+            index += 1
+            args.push(parseBinary(0))
+          }
+        }
+        expectPunctuation(')')
+        return { kind: 'math', name: memberName, args }
+      }
+      throw new Error(`the identifier "${name}" is not available to a rule`)
+    }
+    if (token.kind === 'punctuation' && token.value === '(') {
+      const inner = parseBinary(0)
+      expectPunctuation(')')
+      return inner
+    }
+    throw new Error(`unexpected token "${String(token.value)}" at token ${String(index - 1)}`)
+  }
+
+  const parseUnary = (): RuleNode => {
+    const token = current()
+    if (token.kind === 'punctuation' && (token.value === '!' || token.value === '-' || token.value === '+')) {
+      index += 1
+      return { kind: 'unary', op: token.value, operand: parseUnary() }
+    }
+    return parsePrimary()
+  }
+
+  const parseBinary = (minimum: number): RuleNode => {
+    let left = parseUnary()
+    for (;;) {
+      const token = current()
+      if (token.kind !== 'punctuation') break
+      const precedence = BINARY_PRECEDENCE[String(token.value)]
+      if (precedence === undefined || precedence < minimum) break
+      index += 1
+      const right = parseBinary(precedence + 1)
+      left = { kind: 'binary', op: String(token.value), left, right }
+    }
+    return left
+  }
+
+  const node = parseBinary(0)
+  if (current().kind !== 'end') {
+    throw new Error(`unexpected token "${String(current().value)}" after the expression`)
+  }
+  return node
+}
+
+const expressionCache = new Map<string, RuleNode>()
+
+const compileRuleExpression = (expression: string): RuleNode => {
   const cached = expressionCache.get(expression)
   if (cached !== undefined) {
     return cached
   }
-  let compiled: RuleExpression
+  let parsed: RuleNode
   try {
-    // The browser counterpart of the upstream sync vm context. The expression
-    // stays inside `return (…)`, so injected statements cannot run.
-    compiled = new Function(
-      'vars',
-      'getvar',
-      'Math',
-      'Date',
-      'setTimeout',
-      'setInterval',
-      'setImmediate',
-      'queueMicrotask',
-      `return (${expression});`
-    ) as RuleExpression
+    parsed = parseRuleExpression(expression)
   } catch (error) {
-    throw new Error(`the expression could not be compiled: ${error instanceof Error ? error.message : String(error)}`)
+    throw new Error(
+      `the expression could not be parsed: ${error instanceof Error ? error.message : String(error)}`
+    )
   }
   if (expressionCache.size >= 256) {
     expressionCache.clear()
   }
-  expressionCache.set(expression, compiled)
-  return compiled
+  expressionCache.set(expression, parsed)
+  return parsed
+}
+
+const scalarRuleValue = (value: unknown): value is string | number | boolean | null =>
+  value === null || typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
+
+const compareRuleValues = (
+  left: string | number | boolean | null,
+  right: string | number | boolean | null,
+  op: '>' | '>=' | '<' | '<='
+): boolean => {
+  if (typeof left === 'string' && typeof right === 'string') {
+    if (op === '>') return left > right
+    if (op === '>=') return left >= right
+    if (op === '<') return left < right
+    return left <= right
+  }
+  const a = Number(left)
+  const b = Number(right)
+  if (op === '>') return a > b
+  if (op === '>=') return a >= b
+  if (op === '<') return a < b
+  return a <= b
+}
+
+const evaluateRuleNode = (node: RuleNode, vars: MvuJsonObject): unknown => {
+  switch (node.kind) {
+    case 'literal':
+      return node.value
+    case 'path': {
+      let cursor: unknown = vars
+      for (const segment of node.segments) {
+        if (cursor === null || typeof cursor !== 'object') {
+          return undefined
+        }
+        if (typeof segment === 'number') {
+          if (!Array.isArray(cursor)) return undefined
+          cursor = cursor[segment]
+          continue
+        }
+        assertSafePathSegment(segment)
+        if (!Object.prototype.hasOwnProperty.call(cursor, segment)) return undefined
+        cursor = (cursor as Record<string, unknown>)[segment]
+      }
+      return cursor
+    }
+    case 'getvar': {
+      const path = evaluateRuleNode(node.argument, vars)
+      if (typeof path !== 'string' || path === '') {
+        throw new Error('getvar needs a non-empty string path')
+      }
+      for (const segment of path.split('.')) {
+        assertSafePathSegment(segment)
+      }
+      return getMvuTreePath(vars, path)
+    }
+    case 'math': {
+      const entry = SAFE_MATH[node.name]
+      if (typeof entry !== 'function') {
+        return entry
+      }
+      const args = node.args.map((argument) => evaluateRuleNode(argument, vars))
+      return (entry as (...values: unknown[]) => unknown)(...args)
+    }
+    case 'unary': {
+      const value = evaluateRuleNode(node.operand, vars)
+      if (node.op === '!') {
+        return !value
+      }
+      if (typeof value !== 'number' && !(typeof value === 'string' && value.trim() !== '')) {
+        throw new Error(`unary ${node.op} needs a number`)
+      }
+      const number = Number(value)
+      if (!Number.isFinite(number)) throw new Error(`unary ${node.op} needs a finite number`)
+      return node.op === '-' ? -number : number
+    }
+    case 'binary': {
+      if (node.op === '&&') {
+        const left = evaluateRuleNode(node.left, vars)
+        return left ? evaluateRuleNode(node.right, vars) : left
+      }
+      if (node.op === '||') {
+        const left = evaluateRuleNode(node.left, vars)
+        return left ? left : evaluateRuleNode(node.right, vars)
+      }
+      const left = evaluateRuleNode(node.left, vars)
+      const right = evaluateRuleNode(node.right, vars)
+      if (!scalarRuleValue(left) || !scalarRuleValue(right)) {
+        throw new Error(`operator ${node.op} needs scalar operands`)
+      }
+      switch (node.op) {
+        case '+':
+          return typeof left === 'string' || typeof right === 'string'
+            ? `${String(left)}${String(right)}`
+            : Number(left) + Number(right)
+        case '-':
+          return Number(left) - Number(right)
+        case '*':
+          return Number(left) * Number(right)
+        case '/':
+          return Number(left) / Number(right)
+        case '%':
+          return Number(left) % Number(right)
+        case '==':
+          return left === right
+        case '!=':
+          return left !== right
+        case '===':
+          return left === right
+        case '!==':
+          return left !== right
+        case '>':
+        case '>=':
+        case '<':
+        case '<=':
+          return compareRuleValues(left, right, node.op)
+        default:
+          throw new Error(`unsupported operator ${node.op}`)
+      }
+    }
+  }
 }
 
 const evaluateRuleExpression = (expression: string, vars: MvuJsonObject): unknown => {
-  const fn = compileRuleExpression(expression)
-  const result = fn(
-    vars,
-    (path: unknown) => (typeof path === 'string' ? getMvuTreePath(vars, path) : undefined),
-    SAFE_MATH
-  )
+  const result = evaluateRuleNode(compileRuleExpression(expression), vars)
   if (typeof result === 'function' || typeof result === 'symbol') {
     throw new Error(`the expression returned a ${typeof result}; only JSON values can be written`)
+  }
+  if (typeof result === 'number' && !Number.isFinite(result)) {
+    throw new Error('the expression returned a non-finite number')
   }
   return result
 }

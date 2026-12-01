@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createAtomicWriter } from '../src/fs/atomic.js'
 import { createMemoryFs, createMemoryLockManager } from '../src/fs/memory.js'
+import { zipArchive } from '@dsh-soulmojito/format'
 import { exportTavernBackup, importTavernBackup } from '../src/tavern/backup.js'
 import type { TavernContext } from '../src/tavern/store.js'
 import { createChat, ensureTavernDirs, importCharacter, listCharacters, readChat } from '../src/tavern/store.js'
@@ -61,5 +62,38 @@ describe('tavern backup', () => {
     expect(result.imported).toBeGreaterThan(0)
     expect((await listCharacters(target)).map((entry) => entry.name)).toEqual(['Backup Hero'])
     expect((await readChat(target, 'Backup Hero', 'backup-chat')).messages[0]?.mes).toBe('Hello backup.')
+  })
+})
+describe('tavern backup guards', () => {
+  it('rejects an illegal entry name before replacing the store', async () => {
+    const target = await createContext()
+    const oldCard = { ...CARD, data: { ...CARD.data, name: 'Old Hero' } }
+    await importCharacter(target, new TextEncoder().encode(JSON.stringify(oldCard)))
+
+    const archive = zipArchive({ 'aa/x.txt': new TextEncoder().encode('x') })
+    const from = new TextEncoder().encode('aa/x.txt')
+    const to = new TextEncoder().encode('../x.txt')
+    for (let index = 0; index <= archive.length - from.length; index += 1) {
+      if (from.every((byte, offset) => archive[index + offset] === byte)) {
+        archive.set(to, index)
+      }
+    }
+
+    await expect(importTavernBackup(target, archive, true)).rejects.toThrow()
+    expect((await listCharacters(target)).map((entry) => entry.name)).toEqual(['Old Hero'])
+  })
+
+  it('rejects a restored card whose name is not a safe path segment', async () => {
+    const target = await createContext()
+    const oldCard = { ...CARD, data: { ...CARD.data, name: 'Old Hero' } }
+    await importCharacter(target, new TextEncoder().encode(JSON.stringify(oldCard)))
+
+    const evilCard = { ...CARD, data: { ...CARD.data, name: '../../x' } }
+    const archive = zipArchive({
+      'characters/evil.json': new TextEncoder().encode(JSON.stringify(evilCard)),
+    })
+
+    await expect(importTavernBackup(target, archive, true)).rejects.toThrow(/unsafe path segment/)
+    expect((await listCharacters(target)).map((entry) => entry.name)).toEqual(['Old Hero'])
   })
 })

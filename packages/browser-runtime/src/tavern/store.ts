@@ -106,6 +106,9 @@ export const safeSegment = (value: string, label: string): string => {
   if (trimmed === '.' || trimmed === '..' || trimmed.includes('/') || trimmed.includes('\\')) {
     throw new Error(`${label} contains an unsafe path segment: ${value}`)
   }
+  if (/[\u0000-\u001f\u007f]/.test(trimmed)) {
+    throw new Error(`${label} contains a control character: ${JSON.stringify(value)}`)
+  }
   return trimmed
 }
 
@@ -207,7 +210,7 @@ export const ensureTavernDirs = async (ctx: TavernContext): Promise<void> => {
   }
 }
 
-const decodeCardInput = (input: Uint8Array | Record<string, unknown>): CharacterCardIR => {
+export const decodeCardInput = (input: Uint8Array | Record<string, unknown>): CharacterCardIR => {
   if (input instanceof Uint8Array && !isPng(input)) {
     const raw: unknown = JSON.parse(decoder.decode(input))
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -381,7 +384,12 @@ export const listCharacterFiles = async (ctx: TavernContext): Promise<CharacterF
     const fileName = files.get(stem) as string
     const container = fileName.slice(fileName.lastIndexOf('.') + 1) as CharacterContainer
     const bytes = await ctx.fs.readFile(joinPath(ctx.root, 'characters', fileName))
-    list.push({ card: decodeCardInput(bytes), fileName, container, bytes })
+    try {
+      list.push({ card: decodeCardInput(bytes), fileName, container, bytes })
+    } catch {
+      // A hand-edited or restored file must not take down the whole library
+      // list; the file stays on disk for the user to inspect.
+    }
   }
   return list
 }
@@ -797,7 +805,17 @@ export const appendMessage = async (
 /** Chat file names (`*.jsonl`) stored under one character, sorted; sidecar overlays are not listed. */
 export const listChatIds = async (ctx: TavernContext, character: string): Promise<string[]> => {
   const names = await listNames(ctx.fs, chatDirectoryPath(ctx, character))
-  return names.filter((fileName) => fileName.endsWith('.jsonl')).sort()
+  return names
+    .filter((fileName) => {
+      if (!fileName.endsWith('.jsonl')) return false
+      try {
+        chatIdOf(fileName)
+        return true
+      } catch {
+        return false
+      }
+    })
+    .sort()
 }
 
 /** Every file stored under one character, chats and sidecar overlays alike, sorted. */

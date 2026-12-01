@@ -202,6 +202,7 @@ const settingsPatchSchema: Decoder<TavernParams<'settings.update'>> = object({
     streamReplies: boolean,
     cardScriptsAutoRun: boolean,
     frontendExternalResources: boolean,
+    allowPresetTemplates: boolean,
     defaultAgentMode: boolean,
     agentMode: agentModeSchema,
   }),
@@ -222,8 +223,18 @@ const characterSummariesOf = async (
   favorites: readonly string[]
 ): Promise<readonly CharacterSummary[]> => {
   const files = await listCharacterFiles(ctx)
+  // A restored or hand-edited card can carry a name the store refuses as a
+  // path segment. Skip that card instead of failing the whole workspace list.
+  const usable = files.filter((file) => {
+    try {
+      safeSegment(file.card.data.name, 'character name')
+      return true
+    } catch {
+      return false
+    }
+  })
   return Promise.all(
-    files.map(async (file) =>
+    usable.map(async (file) =>
       toCharacterSummary(file.card, characterAvatarRevision(file), (await listChatIds(ctx, file.card.data.name)).length, favorites)
     )
   )

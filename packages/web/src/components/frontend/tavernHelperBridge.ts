@@ -23,8 +23,8 @@
  * - `models`, `generate`, `generate.stop`, `generate.stop-all`.
  * - `mvu.replace`: `chat.mvuReplace`, so a direct `Mvu.replaceMvuData` still
  *   passes the `$schema` guard and `$rules`.
- * - `slash`, `template.render`, `composer.fill` / `send`, `iframe.list` /
- *   broadcast, and the iframe height/hidden preference.
+ * - `slash`, `template.render` (script containers only), `composer.fill` / `send`,
+ *   `iframe.list` / broadcast, and the iframe height/hidden preference.
  * - `storage.set` plus the virtual `idb.*` table ops backing the sandboxed
  *   localStorage and IndexedDB shims.
  * - Script button broadcasts, plus snapshot diffs that become `message_*`,
@@ -129,7 +129,10 @@ const helperFrames = new Map<string, HelperFrame>()
 const MIN_FRAME_HEIGHT = 120
 const MAX_FRAME_HEIGHT = 720
 
-/** The ops this host answers; every other op is rejected with an explicit error. */
+/** The ops a framed assistant message may call: its snapshot and frame geometry. */
+export const MESSAGE_FRONTEND_OPS = ['snapshot', 'frame.prefs'] as const
+
+/** The ops a script container answers; every other op is rejected with an explicit error. */
 export const SUPPORTED_TAVERN_HELPER_OPS = [
   'snapshot',
   'variables.replace',
@@ -187,6 +190,11 @@ export interface TavernHelperBridgeOptions {
   readonly character: string
   readonly scriptId: string
   readonly scriptName: string
+  /**
+   * `message` serves a framed assistant reply and may only read the current
+   * chat snapshot; `script` is an explicitly run card script with the full ops.
+   */
+  readonly mode: 'message' | 'script'
   readonly onFramePrefs: (prefs: FramePrefs) => void
   /** Script buttons the prelude broadcasts, keyed by script id. */
   readonly onScriptButtons?: (scriptId: string, buttons: readonly TavernHelperButton[]) => void
@@ -752,6 +760,47 @@ const buildSnapshot = (state: BridgeState): Readonly<Record<string, unknown>> =>
       chat: null,
     },
     avatar: state.view.avatarRevision ?? '',
+  }
+}
+
+/**
+ * The snapshot a framed assistant message receives. It keeps the current
+ * character and chat so the card UI renders, and drops every other character,
+ * preset, persona, world and global script value: a model-authored document
+ * must not be able to read the library or spend the user's provider quota.
+ */
+const buildMessageSnapshot = (state: BridgeState): Readonly<Record<string, unknown>> => {
+  const snapshot = buildSnapshot(state)
+  const variables = snapshot['variables']
+  const chatVariables = isRecord(variables) && isRecord(variables['chat']) ? variables['chat'] : {}
+  const characterVariables =
+    isRecord(variables) && isRecord(variables['character']) ? variables['character'] : {}
+  return {
+    ...snapshot,
+    characterId: 0,
+    personaDescription: '',
+    variables: {
+      global: {},
+      chat: chatVariables,
+      message: {},
+      character: characterVariables,
+    },
+    scriptTrees: [],
+    scriptTreesByType: { character: [], preset: [], global: [] },
+    presets: { names: [], active: state.activePreset, values: {} },
+    personas: { names: [], ids: [], active: null, values: {} },
+    characters: { names: [state.view.name], ids: ['0'] },
+    scriptVariables: {},
+    worlds: {
+      names: [],
+      active: [],
+      char: {
+        primary: state.view.world,
+        additional: [],
+        embedded: embeddedWorldName(state.raw),
+      },
+      chat: null,
+    },
   }
 }
 
@@ -1530,7 +1579,8 @@ const readIdbRecordWithLegacy = async (
 }
 
 export const installTavernHelperBridge = (options: TavernHelperBridgeOptions): TavernHelperBridge => {
-  const { frame, token, character, onFramePrefs } = options
+  const { frame, token, character, mode, onFramePrefs } = options
+  const messageOps: ReadonlySet<string> = new Set(MESSAGE_FRONTEND_OPS)
   let disposed = false
   // The prelude already serializes its own writes; this keeps two frames' worth of
   // messages from interleaving their read-modify-write of the chat variable map.
@@ -1565,6 +1615,11 @@ export const installTavernHelperBridge = (options: TavernHelperBridgeOptions): T
     op: string,
     payload: Readonly<Record<string, unknown>>
   ): Promise<unknown> => {
+    if (mode === 'message' && !messageOps.has(op)) {
+      throw new Error(
+        `TavernHelper op "${op}" is not available to a message frontend; run the card script to use it`
+      )
+    }
     switch (op) {
       case 'snapshot': {
         const state = await readState(character)
@@ -1920,7 +1975,7 @@ export const installTavernHelperBridge = (options: TavernHelperBridgeOptions): T
       if (disposed || sequence !== refreshSequence) {
         return
       }
-      const snapshot = buildSnapshot(state)
+      const snapshot = mode === 'message' ? buildMessageSnapshot(state) : buildSnapshot(state)
       post({ type: HELPER_SNAPSHOT_MESSAGE, token, snapshot })
       emitSnapshotDiff(previousSnapshot, snapshot, emitEvent)
       previousSnapshot = snapshot
@@ -1944,7 +1999,7 @@ export const installTavernHelperBridge = (options: TavernHelperBridgeOptions): T
 
   return {
     refresh,
-    supportedOps: SUPPORTED_TAVERN_HELPER_OPS,
+    supportedOps: mode === 'message' ? MESSAGE_FRONTEND_OPS : SUPPORTED_TAVERN_HELPER_OPS,
     dispose: () => {
       disposed = true
       helperFrames.delete(token)

@@ -31,10 +31,10 @@
 | OpenAI 兼容端点（自定义 Base URL / model / key） | ✅ | ✅ 设置中的「模型服务」；可拉取模型列表 | `services/provider.ts`、`tavern/provider-probe.ts`、`provider-key.spec.ts` |
 | 多 provider 档案 | ✅ | ✅ 名称 / Base URL / 模型 / 密钥 / 温度 / 最大回复长度，启用与删除；其他标签页的改动即时跟上 | `components/settings/ModelsSection.tsx`、`provider-key.spec.ts` |
 | 输入框模型选择与思考强度 | ✅ | ✅ Solid Glass / shadcn/ui 玻璃弹层搜索已保存的模型服务；滑杆切换 off / low / medium / high，带流动渐变与光点动画，按档案持久化并以 `reasoning_effort` 发送 | `chatInput/ModelPicker.tsx`、`components/ui/`、`app/ui.css`、`services/provider.ts`、`agent/providers.ts`、`model-picker.spec.ts` |
-| 美化前端（完整 HTML / 片段 / html 围栏，围栏外正文保留） | — | ✅ 沙箱 iframe（无 `allow-same-origin`）、CSP、自动高度、源码切换；内嵌完整 TavernHelper 运行（卡/聊天变量、消息、世界书、预设、生成、按钮、事件、虚拟 localStorage/IndexedDB）；最新楼层的 enabled 卡脚本共享该文档自动运行（设置可关），群聊楼层按发言者绑卡；虚拟 IndexedDB 持久化（小记录进宿主 IDB，>1 MiB 进 OPFS，资源包库跨卡共享）；外部脚本/样式默认走固定白名单 + Google Fonts，可在设置中放开任意 HTTPS；支持手动拖拽高度与双击复位、全屏（全屏时隐藏预览栏，浮动退出按钮/ESC） | `components/frontend/frontendDocuments.ts`、`frontend/FrontendFrame.tsx`、`frontend/frontendIdb.ts`、`tavern/frontend.ts`、`tavern/frontend-idb.ts`、`frontend-frame.spec.ts`、`frontend-jsr.spec.ts`、`frontend-external.spec.ts`、`frontend-idb.spec.ts`、`frontend-group.spec.ts` |
+| 美化前端（完整 HTML / 片段 / html 围栏，围栏外正文保留） | — | ✅ 沙箱 iframe（无 `allow-same-origin`）、CSP、自动高度、源码切换；内嵌 TavernHelper 运行（message 模式只提供当前角色与当前聊天的只读 snapshot；写操作、生成与 EJS 只在角色「脚本」对话框显式运行时可用）；最新楼层的 enabled 卡脚本共享该文档自动运行（设置可关），群聊楼层按发言者绑卡；虚拟 IndexedDB 持久化（小记录进宿主 IDB，>1 MiB 进 OPFS，资源包库跨卡共享）；外部脚本/样式默认走固定白名单 + Google Fonts，可在设置中放开任意 HTTPS；支持手动拖拽高度与双击复位、全屏（全屏时隐藏预览栏，浮动退出按钮/ESC） | `components/frontend/frontendDocuments.ts`、`frontend/FrontendFrame.tsx`、`frontend/frontendIdb.ts`、`tavern/frontend.ts`、`tavern/frontend-idb.ts`、`frontend-frame.spec.ts`、`frontend-jsr.spec.ts`、`frontend-external.spec.ts`、`frontend-idb.spec.ts`、`frontend-group.spec.ts` |
 | 卡脚本 JSR 查看、运行与宿主桥 | ✅ 查看脚本树 + 沙箱 srcdoc + token 校验的 helper 应答；写面覆盖消息增删改/旋转、世界书读写、角色整卡 create/replace/delete/update、角色/预设/全局脚本树、character/message 变量（chat 变量支持嵌套 JSON 对象/数组/null）、预设/人设写、全局正则、模型列表与生成/停止、MVU 直写（过守卫）、composer、iframe 广播；非 global 正则仍显式拒绝，未承载作用域不伪造成功 | ✅ 资料库角色行「脚本」；单脚本运行/停止；美化前端自动运行 + 脚本按钮；读写与 GM 写面可用 | `tavern/characters.ts`、`tavern/script-assets.ts`、`frontend/tavernHelperBridge.ts`、`library/CardScriptsDialog.tsx`、`card-scripts.spec.ts`、`card-scripts-bridge.spec.ts`、`frontend-jsr.spec.ts`、`tavern-library.test.ts`、`tavern-chat-actions.test.ts` |
-| EJS Prompt Template（preset + JSR EjsTemplate） | ✅ 预设模板照常执行；作者面是预设 prompt content / 世界书特殊条目 | ✅ 编辑 content；预设编辑器可对含 `<% %>` 的 prompt 做真实预览/错误展示 | `template/runtime.ts`、`template/prompt.ts`、`library/PresetsSection.tsx`、`preset-prompts.spec.ts` |
-| JSR generate / stop / slash / template.render | ✅ | 卡脚本经 helper 桥可用；主界面没有直接入口；`should_stream` 的增量事件已转发 | `handlers/script.ts`、`frontend/tavernHelperBridge.ts`、`services/tavern/rpc.ts` |
+| EJS Prompt Template（preset + JSR EjsTemplate） | ✅ 默认不执行；设置 `allowPresetTemplates` 开启后在 worker 内执行；作者面是预设 prompt content / 世界书特殊条目 | ✅ 编辑 content；预设编辑器可对含 `<% %>` 的 prompt 做真实预览/错误展示 | `template/runtime.ts`、`template/prompt.ts`、`library/PresetsSection.tsx`、`preset-prompts.spec.ts` |
+| JSR generate / stop / slash / template.render | ✅ | 显式运行的卡脚本经 helper 桥可用；message 前端只读，写操作与生成被拒绝；`should_stream` 的增量事件已转发 | `handlers/script.ts`、`frontend/tavernHelperBridge.ts`、`services/tavern/rpc.ts` |
 | 整库 ZIP 备份 / 恢复 | ✅ | ✅ 资料库「备份」页；合并或替换 | `tavern/backup.ts`、`components/library/BackupSection.tsx` |
 | 导入大小上限 | — | ✅ 读入前拒绝：单个文件 64 MiB、备份 1 GiB、数据银行单文件 2 MiB | `utils/files.ts`、`import-limits.spec.ts`、`tavern/data-bank-core.ts` |
 | 渲染错误边界 | — | ✅ 根与聊天记录区各一层；可重新加载，或不再自动打开当前聊天 | `components/base/ErrorBoundary.tsx`、`session/RenderFailed.tsx` |
@@ -89,12 +89,12 @@ Solid Glass 玻璃层使用 `oklch()` / `color-mix()`；构建目标为 Chromium
 | 限制 | 位置 | 没修的原因 |
 | --- | --- | --- |
 | 世界书关键词的正则可以卡死 worker（ReDoS） | vendor `tavern-lore/src/buffer.ts` | 在 vendor 内，禁止手改 |
-| 正则安全检查可被多项式复杂度的模式绕过 | vendor `tavern-script/src/regex-safety.ts` | 在 vendor 内；彻底解决要换正则引擎 |
+| 正则安全检查仍是启发式，未覆盖全部多项式形状 | vendor `tavern-script/src/regex-safety.ts` | 已加固单字符桥接的重叠无界量词；彻底解决仍要换正则引擎 |
 | 打开聊天就会执行卡里的展示层脚本 | `tavern/handlers/project.ts` | 脚本在 JSR sandbox iframe 内，但「打开即执行」是 SillyTavern 兼容行为 |
-| 预设的 EJS 模板经 `new Function` 在 worker 内执行，不在 JSR iframe 沙箱内 | `template/runtime.ts:49` | 模板代码可以发网络请求、读写 OPFS；要迁进沙箱得改 vendor 的宿主契约 |
+| 开启 `allowPresetTemplates` 后，预设 EJS 仍经 `new Function` 在 worker 内执行 | `template/runtime.ts:49` | 默认关闭；开启后模板代码可以发网络请求、读写 OPFS；要迁进沙箱得改 vendor 的宿主契约 |
 | 主线程不校验 worker 发来的消息 | `services/tavern/rpc.ts` | 被攻破的 worker 本就握着密钥和 OPFS，伪造消息只会让界面出错；错误边界能兜住白屏，但不构成隔离 |
 | 没有 CSP | `packages/web/src/index.html` | 设计要求见 `02-implementation-spec.md` §13；加之前要逐项核对 worker、字体、iframe 与 Mermaid 的来源 |
-| 美化前端 iframe 的 CSP 允许 CDN 与 `connect-src https: blob:` | `components/frontend/FrontendFrame.tsx` | 沙箱没有 same-origin，但它仍能把自己渲染的内容发往外部；与上游默认行为一致 |
+| 美化前端 iframe 默认只允许内置 CDN 与 Google Fonts；开启 `frontendExternalResources` 后放开任意 HTTPS | `components/frontend/FrontendFrame.tsx` | 沙箱没有 same-origin；默认收紧出站，外部资源是显式信任决定 |
 | 头像等图片只限文件大小，不限像素尺寸 | `character.avatar.set`、角色卡 PNG | 解码炸弹由浏览器的图片上限兜底 |
 | 保存进行中（点下保存后约 20 毫秒内）刷新或关闭页面，会丢掉这一次保存 | 各编辑器、`services/library.ts` | 没有离开确认；已完成的保存和被中断的写入本身都能恢复 |
 | 开始界面（没有打开聊天）出错时只有「重新加载」一个出口 | `session/RenderFailed.tsx` | 不丢数据的出口只对「当前聊天」有意义 |

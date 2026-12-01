@@ -129,6 +129,12 @@ function repeatsOverlap(left: CharSet | null, right: CharSet | null): boolean {
   return rangesIntersect(left.ranges, right.ranges)
 }
 
+function concreteSetsOverlap(left: CharSet | null, right: CharSet | null): boolean {
+  if (left === null || right === null) return false
+  if (left.kind !== 'ranges' || right.kind !== 'ranges') return false
+  return rangesIntersect(left.ranges, right.ranges)
+}
+
 function addLength(left: number, right: number): number {
   if (left === Infinity || right === Infinity) return Infinity
   return Math.min(Number.MAX_SAFE_INTEGER, left + right)
@@ -304,7 +310,8 @@ function makeSequence(atoms: readonly RegexNode[]): RegexNode {
   let hasAmbiguousAlternation = false
   let first: CharSet | null = null
   let literalPrefix: string | null = ''
-  let previousRepeat: RegexNode | null = null
+  let lastUnboundedRepeat: RegexNode | null = null
+  let betweenUnboundedRepeat: RegexNode[] = []
 
   for (const atom of atoms) {
     minLength = addLength(minLength, atom.minLength)
@@ -316,15 +323,40 @@ function makeSequence(atoms: readonly RegexNode[]): RegexNode {
 
     if (atom.maxLength > 0) {
       if (first === null) first = atom.first ?? ANY_CHAR
-      if (previousRepeat !== null && previousRepeat.unboundedRepeat && atom.unboundedRepeat) {
-        if (repeatsOverlap(previousRepeat.first, atom.first)) {
-          unsafeError(
-            'overlapping-repeat',
-            'adjacent unbounded quantifiers can consume the same characters',
+      if (atom.unboundedRepeat) {
+        const previousRepeat = lastUnboundedRepeat
+        if (previousRepeat !== null && repeatsOverlap(previousRepeat.first, atom.first)) {
+          if (betweenUnboundedRepeat.length === 0) {
+            unsafeError(
+              'overlapping-repeat',
+              'adjacent unbounded quantifiers can consume the same characters',
+            )
+          }
+          // `(a|b)*a(a|b)*b` is the one-character bridge of the adjacent shape:
+          // the middle literal can be consumed by either repeat, so the engine
+          // tries every split. Keep wildcard repeats (`.*\n.*`) and disjoint
+          // separators (`\w+\s+\w+`) out of this rule.
+          const bridgeLength = betweenUnboundedRepeat.reduce(
+            (total, node) => addLength(total, node.minLength),
+            0,
           )
+          const bridgeOverlaps = betweenUnboundedRepeat.some(
+            (node) =>
+              concreteSetsOverlap(node.first, previousRepeat.first) &&
+              concreteSetsOverlap(node.first, atom.first),
+          )
+          if (bridgeLength <= 2 && bridgeOverlaps) {
+            unsafeError(
+              'overlapping-repeat',
+              'unbounded quantifiers with overlapping first sets are separated by characters they can consume',
+            )
+          }
         }
+        lastUnboundedRepeat = atom
+        betweenUnboundedRepeat = []
+      } else {
+        betweenUnboundedRepeat.push(atom)
       }
-      previousRepeat = atom
     }
 
     if (literalPrefix === null) continue

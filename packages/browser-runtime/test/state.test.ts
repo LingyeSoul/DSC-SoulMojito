@@ -27,6 +27,12 @@ describe('tavern state', () => {
   it('returns the defaults for a workspace without a settings file', async () => {
     expect(await readTavernState(await createContext(null))).toEqual(defaultTavernState())
     expect(defaultTavernState().worldInfo).toEqual(DEFAULT_WORLD_INFO_SETTINGS)
+    expect(defaultTavernState().allowPresetTemplates).toBe(false)
+  })
+
+  it('reads the preset template opt-in and keeps it off when absent', () => {
+    expect(decodeTavernState(encoder.encode('{"allowPresetTemplates":true}')).allowPresetTemplates).toBe(true)
+    expect(decodeTavernState(encoder.encode('{}')).allowPresetTemplates).toBe(false)
   })
 
   it('migrates the single world of older builds into the world list', () => {

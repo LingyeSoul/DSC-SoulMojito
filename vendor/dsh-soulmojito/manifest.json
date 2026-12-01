@@ -72,10 +72,10 @@
     "tavern-script": {
       "package.json": "cbf11e69395afb1e78e0a200e1b50f254cb435a507f8edbcaab0a0db240025f0",
       "src/index.ts": "74a5af1b012d4f5c396ebb5b581f105fe530e862714b7b961f2be9fe67705bc2",
-      "src/regex-safety.ts": "b9fdf059ade55363360b7b37304733371fdad04161411896c140458b6cc9932b",
+      "src/regex-safety.ts": "82a1c7ce049e9b1a1b8bf6d27fc1eb234fca7a220d870e3b2bd0a5090ab1b0dc",
       "src/regex.ts": "54d3db37df72aff30388e7aa8c31e33d1ad7dcf2873cd71696ed9f3164b9c9c9",
       "src/stscript.ts": "4f6d93feca60ab59c1c73e346bcb42e0e6a007505535c7984bad5ed5c4ba96d4",
-      "tests/regex.spec.ts": "13bc68fb5b4ec4f3a2ba56b4539be898563e45f3ba965f840acf262608da38ee",
+      "tests/regex.spec.ts": "a40a8c4e67549c0962a19ba6ba0df14bafe6608c74c9792521f42835950d081f",
       "tests/stscript.spec.ts": "a008c8cda3c809bb7cff1ce047485b63db100ea3e14285192f9a7bb4c9ba1aad",
       "tsconfig.json": "bb1b9c94168604df70b1688acbd7cff10de4f8a4e3f13f7f3b7de0dff5d5caa4"
     },

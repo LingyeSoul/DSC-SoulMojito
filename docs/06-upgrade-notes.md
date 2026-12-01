@@ -30,6 +30,7 @@ pnpm build:vendor
 
 - `tavern-format/src/preset.ts` + `tests/preset.spec.ts`：Gemini `model` 角色归一化为 `assistant`（`1b1f616`）。
 - `tavern-jsr/src/client.ts`：JSR 角色卡资产 API、snapshot readiness、variable write chain（`e8a754b`）。
+- `tavern-script/src/regex-safety.ts` + `tests/regex.spec.ts`：拒绝由单个字符桥接的两个重叠无界量词（`(a|b)*a(a|b)*b`）；manifest 中的 SHA-256 已更新。
 
 这些文件在 `sync-vendor.mjs` 后会被上游版本覆盖；升级时必须重新应用，否则会回退已交付能力。
 

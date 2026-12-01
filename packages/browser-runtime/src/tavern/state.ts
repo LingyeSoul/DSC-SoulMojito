@@ -55,6 +55,8 @@ export interface TavernState {
   readonly cardScriptsAutoRun: boolean
   /** Allow arbitrary HTTPS scripts/styles inside the sandboxed message frontend. */
   readonly frontendExternalResources: boolean
+  /** Execute EJS in preset prompt content; the v1 default is no execution. */
+  readonly allowPresetTemplates: boolean
   /** New chats start in the managed Agent mode. */
   readonly defaultAgentMode: boolean
   /** Managed-turn parameters, applied on every managed generation. */
@@ -109,6 +111,7 @@ export const defaultTavernState = (): TavernState => ({
   streamReplies: true,
   cardScriptsAutoRun: true,
   frontendExternalResources: false,
+  allowPresetTemplates: false,
   defaultAgentMode: false,
   agentMode: DEFAULT_AGENT_MODE_SETTINGS,
   regexScriptOwners: {},
@@ -390,6 +393,7 @@ export const decodeTavernState = (bytes: Uint8Array): TavernState => {
     streamReplies: readBoolean(parsed, 'streamReplies', true),
     cardScriptsAutoRun: readBoolean(parsed, 'cardScriptsAutoRun', true),
     frontendExternalResources: readBoolean(parsed, 'frontendExternalResources', false),
+    allowPresetTemplates: readBoolean(parsed, 'allowPresetTemplates', false),
     defaultAgentMode: readBoolean(parsed, 'defaultAgentMode', false),
     agentMode: readAgentMode(parsed),
     regexScriptOwners: readStringMap(parsed, 'regexScriptOwners'),
@@ -422,6 +426,7 @@ export const toTavernSettings = (state: TavernState): TavernSettings => ({
   streamReplies: state.streamReplies,
   cardScriptsAutoRun: state.cardScriptsAutoRun,
   frontendExternalResources: state.frontendExternalResources,
+  allowPresetTemplates: state.allowPresetTemplates,
   defaultAgentMode: state.defaultAgentMode,
   agentMode: state.agentMode,
 })
@@ -493,6 +498,7 @@ export const patchTavernState = async (
       cardScriptsAutoRun: patch.cardScriptsAutoRun ?? state.cardScriptsAutoRun,
       frontendExternalResources:
         patch.frontendExternalResources ?? state.frontendExternalResources,
+      allowPresetTemplates: patch.allowPresetTemplates ?? state.allowPresetTemplates,
       defaultAgentMode: patch.defaultAgentMode ?? state.defaultAgentMode,
       agentMode: patch.agentMode ?? state.agentMode,
       regexScriptOwners: state.regexScriptOwners,

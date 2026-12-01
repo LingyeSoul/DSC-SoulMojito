@@ -105,6 +105,8 @@ export interface TavernSettings {
   readonly cardScriptsAutoRun: boolean
   /** Allow scripts/styles from arbitrary HTTPS origins inside message frontends. */
   readonly frontendExternalResources: boolean
+  /** Execute EJS inside preset prompt content; off by default, like the v1 spec. */
+  readonly allowPresetTemplates: boolean
   /** New chats start in the managed Agent mode instead of the plain ST completion. */
   readonly defaultAgentMode: boolean
   /** Managed-turn parameters; used whenever a chat runs in that mode. */
@@ -128,6 +130,7 @@ export interface TavernSettingsPatch {
   readonly streamReplies?: boolean
   readonly cardScriptsAutoRun?: boolean
   readonly frontendExternalResources?: boolean
+  readonly allowPresetTemplates?: boolean
   readonly defaultAgentMode?: boolean
   readonly agentMode?: AgentModeSettings
 }

@@ -104,6 +104,7 @@ describe('regex safety gate (ReDoS mitigation)', () => {
     '(a|aa)+',
     '(?:a+){20}',
     '(a*a*)',
+    '(a|b)*a(a|b)*b',
   ])('rejects the known catastrophic shape %s', (findRegex) => {
     const script = parseRegexScript({ findRegex, replaceString: 'x' })
     const warnings: RegexScriptWarning[] = []

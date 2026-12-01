@@ -56,6 +56,7 @@ export const CardScriptsDialog = ({ name, displayName, onClose }: CardScriptsDia
       character: name,
       scriptId: running.id,
       scriptName: running.name,
+      mode: 'script',
       onFramePrefs: setFramePrefs,
     })
     bridgeRef.current = bridge
