@@ -23,11 +23,6 @@ export type TavernHandler = (
 
 export type TavernHandlerTable = Readonly<Partial<Record<TavernMethod, TavernHandler>>>
 
-/** Placeholder for a method whose implementation lands in a later step; it fails loudly. */
-export const notImplemented = (method: TavernMethod): TavernHandler => async () => {
-  throw new Error(`Tavern method "${method}" is not implemented`)
-}
-
 export interface StorageInfo {
   readonly usage: number | null
   readonly quota: number | null
