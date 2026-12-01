@@ -1,10 +1,48 @@
-import type { Catalog, Model, Provider } from '@opencode-ai/models'
 import type { ReasoningEffort } from '@dsc/contracts'
+import { isRecord } from '@dsc/contracts'
 import {
   DEFAULT_REASONING_OPTIONS,
   REASONING_EFFORTS,
   type ProviderModel,
 } from './provider.js'
+import { logWarn } from './log.js'
+import {
+  clearCatalogCache,
+  readCatalogCache,
+  touchCatalogCache,
+  writeCatalogCache,
+  type CachedModelCatalog,
+} from './modelCatalogCache.js'
+
+/** One reasoning control declared by a models.dev entry; budget-only entries stay inert here. */
+interface ReasoningOption {
+  readonly type: 'effort' | 'toggle' | 'budget_tokens'
+  readonly values?: readonly (string | null)[]
+}
+
+/** The subset of a models.dev model entry this app reads; extra fields are ignored. */
+interface Model {
+  readonly id: string
+  readonly name: string
+  readonly canonical_model_id?: string
+  readonly status?: string
+  readonly attachment: boolean
+  readonly reasoning: boolean
+  readonly reasoning_options?: readonly ReasoningOption[]
+  readonly modalities: { readonly input: readonly string[] }
+  readonly limit: { readonly context: number; readonly output: number }
+}
+
+/** The subset of a models.dev provider entry this app reads. */
+interface Provider {
+  readonly id: string
+  readonly api?: string
+  readonly models: Readonly<Record<string, Model>>
+}
+
+interface Catalog {
+  readonly providers: Readonly<Record<string, Provider>>
+}
 
 const MATCH_THRESHOLD = 60
 const UNKNOWN_SUPPORTS_REASONING = true
@@ -182,7 +220,7 @@ const reasoningOptionsOf = (model: Model): readonly ReasoningEffort[] => {
   for (const option of model.reasoning_options ?? []) {
     if (option.type === 'effort') {
       sawEffort = true
-      for (const value of option.values) {
+      for (const value of option.values ?? []) {
         const level = value === null ? 'off' : EFFORT_ALIASES[value]
         if (level !== undefined) {
           selected.add(level)
@@ -218,16 +256,245 @@ const capabilitiesOf = (
   }
 }
 
+const CATALOG_URL = 'https://models.dev/catalog.json?type=all'
+const CATALOG_ATTEMPTS = 2
+const CATALOG_RETRY_DELAY_MS = 750
+const CATALOG_TTL_MS = 24 * 60 * 60 * 1000
+
+const catalogError = (where: string, problem: string): Error =>
+  new Error(`models.dev catalog field ${where} ${problem}`)
+
+const requireRecord = (value: unknown, where: string): Record<string, unknown> => {
+  if (!isRecord(value)) {
+    throw catalogError(where, 'must be an object')
+  }
+  return value
+}
+
+const requireString = (record: Record<string, unknown>, field: string, where: string): string => {
+  const value = record[field]
+  if (typeof value !== 'string' || value === '') {
+    throw catalogError(`${where}.${field}`, 'must be a non-empty string')
+  }
+  return value
+}
+
+const requireBoolean = (record: Record<string, unknown>, field: string, where: string): boolean => {
+  const value = record[field]
+  if (typeof value !== 'boolean') {
+    throw catalogError(`${where}.${field}`, 'must be a boolean')
+  }
+  return value
+}
+
+const requireNumber = (record: Record<string, unknown>, field: string, where: string): number => {
+  const value = record[field]
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw catalogError(`${where}.${field}`, 'must be a finite number')
+  }
+  return value
+}
+
+const requireStringArray = (value: unknown, where: string): readonly string[] => {
+  if (!Array.isArray(value) || value.some((item) => typeof item !== 'string')) {
+    throw catalogError(where, 'must be a string array')
+  }
+  return value
+}
+
+const parseReasoningOptions = (value: unknown, where: string): readonly ReasoningOption[] => {
+  if (!Array.isArray(value)) {
+    throw catalogError(where, 'must be an array')
+  }
+  return value.map((entry, index) => {
+    const option = requireRecord(entry, `${where}[${index}]`)
+    const type = option['type']
+    if (type !== 'effort' && type !== 'toggle' && type !== 'budget_tokens') {
+      throw catalogError(`${where}[${index}].type`, 'must be effort, toggle or budget_tokens')
+    }
+    if (type !== 'effort') {
+      return { type }
+    }
+    const values = option['values']
+    if (!Array.isArray(values) || values.some((item) => item !== null && typeof item !== 'string')) {
+      throw catalogError(`${where}[${index}].values`, 'must be an array of strings or null')
+    }
+    return { type, values }
+  })
+}
+
+const parseModel = (value: unknown, where: string): Model => {
+  const record = requireRecord(value, where)
+  const modalities = requireRecord(record['modalities'], `${where}.modalities`)
+  const limit = requireRecord(record['limit'], `${where}.limit`)
+  const canonical = record['canonical_model_id']
+  const status = record['status']
+  const reasoningOptions = record['reasoning_options']
+  return {
+    id: requireString(record, 'id', where),
+    name: requireString(record, 'name', where),
+    attachment: requireBoolean(record, 'attachment', where),
+    reasoning: requireBoolean(record, 'reasoning', where),
+    modalities: { input: requireStringArray(modalities['input'], `${where}.modalities.input`) },
+    limit: {
+      context: requireNumber(limit, 'context', `${where}.limit`),
+      output: requireNumber(limit, 'output', `${where}.limit`),
+    },
+    ...(typeof canonical === 'string' ? { canonical_model_id: canonical } : {}),
+    ...(typeof status === 'string' ? { status } : {}),
+    ...(reasoningOptions === undefined
+      ? {}
+      : { reasoning_options: parseReasoningOptions(reasoningOptions, `${where}.reasoning_options`) }),
+  }
+}
+
+const parseProvider = (key: string, value: unknown): Provider => {
+  const where = `providers["${key}"]`
+  const record = requireRecord(value, where)
+  const modelsRecord = requireRecord(record['models'], `${where}.models`)
+  const models: Record<string, Model> = {}
+  for (const [modelKey, modelValue] of Object.entries(modelsRecord)) {
+    models[modelKey] = parseModel(modelValue, `${where}.models["${modelKey}"]`)
+  }
+  const api = record['api']
+  return {
+    id: requireString(record, 'id', where),
+    ...(typeof api === 'string' ? { api } : {}),
+    models,
+  }
+}
+
+const parseCatalog = (value: unknown): Catalog => {
+  const root = requireRecord(value, 'root')
+  const providersRecord = requireRecord(root['providers'], 'providers')
+  const providers: Record<string, Provider> = {}
+  for (const [key, provider] of Object.entries(providersRecord)) {
+    providers[key] = parseProvider(key, provider)
+  }
+  return { providers }
+}
+
+type CatalogFetch =
+  | { readonly notModified: true }
+  | { readonly notModified: false; readonly payload: string; readonly etag: string | null }
+
+const fetchCatalog = async (etag: string | null): Promise<CatalogFetch> => {
+  let lastError: unknown = null
+  for (let attempt = 1; attempt <= CATALOG_ATTEMPTS; attempt += 1) {
+    try {
+      const headers: Record<string, string> = { accept: 'application/json' }
+      if (etag !== null) {
+        headers['if-none-match'] = etag
+      }
+      const response = await fetch(CATALOG_URL, { headers })
+      if (response.status === 304) {
+        return { notModified: true }
+      }
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status} ${response.statusText}`)
+      }
+      return { notModified: false, payload: await response.text(), etag: response.headers.get('etag') }
+    } catch (error) {
+      lastError = error
+      if (attempt < CATALOG_ATTEMPTS) {
+        logWarn('model_catalog.fetch_retry', {
+          url: CATALOG_URL,
+          attempt,
+          error: error instanceof Error ? error.message : String(error),
+        })
+        const { promise, resolve } = Promise.withResolvers<void>()
+        setTimeout(resolve, CATALOG_RETRY_DELAY_MS)
+        await promise
+      }
+    }
+  }
+  throw new Error(
+    `Failed to load the models.dev catalog from ${CATALOG_URL}: ${lastError instanceof Error ? lastError.message : String(lastError)}`,
+    { cause: lastError }
+  )
+}
+
+let refreshPromise: Promise<Catalog> | null = null
+
+const refreshCatalog = (etag: string | null): Promise<Catalog> => {
+  if (refreshPromise !== null) {
+    return refreshPromise
+  }
+  refreshPromise = fetchCatalog(etag)
+    .then(async (result) => {
+      if (result.notModified) {
+        const cached = await readCatalogCache()
+        if (cached === null) {
+          throw new Error('models.dev returned 304 but no cached catalog exists')
+        }
+        await touchCatalogCache(Date.now())
+        return parseCatalog(JSON.parse(cached.payload))
+      }
+      const catalog = parseCatalog(JSON.parse(result.payload))
+      try {
+        await writeCatalogCache(result.payload, result.etag)
+      } catch (error) {
+        logWarn('model_catalog.cache_write_failed', {
+          url: CATALOG_URL,
+          error: error instanceof Error ? error.message : String(error),
+        })
+      }
+      return catalog
+    })
+    .finally(() => {
+      refreshPromise = null
+    })
+  return refreshPromise
+}
+
 let catalogPromise: Promise<Catalog> | null = null
 
-/** Loads the models.dev snapshot once; the data lives in its own async chunk. */
+/**
+ * Loads and validates the models.dev catalog. A persisted copy answers immediately;
+ * after 24 hours it is refreshed in the background while the cached copy keeps working.
+ */
 export const loadModelCatalog = (): Promise<Catalog> => {
-  if (catalogPromise === null) {
-    catalogPromise = import('@opencode-ai/models/snapshot').then(({ providers, models }) => ({
-      providers,
-      models,
-    }))
+  if (catalogPromise !== null) {
+    return catalogPromise
   }
+  catalogPromise = (async (): Promise<Catalog> => {
+    let cached: CachedModelCatalog | null = null
+    try {
+      cached = await readCatalogCache()
+    } catch (error) {
+      logWarn('model_catalog.cache_read_failed', {
+        error: error instanceof Error ? error.message : String(error),
+      })
+    }
+    if (cached !== null) {
+      try {
+        const catalog = parseCatalog(JSON.parse(cached.payload))
+        if (Date.now() - cached.fetchedAt >= CATALOG_TTL_MS) {
+          void refreshCatalog(cached.etag).catch((error: unknown) => {
+            logWarn('model_catalog.background_refresh_failed', {
+              error: error instanceof Error ? error.message : String(error),
+            })
+          })
+        }
+        return catalog
+      } catch (error) {
+        logWarn('model_catalog.cache_invalid', {
+          error: error instanceof Error ? error.message : String(error),
+        })
+        try {
+          await clearCatalogCache()
+        } catch (clearError) {
+          logWarn('model_catalog.cache_clear_failed', {
+            error: clearError instanceof Error ? clearError.message : String(clearError),
+          })
+        }
+      }
+    }
+    return refreshCatalog(null)
+  })().catch((error: unknown) => {
+    catalogPromise = null
+    throw error
+  })
   return catalogPromise
 }
 
