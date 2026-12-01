@@ -116,6 +116,7 @@ export const streamRuntime = async (
   }
   const stream = await runtime.streamFn(model, context, streamOptions)
   let streamed = ''
+  let streamedReasoning = ''
   for await (const event of stream) {
     if (options.signal.aborted) {
       throw new ChatGenerationAborted()
@@ -126,6 +127,7 @@ export const streamRuntime = async (
       continue
     }
     if (event.type === 'thinking_delta') {
+      streamedReasoning += event.delta
       options.onReasoning(event.delta)
       continue
     }
@@ -135,9 +137,11 @@ export const streamRuntime = async (
     if (event.type === 'done') {
       const usage = event.message.usage
       const reported = usage.input + usage.output + usage.cacheRead + usage.cacheWrite
+      // Some providers streamed the answer but end with a message whose content
+      // lost the text/reasoning blocks; keep the deltas instead of an empty reply.
       return {
-        text: textOf(event.message),
-        reasoning: reasoningOf(event.message),
+        text: textOf(event.message) || streamed,
+        reasoning: reasoningOf(event.message) || streamedReasoning,
         model: model.id,
         usage:
           reported === 0
@@ -155,7 +159,7 @@ export const streamRuntime = async (
   if (options.signal.aborted) {
     throw new ChatGenerationAborted()
   }
-  return { text: streamed, reasoning: '', model: model.id, usage: null }
+  return { text: streamed, reasoning: streamedReasoning, model: model.id, usage: null }
 }
 
 /** Streams one non-tool ST completion with the runtime of `provider` and returns the final assistant text. */

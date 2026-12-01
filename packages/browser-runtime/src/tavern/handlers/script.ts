@@ -16,7 +16,11 @@ import {
   rawObject,
   string,
 } from '../../protocol/decode.js'
+import { resolveChatPresetName } from '../chat-preset.js'
 import { readTavernState, updateTavernState } from '../state.js'
+import { toPresetSampler } from '../preset-format.js'
+import { readChat, readPreset } from '../store.js'
+import type { TavernContext } from '../store.js'
 import { renderChatTemplate } from '../../template/render.js'
 import { streamChatCompletion } from '../generate.js'
 import { abortScriptGeneration, registerScriptGeneration, releaseScriptGeneration } from '../script-generations.js'
@@ -112,19 +116,33 @@ const parseScriptMessages = (config: Readonly<Record<string, unknown>>): readonl
   ]
 }
 
+/** The active preset's response cap, or the workspace default when the preset sets none. */
+const presetMaxTokensFor = async (
+  ctx: TavernContext,
+  character: string,
+  chatId: string
+): Promise<number> => {
+  const state = await readTavernState(ctx)
+  const log = await readChat(ctx, character, chatId)
+  const presetName = resolveChatPresetName(log.header.chat_metadata, state.activePreset)
+  const preset = await readPreset(ctx, presetName)
+  return toPresetSampler(preset.sampler).maxResponseTokens ?? state.defaultResponseTokens
+}
+
 /** One card script generation; deltas become progress events for the bridge. */
 const runScriptGenerate = async (
   provider: AgentProvider,
   config: Readonly<Record<string, unknown>>,
   controller: AbortController,
-  onDelta: (delta: string) => void
+  onDelta: (delta: string) => void,
+  maxTokens: number
 ): Promise<string> => {
   const generated = await streamChatCompletion({
     provider,
     messages: parseScriptMessages(config),
     sampling: {
       temperature: provider.kind === 'openai-compatible' ? provider.temperature : null,
-      maxTokens: provider.kind === 'openai-compatible' ? provider.maxTokens : null,
+      maxTokens,
       topP: null,
       topK: null,
       minP: null,
@@ -141,8 +159,21 @@ const runScriptGenerate = async (
 export const scriptHandlers: TavernHandlerTable = {
   'template.render': async (ctx, params) =>
     renderChatTemplate(ctx, decode(params, templateSchema, 'template.render.params')),
-  'script.generate': async (_ctx, params, deps) => {
-    const { generationId, provider, config } = decode(params, generateSchema, 'script.generate.params')
+  'script.generate': async (ctx, params, deps) => {
+    const { generationId, provider, config, character, chatId } = decode(
+      params,
+      generateSchema,
+      'script.generate.params'
+    )
+    // An explicit card config wins; otherwise the active preset's response cap
+    // keeps the card's "anti-truncation" advice effective for script generation.
+    const explicitMaxTokens =
+      typeof config.max_tokens === 'number' && Number.isFinite(config.max_tokens)
+        ? config.max_tokens
+        : typeof config.max_response_length === 'number' && Number.isFinite(config.max_response_length)
+          ? config.max_response_length
+          : null
+    const maxTokens = explicitMaxTokens ?? (await presetMaxTokensFor(ctx, character, chatId))
     const controller = registerScriptGeneration(generationId)
     const post = (
       event: 'started' | 'delta' | 'done' | 'stopped' | 'error',
@@ -160,8 +191,12 @@ export const scriptHandlers: TavernHandlerTable = {
     }
     post('started', null, null)
     try {
-      const text = await runScriptGenerate(provider, config, controller, (delta) =>
-        post('delta', delta, null)
+      const text = await runScriptGenerate(
+        provider,
+        config,
+        controller,
+        (delta) => post('delta', delta, null),
+        maxTokens
       )
       post('done', text, null)
       return { text }
