@@ -74,10 +74,65 @@ const CARD = JSON.stringify({
   },
 })
 
+const INLINE_SCRIPT_CARD = JSON.stringify({
+  spec: 'chara_card_v2',
+  spec_version: '2.0',
+  data: {
+    name: 'E2E Inline Card Script',
+    description: '',
+    personality: '',
+    scenario: '',
+    first_mes:
+      '<body><div id="inline-probe">pending</div>' +
+      '<script>$("#inline-probe").text("jquery-ready")</script></body>',
+    alternate_greetings: [],
+    mes_example: '',
+    creator_notes: '',
+    system_prompt: '',
+    post_history_instructions: '',
+    tags: ['e2e'],
+    creator: 'e2e',
+    character_version: '1',
+    extensions: {},
+  },
+})
+
 test.skip(
   ({ browserName }) => browserName === 'webkit',
   'Playwright WebKit has no working OPFS (microsoft/playwright#18235)'
 )
+
+test('an inline card script runs after the deferred helper libraries', async ({ page }) => {
+  await page.route('https://cdn.jsdelivr.net/**', (route) => {
+    if (route.request().url().includes('/jquery@')) {
+      return route.fulfill({
+        contentType: 'application/javascript',
+        body:
+          'window.$ = window.jQuery = function (selector) {' +
+          ' var element = document.querySelector(selector);' +
+          ' return { text: function (value) { element.textContent = value } };' +
+          '}',
+      })
+    }
+    return route.fulfill({ contentType: 'application/javascript', body: '' })
+  })
+  await page.route('https://cdnjs.cloudflare.com/**', (route) =>
+    route.fulfill({ contentType: 'text/css', body: '' })
+  )
+  await page.goto('/')
+  await testId(page, 'import-character-primary-input').setInputFiles({
+    name: 'e2e-inline-card-script.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(INLINE_SCRIPT_CARD),
+  })
+  await expect(testId(page, 'greeting-0')).toBeVisible()
+  await testId(page, 'greeting-0').click()
+
+  const frame = testId(page, 'message-0').getByTestId('frontend-frame')
+  await expect(frame).toBeVisible({ timeout: 30_000 })
+  const inner = testId(page, 'message-0').frameLocator('[data-testid="frontend-frame"]')
+  await expect(inner.locator('#inline-probe')).toHaveText('jquery-ready')
+})
 
 test('enabled card scripts auto-run inside the message frontend', async ({ page }) => {
   await page.route('https://cdn.jsdelivr.net/**', (route) =>

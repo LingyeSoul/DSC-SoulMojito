@@ -26,8 +26,128 @@ const BACKGROUND_CSS_VAR = '--dt-host-background'
 const VIEWPORT_UNIT_PATTERN = /(?<![-\w])100(?:d|s|l)?vh(?![\w-])/gi
 const VIEWPORT_VAR_REFERENCE = `var(${VIEWPORT_CSS_VAR}, 100vh)`
 
+/**
+ * Helper libraries are external and may be slow or unreachable; a classic
+ * script in the head would block the iframe parser before `<body>` exists.
+ * `defer` keeps the document paintable and still runs helpers before the
+ * inline module scripts in document order.
+ */
+export const deferredHelperLibraryTags = (): string =>
+  helperLibraryTags().replace(/<script src=/g, '<script defer src=')
+
+/** Script types the browser executes as a classic script. */
+const CLASSIC_SCRIPT_TYPES: Readonly<Record<string, true>> = {
+  '': true,
+  'text/javascript': true,
+  'application/javascript': true,
+  'text/ecmascript': true,
+  'application/ecmascript': true,
+}
+
+const scriptTypeOf = (attributes: string): string => {
+  const match = /\btype\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(attributes)
+  const type = (match?.[1] ?? match?.[2] ?? match?.[3] ?? '').trim().toLowerCase()
+  // A charset parameter does not change the MIME type the browser executes.
+  return type.split(';')[0]?.trim() ?? ''
+}
+
+interface DeferredCardScripts {
+  readonly html: string
+  readonly inline: readonly string[]
+}
+
+/**
+ * A card document usually runs inline classic scripts during parsing. Helper
+ * libraries are deferred so a slow CDN cannot block `<body>`, which means a
+ * card script in the body would run before jQuery (or any other helper) exists.
+ * Pull those scripts out and replay them after the deferred helpers finish:
+ * external scripts are marked `defer` and inline code is queued for execution
+ * once the helpers settle and parsing ends, preserving source order among the
+ * queued snippets.
+ */
+const deferCardScripts = (html: string): DeferredCardScripts => {
+  const inline: string[] = []
+  const rewritten = html.replace(
+    // Comments and inert containers keep their scripts verbatim; only scripts
+    // the browser would execute take part in the deferral.
+    /<!--[\s\S]*?-->|<template\b[\s\S]*?<\/template\s*>|<noscript\b[\s\S]*?<\/noscript\s*>|<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi,
+    (whole, rawAttributes: string | undefined, body: string | undefined) => {
+      if (whole.slice(0, 7).toLowerCase() !== '<script') {
+        return whole
+      }
+      const attributes = rawAttributes ?? ''
+      if (CLASSIC_SCRIPT_TYPES[scriptTypeOf(attributes)] !== true) {
+        return whole
+      }
+      // `nomodule` is the legacy-browser fallback; modern browsers ignore it.
+      if (/\bnomodule\b/i.test(attributes)) {
+        return whole
+      }
+      if (/\bsrc\s*=/i.test(attributes)) {
+        return /\b(?:async|defer)\b/i.test(attributes)
+          ? whole
+          : `<script${attributes} defer>${body ?? ''}</script>`
+      }
+      inline.push(body ?? '')
+      return ''
+    }
+  )
+  return { html: rewritten, inline }
+}
+
+const DEFERRED_SCRIPTS_ATTRIBUTE = 'data-dsh-deferred-scripts'
+
+const serializeDeferredScripts = (codes: readonly string[]): string =>
+  JSON.stringify(codes)
+    .replace(/</g, '\\u003c')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029')
+
+export const deferredScriptQueueTag = (codes: readonly string[]): string =>
+  codes.length === 0
+    ? ''
+    : `<script type="application/json" ${DEFERRED_SCRIPTS_ATTRIBUTE}>${serializeDeferredScripts(codes)}</script>`
+
+export const deferredScriptRunnerTag = (): string =>
+  `<script>(function () {
+  var source = document.querySelector('script[${DEFERRED_SCRIPTS_ATTRIBUTE}]');
+  if (source === null) { return; }
+  var codes;
+  try { codes = JSON.parse(source.textContent || '[]'); }
+  catch (error) { console.error('[TavernHelper] deferred card scripts are unreadable', error); return; }
+  // Deferred helpers execute in document order before DOMContentLoaded. Wait
+  // for the ones in head plus the end of parsing, but not for card modules:
+  // a slow MVU import must not delay the card's own composer script.
+  var helpers = Array.prototype.slice.call(document.querySelectorAll('head script[src][defer]:not([async])'));
+  var pending = helpers.length;
+  var parsed = document.readyState !== 'loading';
+  var ran = false;
+  var run = function () {
+    if (ran || !parsed || pending > 0) { return; }
+    ran = true;
+    for (var index = 0; index < codes.length; index += 1) {
+      var script = document.createElement('script');
+      script.textContent = codes[index];
+      document.body.appendChild(script);
+    }
+  };
+  var settle = function () { pending -= 1; run(); };
+  for (var index = 0; index < helpers.length; index += 1) {
+    helpers[index].addEventListener('load', settle, { once: true });
+    helpers[index].addEventListener('error', settle, { once: true });
+  }
+  if (pending === 0) { run(); }
+  if (!parsed) {
+    document.addEventListener('readystatechange', function () {
+      if (document.readyState !== 'loading') { parsed = true; run(); }
+    });
+  }
+})();</script>`
+
 const RESOURCE_SOURCES = [
-  'https://cdn.jsdelivr.net',
+  // Every jsDelivr mirror serves the same content; cards commonly import from
+  // testingcf/fastly (the China mirrors) instead of cdn.
+  'https://*.jsdelivr.net',
   'https://unpkg.com',
   'https://esm.sh',
   'https://cdnjs.cloudflare.com',
@@ -36,6 +156,9 @@ const RESOURCE_SOURCES = [
 
 /** Google Fonts serves the stylesheet from googleapis and the files from gstatic. */
 const FIXED_STYLE_SOURCES = `${RESOURCE_SOURCES} https://fonts.googleapis.com`
+
+/** Card frontends commonly host portraits in their author's GitHub repository. */
+const IMAGE_SOURCES = `${RESOURCE_SOURCES} https://raw.githubusercontent.com`
 
 /**
  * The default policy pins scripts/styles/connections to the bundled CDNs (plus
@@ -55,7 +178,7 @@ const contentSecurityPolicy = (externalResources: boolean): string =>
       : `style-src 'unsafe-inline' ${FIXED_STYLE_SOURCES}`,
     externalResources
       ? 'img-src data: blob: https:'
-      : `img-src data: blob: ${RESOURCE_SOURCES}`,
+      : `img-src data: blob: ${IMAGE_SOURCES}`,
     externalResources
       ? 'font-src data: blob: https:'
       : `font-src data: blob: ${RESOURCE_SOURCES} https://fonts.gstatic.com`,
@@ -409,7 +532,8 @@ const buildDocument = (
     .replace(/\bwindow\.(?:parent|top)\b/g, 'window.__dshTavernHost')
     .replace(/\b(?:window\.)?localStorage\b/g, 'window.__dshTavernStorage')
     .replace(/\b(?:window\.)?sessionStorage\b/g, 'window.__dshTavernSessionStorage')
-  const source = rewriteViewportUnits(frontendWithCardScripts(compatible, scripts))
+  const deferredScripts = deferCardScripts(frontendWithCardScripts(compatible, scripts))
+  const source = rewriteViewportUnits(deferredScripts.html)
   const background = normalizeBackground(hostBackground) || '#ffffff'
   const reset = `<style>:root{${BACKGROUND_CSS_VAR}:${background};}html{background:var(${BACKGROUND_CSS_VAR})}body{margin:0!important;padding:0;max-width:100%;background:transparent;}*,*::before,*::after{box-sizing:border-box;}</style>`
   const canvas = `<style>html{background:var(${BACKGROUND_CSS_VAR})!important;}</style>`
@@ -420,27 +544,30 @@ const buildDocument = (
     { localStorage: localStorageIframeSource(), indexedDb: indexedDbIframeSource() },
     null
   )
-  const head = `${cspMeta(externalResources)}<script>${frontendUnloadCompatScript()}</script><script>${frontendFormCompatScript()}</script>${reset}<script>${frontendViewportScript()}</script><script>${frontendThemeScript()}</script>${helperLibraryTags()}<script>${prelude}</script><script>${buildTemplateEvaluatorScript(token)}</script>`
+  const queue = deferredScriptQueueTag(deferredScripts.inline)
+  const runner = deferredScripts.inline.length === 0 ? '' : deferredScriptRunnerTag()
+  const head = `${cspMeta(externalResources)}<script>${frontendUnloadCompatScript()}</script><script>${frontendFormCompatScript()}</script>${reset}<script>${frontendViewportScript()}</script><script>${frontendThemeScript()}</script>${deferredHelperLibraryTags()}${queue}<script>${prelude}</script><script>${buildTemplateEvaluatorScript(token)}</script>`
   const reporter = `<script>${frontendHeightReporter(token)}</script>`
+  const tail = `${canvas}${runner}${reporter}`
   if (HEAD_OPEN.test(source)) {
     const withHead = source.replace(HEAD_OPEN, (tag) => `${tag}${head}`)
     return (
-      insertBeforeLast(withHead, BODY_CLOSE, `${canvas}${reporter}`) ??
-      insertBeforeLast(withHead, HTML_CLOSE, `${canvas}${reporter}`) ??
-      `${withHead}${canvas}${reporter}`
+      insertBeforeLast(withHead, BODY_CLOSE, tail) ??
+      insertBeforeLast(withHead, HTML_CLOSE, tail) ??
+      `${withHead}${tail}`
     )
   }
   if (HTML_OPEN.test(source)) {
     const withHead = source.replace(HTML_OPEN, (tag) => `${tag}<head>${head}</head>`)
     return (
-      insertBeforeLast(withHead, BODY_CLOSE, `${canvas}${reporter}`) ??
-      insertBeforeLast(withHead, HTML_CLOSE, `${canvas}${reporter}`) ??
-      `${withHead}${canvas}${reporter}`
+      insertBeforeLast(withHead, BODY_CLOSE, tail) ??
+      insertBeforeLast(withHead, HTML_CLOSE, tail) ??
+      `${withHead}${tail}`
     )
   }
   const headContent = HEAD_BLOCK.exec(source)?.[1] ?? ''
   const bodyContent = BODY_BLOCK.exec(source)?.[1] ?? source.replace(HEAD_BLOCK, '')
-  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head}${headContent}</head><body>${bodyContent}${canvas}${reporter}</body></html>`
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head}${headContent}</head><body>${bodyContent}${tail}</body></html>`
 }
 
 /** Assemble every detected document; the script host receives the shared script blocks. */

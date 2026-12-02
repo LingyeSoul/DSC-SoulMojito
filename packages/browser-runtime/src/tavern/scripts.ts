@@ -1,7 +1,14 @@
 import type { CharacterCardIR } from '@dsh-soulmojito/format'
-import { buildIframeScript, helperLibraryTags } from '@dsh-soulmojito/jsr/client'
+import { buildIframeScript } from '@dsh-soulmojito/jsr/client'
 import type { CharacterScriptsView, CharacterScriptView } from '@dsc/contracts'
-import { cspMeta, localStorageIframeSource, serializeFrontendStorageSeed } from './frontend.js'
+import {
+  cspMeta,
+  deferredHelperLibraryTags,
+  deferredScriptQueueTag,
+  deferredScriptRunnerTag,
+  localStorageIframeSource,
+  serializeFrontendStorageSeed,
+} from './frontend.js'
 import { indexedDbIframeSource } from './frontend-idb.js'
 import { buildTemplateEvaluatorScript } from '../template/evaluator.js'
 
@@ -72,6 +79,14 @@ export const collectCardScripts = (
   return { world, scripts: walk(nodes, includeDisabled) }
 }
 
+/**
+ * Static `import`/`export` syntax only parses in a module script; JSR runs every
+ * card script as a module, so a script that declares one must not fall back to
+ * a classic script. Dynamic `import()` stays classic-compatible.
+ */
+const NEEDS_MODULE_SCRIPT =
+  /(?:^|[\n;}])\s*(?:import\s+(?:['"{*]|[\w$]+\s*(?:,|\bfrom\b))|import\s*\.\s*meta\b|export\s+(?:default\b|const\b|let\b|var\b|function\b|class\b|async\b|\{|\*))/m
+
 /** Builds a sandboxed srcdoc document for one JSR card script. */
 export const buildCardScriptDocument = (
   script: CharacterScriptView,
@@ -86,10 +101,11 @@ export const buildCardScriptDocument = (
     { scriptId: script.id, scriptName: script.name, scriptInfo: script.info }
   )
   const body = script.content.replace(/<\/script/gi, '<\\/script')
+  const classic = `${deferredScriptQueueTag([body])}${deferredScriptRunnerTag()}`
   return `<!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${cspMeta(false)}${helperLibraryTags()}</head>
-<body><script>${prelude}</script><script>${buildTemplateEvaluatorScript(token)}</script><script>if (window.EjsTemplate) { window.EjsTemplate.getFeatures = function () { return { enabled: true, generate_enabled: true, generate_loader_enabled: false, inject_loader_enabled: false, render_enabled: true, render_loader_enabled: false, code_blocks_enabled: true, raw_message_evaluation_enabled: false, filter_message_enabled: false, depth_limit: 0, autosave_enabled: false, preload_worldinfo_enabled: false, with_context_disabled: true, debug_enabled: false, invert_enabled: false, compile_workers: false, sandbox: true }; }; }</script><script>${body}</script></body>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${cspMeta(false)}${deferredHelperLibraryTags()}</head>
+<body><script>${prelude}</script><script>${buildTemplateEvaluatorScript(token)}</script><script>if (window.EjsTemplate) { window.EjsTemplate.getFeatures = function () { return { enabled: true, generate_enabled: true, generate_loader_enabled: false, inject_loader_enabled: false, render_enabled: true, render_loader_enabled: false, code_blocks_enabled: true, raw_message_evaluation_enabled: false, filter_message_enabled: false, depth_limit: 0, autosave_enabled: false, preload_worldinfo_enabled: false, with_context_disabled: true, debug_enabled: false, invert_enabled: false, compile_workers: false, sandbox: true }; }; }</script>${NEEDS_MODULE_SCRIPT.test(script.content) ? `<script type="module">${body}</script>` : classic}</body>
 </html>`
 }
 

@@ -23,8 +23,11 @@ describe('frontend documents', () => {
 
     expect(host).toContain('Content-Security-Policy')
     expect(host).toContain('https://fonts.googleapis.com')
+    // Helper CDNs must not hold the iframe parser before <body> exists.
+    expect(host).toContain('<script defer src="https://cdn.jsdelivr.net')
+    expect(host).not.toContain('<script src="https://cdn.jsdelivr.net')
     expect(host).toContain(
-      "script-src 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net"
+      "script-src 'unsafe-inline' 'unsafe-eval' https://*.jsdelivr.net"
     )
     expect(host).toContain('__dshTavernStorage')
     expect(host).toContain('indexedDB')
@@ -41,6 +44,57 @@ describe('frontend documents', () => {
     expect(plain).toContain('__dshTavernStorage')
     expect(plain).not.toContain('auto-probe')
     expect(plain).not.toContain('document.title = "probe"')
+  })
+
+  it('replays classic card scripts after the deferred helpers run', () => {
+    const [html] = buildFrontendDocuments({
+      token: 'nbtmc-card-scripts',
+      messageId: 0,
+      documents: [
+        document(
+          "<body><script>$('body').load('https://example.com/frontend.html')</script>" +
+            '<script type="text/javascript; charset=utf-8">window.__charset = true</script>' +
+            '<!-- <script>window.__commented = true</script> -->' +
+            '<script nomodule>window.__legacy = true</script>' +
+            '<script type="module">import probe from "https://example.com/probe.js"</script>' +
+            '<script type="application/json">{"keep":true}</script></body>'
+        ),
+      ],
+      scripts: [],
+      scriptHostIndex: -1,
+      storageSeed: {},
+      externalResources: false,
+      hostBackground: '#ffffff',
+    })
+
+    // The inline classic script no longer runs while the parser is still
+    // waiting for jQuery; it is queued and replayed at DOMContentLoaded.
+    expect(html).not.toContain("<script>$('body')")
+    expect(html).toContain('data-dsh-deferred-scripts')
+    expect(html).toContain('readystatechange')
+    expect(html).toContain("$('body').load")
+    // A charset parameter still describes a classic script.
+    expect(html).toContain('window.__charset = true')
+    // Comments, legacy-browser fallbacks, modules and data blocks stay inert.
+    expect(html).toContain('<!-- <script>window.__commented = true</script> -->')
+    expect(html).toContain('<script nomodule>window.__legacy = true</script>')
+    expect(html).toContain('type="module"')
+    expect(html).toContain('type="application/json"')
+  })
+
+  it('defers card-owned classic external scripts as well', () => {
+    const [html] = buildFrontendDocuments({
+      token: 'nbtmc-card-external',
+      messageId: 0,
+      documents: [document('<body><script src="https://example.com/card.js"></script></body>')],
+      scripts: [],
+      scriptHostIndex: -1,
+      storageSeed: {},
+      externalResources: false,
+      hostBackground: '#ffffff',
+    })
+
+    expect(html).toContain('<script src="https://example.com/card.js" defer>')
   })
 
   it('opens scripts and styles to any HTTPS source when external resources are enabled', () => {

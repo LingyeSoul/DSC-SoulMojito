@@ -66,5 +66,25 @@ describe('card scripts', () => {
     expect(html).toContain('soulmojito:ejs')
     expect(html).toContain('__dshTavernStorage')
     expect(html).toContain('storage.set')
+    expect(html).toContain('<script defer src="https://cdn.jsdelivr.net')
+    // A classic card script still needs the deferred helper globals.
+    expect(html).not.toContain('<script>console.log(1)</script>')
+    expect(html).toContain('data-dsh-deferred-scripts')
+    expect(html).toContain('readystatechange')
+    expect(html).toContain('console.log(1)')
+  })
+
+  it('runs static import and export syntax as a module script', () => {
+    const content = [
+      "import { registerMvuSchema } from 'https://testingcf.jsdelivr.net/example.js'",
+      'export const Schema = registerMvuSchema({})',
+    ].join('\n')
+    const html = buildCardScriptDocument(
+      { id: 'module-probe', name: 'Module probe', content, info: '', enabled: true },
+      'token-module',
+      {}
+    )
+    expect(html).toContain('<script type="module">')
+    expect(html).toContain(content)
   })
 })
