@@ -17,6 +17,7 @@ import Ellipsis from 'lucide-react/icons/ellipsis'
 import Eye from 'lucide-react/icons/eye'
 import EyeOff from 'lucide-react/icons/eye-off'
 import Filter from 'lucide-react/icons/filter'
+import Gauge from 'lucide-react/icons/gauge'
 import Globe from 'lucide-react/icons/globe'
 import Heart from 'lucide-react/icons/heart'
 import Image from 'lucide-react/icons/image'
@@ -92,6 +93,7 @@ export const IconStar16 = lucideIcon(Star, 16)
 export const IconStarFill16 = filledLucideIcon(Star, 16)
 export const IconHeart16 = lucideIcon(Heart, 16)
 export const IconHeartFill16 = filledLucideIcon(Heart, 16)
+export const IconGauge16 = lucideIcon(Gauge, 16)
 export const IconGrid16 = lucideIcon(LayoutGrid, 16)
 export const IconList16 = lucideIcon(List, 16)
 export const IconWand16 = lucideIcon(WandSparkles, 16)

@@ -27,6 +27,7 @@ import { createChatFrom, mutateChatLog, selectSwipe } from '../chat-actions.js'
 import { withChatVariables } from '../chat-variables.js'
 import { cardDeclaresMvu, seedMvuVariables } from '../mvu.js'
 import { renderSandboxedTemplate } from '../../template/runtime.js'
+import { statusTemplateInputOf } from '../../template/status.js'
 import {
   branchLatestChat,
   checkpointChat,
@@ -371,27 +372,18 @@ export const chatHandlers: TavernHandlerTable = {
     const log = await readChat(ctx, character, chatId)
     const state = await readTavernState(ctx)
     const stored = isRecord(log.header.chat_metadata['variables'])
-      ? structuredClone(log.header.chat_metadata['variables'])
+      ? log.header.chat_metadata['variables']
       : {}
-    Reflect.deleteProperty(stored, '$schema')
-    Reflect.deleteProperty(stored, '$rules')
     try {
       const rendered = await renderSandboxedTemplate({
         code: template,
         where: 'status template',
-        values: {
-          char: card.data.name,
-          user: state.userName,
-          character: card.data,
-          status: stored['status'] ?? stored['stat_data'] ?? {},
-          stat_data: stored['stat_data'] ?? {},
-        },
-        variables: stored,
-        globalVariables: isRecord(state.scriptGlobals) ? state.scriptGlobals : {},
-        worlds: [],
-        presets: [],
-        character: card.data,
-        characterName: card.data.name,
+        ...statusTemplateInputOf(
+          card.data,
+          state.userName,
+          stored,
+          isRecord(state.scriptGlobals) ? state.scriptGlobals : {}
+        ),
         allowWrites: false,
       })
       return { html: rendered.text, error: null }

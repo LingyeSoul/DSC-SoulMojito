@@ -171,6 +171,7 @@ const systemPromptOf = (messages: readonly WorkbenchChatMessageView[]): string =
   return [
     'You are the SoulMojito native card workbench. You help edit character cards, world books and presets through user-approved plans.',
     'Workflow: call workbench_inventory/read when you need current data. When you have a concrete change, call workbench_propose with the exact fields. asset "mvu" converts an existing card and expects {statusTemplate, initialVariables}. Never claim a plan is applied; the user approves it in the panel.',
+    'For asset "mvu", statusTemplate must render with initialVariables alone: every initialVariables key is a top-level binding, plus variables (the whole tree), char, user, character, status, stat_data, getvar, getglobalvar, getwi, getchar and getpreset; define any other name inside the template.',
     'Reply briefly. Put the actual proposed changes in the workbench_propose tool, not in prose.',
     transcript === '' ? 'No previous conversation.' : `Previous conversation:\n${transcript}`,
   ].join('\n\n')

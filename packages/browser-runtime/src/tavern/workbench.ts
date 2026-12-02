@@ -18,6 +18,8 @@ import type { CharacterCardIR } from '@dsh-soulmojito/format'
 import { characterAvatarRevision, createCharacterCard, replaceCharacterCard, updateCharacterCard } from './characters.js'
 import { saveOriginalSnapshot } from './originals.js'
 import { streamChatCompletion } from './generate.js'
+import { renderSandboxedTemplate } from '../template/runtime.js'
+import { statusTemplateInputOf } from '../template/status.js'
 import type { SamplingConfig } from './prompt.js'
 import {
   ensureDir,
@@ -143,7 +145,8 @@ const planPrompt = (
     return [
       'You convert a SillyTavern character card to the MVU pattern. Return ONLY a JSON object.',
       'Shape: {"statusTemplate":"EJS source rendered against chat variables","initialVariables":{"stat_data":{"...":"..."},"$schema":{},"$rules":[]}}',
-      'statusTemplate is required, non-empty, at most 16000 characters, and should render a fixed status panel from getvar(\'stat_data\'). initialVariables is a plain JSON object seeded into every new chat; include stat_data and, when useful, $schema/$rules. Do not rewrite the card prose; only propose the extension payload.',
+      'statusTemplate is required, non-empty, at most 16000 characters, and must render with initialVariables alone. Every initialVariables key is a top-level binding, alongside variables (the whole tree), char, user, character, status, stat_data, getvar(key), getglobalvar(key), getwi(title, book), getchar(name) and getpreset(name); define any other identifier inside the template. Example: \'<% const stat = getvar("stat_data") || {}; %><div>HP: <%= stat.hp ?? 0 %></div>\'.',
+      'initialVariables is a plain JSON object seeded into every new chat; include stat_data and, when useful, $schema/$rules. Do not rewrite the card prose; only propose the extension payload.',
       existing === null ? 'No card was provided.' : `Existing card:\n${JSON.stringify(existing, null, 2).slice(0, 16_000)}`,
       `User instruction:\n${instructions}`,
     ].join('\n\n')
@@ -301,6 +304,39 @@ const normalizeFields = (
   return fields
 }
 
+const initialVariablesOf = (card: CharacterCardIR): Readonly<Record<string, unknown>> => {
+  const agentTavern = card.data.extensions['agentTavern']
+  return isRecord(agentTavern) && isRecord(agentTavern['initialVariables'])
+    ? agentTavern['initialVariables']
+    : {}
+}
+
+/** A plan is only storable when the status panel can actually render it. */
+const validateStatusTemplate = async (
+  ctx: TavernContext,
+  template: string,
+  card: CharacterCardIR,
+  variables: Readonly<Record<string, unknown>>
+): Promise<void> => {
+  const state = await readTavernState(ctx)
+  try {
+    await renderSandboxedTemplate({
+      code: template,
+      where: 'MVU statusTemplate',
+      ...statusTemplateInputOf(
+        card.data,
+        state.userName,
+        variables,
+        isRecord(state.scriptGlobals) ? state.scriptGlobals : {}
+      ),
+      allowWrites: false,
+    })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    throw new Error(`MVU statusTemplate failed to render: ${message}`, { cause: error })
+  }
+}
+
 const diffOf = (
   existing: unknown | null,
   fields: Readonly<Record<string, unknown>>
@@ -373,6 +409,20 @@ export const storeWorkbenchPlan = async (
 ): Promise<WorkbenchPlanView> => {
   const existing = character === null ? null : await existingAssetOf(ctx, asset, character)
   const fields = normalizeFields(asset, rawFields, existing)
+  if (asset === 'mvu') {
+    const template = fields['statusTemplate']
+    if (typeof template !== 'string') {
+      throw new Error('MVU plan "statusTemplate" must be a non-empty string')
+    }
+    if (!isRecord(existing)) {
+      throw new Error('MVU conversion requires an existing character card')
+    }
+    const card = decodeCharacterCard(existing)
+    const variables = isRecord(fields['initialVariables'])
+      ? fields['initialVariables']
+      : initialVariablesOf(card)
+    await validateStatusTemplate(ctx, template, card, variables)
+  }
   const plan: WorkbenchPlanView = {
     id: crypto.randomUUID(),
     asset,
@@ -460,6 +510,12 @@ export const applyWorkbenchPlan = async (
       throw new Error('MVU conversion initialVariables exceeds the 64KB serialized limit')
     }
     const file = await readCharacter(ctx, plan.character)
+    await validateStatusTemplate(
+      ctx,
+      template,
+      file.card,
+      isRecord(variables) ? variables : initialVariablesOf(file.card)
+    )
     await saveOriginalSnapshot(ctx, plan.character, file.card)
     const raw = structuredClone(encodeCharacterCardJson(file.card)) as Record<string, unknown>
     const data = isRecord(raw['data']) ? { ...raw['data'] } : {}

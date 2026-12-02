@@ -11,6 +11,7 @@ import { parseCandidates } from '../src/tavern/candidates.js'
 import { decodeTavernState } from '../src/tavern/state.js'
 import { detectCanonConflicts, parseWriterOutput, searchNovelBody, searchNovelLibrary } from '../src/tavern/novel.js'
 import { ensureDir } from '../src/tavern/store.js'
+import { storeWorkbenchPlan } from '../src/tavern/workbench.js'
 
 const CHARACTER = 'Fixture Hero'
 const ENCODER = new TextEncoder()
@@ -384,6 +385,86 @@ describe('P1 script play and workbench', () => {
     })
     const status = await harness.rpc('chat.status', { character: CHARACTER, chatId: chat.chatId })
     expect(status).toEqual({ html: '10·10', error: null })
+  })
+
+  it('refuses to apply a stored MVU plan whose status template cannot render', async () => {
+    const { harness } = await setup()
+    await ensureDir(harness.context.fs, 'dsc/workbench')
+    await harness.context.writer.write(
+      'dsc/workbench/plans.json',
+      ENCODER.encode(
+        JSON.stringify({
+          version: 1,
+          plans: [
+            {
+              id: 'broken-mvu-plan',
+              asset: 'mvu',
+              action: 'update',
+              character: CHARACTER,
+              name: CHARACTER,
+              instructions: 'Convert the fixture card.',
+              createdAt: new Date().toISOString(),
+              fields: {
+                statusTemplate: '<%= current.hp %>',
+                initialVariables: { stat_data: { hp: 10 } },
+              },
+              changes: [],
+            },
+          ],
+        })
+      )
+    )
+    await expect(harness.rpc('workbench.apply', { id: 'broken-mvu-plan' })).rejects.toThrow(
+      'current is not defined'
+    )
+    const raw = await harness.rpc('character.raw', { name: CHARACTER })
+    expect(JSON.stringify(raw.json)).not.toContain('current.hp')
+    const plans = await harness.rpc('workbench.plans', null)
+    expect(plans.map((plan) => plan.id)).toEqual(['broken-mvu-plan'])
+  })
+
+  it('stores an MVU plan whose status template renders from initial variables', async () => {
+    const { harness } = await setup()
+    const plan = await storeWorkbenchPlan(harness.context, 'mvu', CHARACTER, 'Convert the fixture card.', {
+      statusTemplate: '<% const current = getvar("stat_data") || {}; %><%= current.hp %>',
+      initialVariables: { stat_data: { hp: 10 } },
+    })
+    expect(plan.fields.statusTemplate).toContain('const current')
+    expect((await harness.rpc('workbench.plans', null)).map((entry) => entry.id)).toEqual([plan.id])
+  })
+
+  it('renders status templates over top-level chat variables', async () => {
+    const { harness } = await setup()
+    const plan = await storeWorkbenchPlan(harness.context, 'mvu', CHARACTER, 'Convert the fixture card.', {
+      statusTemplate:
+        '<%= status.hp %>|<%= current.place %>|<%= 阶段.天数 %>|<%= 指令.当前 %>|<%= variables.current.place %>',
+      initialVariables: {
+        status: { hp: 80 },
+        current: { place: 'Lobby' },
+        阶段: { 天数: 1 },
+        指令: { 当前: 'Standby' },
+      },
+    })
+    await harness.rpc('workbench.apply', { id: plan.id })
+    const chat = await harness.rpc('chat.create', {
+      character: CHARACTER,
+      greetingIndex: 0,
+      preset: DEFAULT_PRESET_NAME,
+      worlds: [],
+    })
+    const status = await harness.rpc('chat.status', { character: CHARACTER, chatId: chat.chatId })
+    expect(status).toEqual({ html: '80|Lobby|1|Standby|Lobby', error: null })
+  })
+
+  it('rejects an MVU plan whose status template references an undeclared name', async () => {
+    const { harness } = await setup()
+    await expect(
+      storeWorkbenchPlan(harness.context, 'mvu', CHARACTER, 'Convert the fixture card.', {
+        statusTemplate: '<%= current.hp %>',
+        initialVariables: { stat_data: { hp: 10 } },
+      })
+    ).rejects.toThrow('current is not defined')
+    expect(await harness.rpc('workbench.plans', null)).toEqual([])
   })
 
   it('runs and persists a native workbench Agent conversation', async () => {
