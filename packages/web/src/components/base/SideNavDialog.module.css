@@ -69,7 +69,7 @@
   padding: var(--mo-space-2);
 }
 
-.mobileJump {
+.searchBar > .mobileJump {
   display: none;
 }
 
@@ -175,18 +175,10 @@
     min-width: 0;
   }
 
-  .mobileJump {
-    display: block;
-    flex: 0 0 120px;
-    height: 44px;
-    padding: 0 var(--mo-space-2);
-    border: none;
-    border-radius: var(--mo-r-pill);
-    background-color: var(--mo-glass-field-bg);
-    box-shadow: var(--mo-glass-field-shadow);
-    color: var(--mo-ink);
-    font: inherit;
-    font-size: var(--mo-text-sm);
+  .searchBar > .mobileJump {
+    display: inline-flex;
+    flex: 0 0 auto;
+    min-width: 120px;
   }
 
   /* One scrollable strip keeps the content on screen instead of stacking four rows of tabs. */

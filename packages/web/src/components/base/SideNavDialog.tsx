@@ -15,6 +15,7 @@ import {
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
 import { Modal } from './Modal.js'
 import { SearchField } from './SearchField.js'
+import { Select, type SelectOption } from './Select.js'
 import styles from './SideNavDialog.module.css'
 
 export interface SideNavSection<T extends string> {
@@ -201,17 +202,12 @@ export const SideNavDialog = <T extends string>({
     }
   }
 
-  const grouped = sections.reduce<
-    Array<{ readonly group: TranslationKey | undefined; readonly items: SideNavSection<T>[] }>
-  >((groups, item) => {
-    const last = groups.at(-1)
-    if (last !== undefined && last.group === item.group) {
-      last.items.push(item)
-      return groups
-    }
-    groups.push({ group: item.group, items: [item] })
-    return groups
-  }, [])
+  const jumpOptions: SelectOption<T>[] = sections.map((item) => ({
+    value: item.value,
+    label: t(item.label),
+    ...(item.group === undefined ? {} : { group: t(item.group) }),
+    testId: `panel-jump-${item.value}`,
+  }))
 
   return (
     <Modal
@@ -234,34 +230,15 @@ export const SideNavDialog = <T extends string>({
               ariaLabel={t('panelSearchSectionsLabel')}
               testId="panel-section-search"
             />
-            <select
+            <Select
+              value={'' as T}
+              options={jumpOptions}
+              onChange={jumpTo}
+              placeholder={t('panelJumpSection')}
+              ariaLabel={t('panelJumpSection')}
               className={styles.mobileJump}
-              aria-label={t('panelJumpSection')}
-              data-testid="panel-section-jump"
-              value=""
-              onChange={(event) => jumpTo(event.currentTarget.value)}
-            >
-              <option value="">{t('panelJumpSection')}</option>
-              {grouped.map((entry) =>
-                entry.group === undefined ? (
-                  <Fragment key={`jump-${entry.items[0]?.value ?? 'ungrouped'}`}>
-                    {entry.items.map((item) => (
-                      <option key={item.value} value={item.value}>
-                        {t(item.label)}
-                      </option>
-                    ))}
-                  </Fragment>
-                ) : (
-                  <optgroup key={`jump-${entry.group}`} label={t(entry.group)}>
-                    {entry.items.map((item) => (
-                      <option key={item.value} value={item.value}>
-                        {t(item.label)}
-                      </option>
-                    ))}
-                  </optgroup>
-                )
-              )}
-            </select>
+              testId="panel-section-jump"
+            />
           </div>
           <div ref={attachNav} role="tablist" aria-label={title} className={styles.navigation}>
             {visibleSections.length === 0 ? (

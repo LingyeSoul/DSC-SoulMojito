@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover.js'
 import { IconCheckOutline16, IconChevronDownOutline14 } from './icons.js'
 import styles from './Select.module.css'
@@ -8,6 +8,8 @@ export type SelectOption<T extends string> = {
   value: T
   label: string
   lang?: string
+  /** Heading shown above a run of options; consecutive options share one. */
+  group?: string
   /** Stable hook for tests; options are portalled, so a label alone can move with the locale. */
   testId?: string
 }
@@ -65,22 +67,28 @@ export const Select = <T extends string>({
         positionerClassName={styles.positioner}
         className={clsx('glass-scope', styles.menu)}
       >
-        {options.map((option) => (
-          <div
-            key={option.value}
-            role="option"
-            lang={option.lang}
-            data-testid={option.testId}
-            aria-selected={option.value === value}
-            className={styles.option}
-            onClick={() => {
-              setOpen(false)
-              onChange(option.value)
-            }}
-          >
-            <span>{option.label}</span>
-            {option.value === value ? <IconCheckOutline16 /> : null}
-          </div>
+        {options.map((option, index) => (
+          <Fragment key={option.value}>
+            {option.group !== undefined && option.group !== options[index - 1]?.group ? (
+              <div className={styles.group} role="presentation">
+                {option.group}
+              </div>
+            ) : null}
+            <div
+              role="option"
+              lang={option.lang}
+              data-testid={option.testId}
+              aria-selected={option.value === value}
+              className={styles.option}
+              onClick={() => {
+                setOpen(false)
+                onChange(option.value)
+              }}
+            >
+              <span>{option.label}</span>
+              {option.value === value ? <IconCheckOutline16 /> : null}
+            </div>
+          </Fragment>
         ))}
       </PopoverContent>
     </Popover>

@@ -71,6 +71,16 @@ export interface RequestMacroInit extends ChatMacroInit {
   }
 }
 
+/**
+ * The identity macros the transcript must show resolved. Request-time
+ * expansion still runs the full engine; the displayed copy only needs the
+ * speaker names, not prompt-side outlets or request budgets.
+ */
+export const expandDisplayMacros = (text: string, userName: string, charName: string): string =>
+  text
+    .replace(/\{\{user\}\}/gi, () => userName)
+    .replace(/\{\{char\}\}/gi, () => charName)
+
 /** The engine of one request: the chat bindings plus `{{outlet::Name}}` and the token numbers of the request. */
 export const createRequestMacros = (init: RequestMacroInit): MacroEngine =>
   createMacroEngine({

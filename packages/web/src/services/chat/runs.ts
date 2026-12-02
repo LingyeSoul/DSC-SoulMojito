@@ -187,6 +187,12 @@ tavernRpc.subscribeChatEvents((event) => {
     return
   }
   switch (event.type) {
+    case 'tavern.chat.user': {
+      if (get().activeCharacter === run.character) {
+        applyChat(event.chat)
+      }
+      return
+    }
     case 'tavern.chat.delta': {
       if (event.delta !== '') {
         // The speed window spans every generated token: reasoning counts, not just reply text.
@@ -448,12 +454,19 @@ export const sendMessage = async (text: string, member?: string): Promise<boolea
 
 const regenerate = async (feedback: string | null): Promise<boolean> => {
   const chat = activeChat()
-  const targetIndex = chat === null ? null : lastAssistantIndex(chat)
-  if (chat === null || targetIndex === null) {
+  if (chat === null || chat.messages.length === 0) {
     return false
   }
+  // With an assistant reply last this rewrites that reply; with a user floor
+  // last the runtime answers it and appends a new assistant floor.
+  const targetIndex = lastAssistantIndex(chat)
   return beginRun(
-    { mode: 'regenerate', text: '', outgoingText: null, targetIndex },
+    {
+      mode: 'regenerate',
+      text: targetIndex === null ? '' : (chat.messages[targetIndex]?.text ?? ''),
+      outgoingText: null,
+      targetIndex,
+    },
     (request, target) => tavernRpc.call('chat.regenerate', { ...request, ...target, feedback })
   )
 }

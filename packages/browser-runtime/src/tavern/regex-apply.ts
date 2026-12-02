@@ -17,9 +17,22 @@ export const promptOnlyScripts = (scripts: readonly RegexScriptIR[]): readonly R
 export const saveScripts = (scripts: readonly RegexScriptIR[]): readonly RegexScriptIR[] =>
   scripts.filter((script) => !script.promptOnly && !script.markdownOnly)
 
+const HTML_BLOCK_START = /^\s*<(?:div|section|article|table|style|link|svg|details|figure|p|span|canvas|img)\b/i
+
+/**
+ * A display-only replacement that is a complete HTML block is what ST renders
+ * directly. The transcript escapes raw HTML (sandboxed HTML is framed instead),
+ * so fence the block here: the existing fragment pipeline then runs it in a
+ * sandbox iframe while the surrounding prose stays Markdown.
+ */
+const fenceHtmlReplacement = (script: RegexScriptIR): RegexScriptIR =>
+  HTML_BLOCK_START.test(script.replaceString) && !script.replaceString.includes('```')
+    ? { ...script, replaceString: `\`\`\`html\n${script.replaceString.trim()}\n\`\`\`` }
+    : script
+
 /** AI_OUTPUT scripts that change only what the transcript displays. */
 export const displayScripts = (scripts: readonly RegexScriptIR[]): readonly RegexScriptIR[] =>
-  scripts.filter((script) => script.markdownOnly && !script.disabled)
+  scripts.filter((script) => script.markdownOnly && !script.disabled).map(fenceHtmlReplacement)
 
 export const regexWarningMessage = (warning: RegexScriptWarning): string =>
   `Regex script "${warning.scriptName}" was skipped (${warning.code}: ${warning.detail})`

@@ -564,6 +564,15 @@ export interface TavernChatMethodMap {
 
 export type ChatStreamChannel = 'text' | 'reasoning'
 
+/** The user's floor as stored, emitted before the reply stream starts. */
+export interface TavernChatUser {
+  readonly type: 'tavern.chat.user'
+  readonly protocol: typeof PROTOCOL_VERSION
+  readonly runId: string
+  readonly chatId: string
+  readonly chat: ChatView
+}
+
 export interface TavernChatDelta {
   readonly type: 'tavern.chat.delta'
   readonly protocol: typeof PROTOCOL_VERSION
@@ -621,6 +630,7 @@ export interface TavernChatTool {
 }
 
 export type TavernChatEvent =
+  | TavernChatUser
   | TavernChatDelta
   | TavernChatTool
   | TavernChatFinished

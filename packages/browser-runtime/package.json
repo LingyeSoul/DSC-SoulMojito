@@ -24,11 +24,13 @@
     "@dsh-soulmojito/lore": "workspace:*",
     "@dsh-soulmojito/pipeline": "workspace:*",
     "@dsh-soulmojito/script": "workspace:*",
-    "@dsh-soulmojito/jsr": "workspace:*"
+    "@dsh-soulmojito/jsr": "workspace:*",
+    "js-yaml": "4.3.2"
   },
   "devDependencies": {
     "@rspack/cli": "2.0.2",
     "@rspack/core": "2.0.2",
+    "@types/js-yaml": "4.0.9",
     "@types/node": "24.10.1",
     "typescript": "7.0.2",
     "vitest": "5.1.2"

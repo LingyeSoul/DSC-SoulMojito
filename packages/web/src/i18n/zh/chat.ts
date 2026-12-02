@@ -123,7 +123,7 @@ export const chatZh = {
   reasoningEffortMedium: '中',
   reasoningEffortHigh: '高',
   reasoningEffortXhigh: '极高',
-  reasoningEffortMax: '最大',
+  reasoningEffortMax: '最高',
   generating: '正在生成回复…',
   frontendFrameTitle: 'HTML 预览',
   frontendResize: '拖动调整高度，双击复位',

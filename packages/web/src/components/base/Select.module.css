@@ -84,6 +84,15 @@
   -webkit-backdrop-filter: var(--mo-glass-blur);
 }
 
+.group {
+  padding: 10px 10px 4px;
+  font-size: var(--mo-text-xs);
+  font-weight: 600;
+  line-height: var(--mo-leading);
+  color: var(--mo-ink-3);
+  user-select: none;
+}
+
 .option {
   box-sizing: border-box;
   display: flex;

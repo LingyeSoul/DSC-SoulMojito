@@ -8,6 +8,7 @@
 
 import type { ChatLogIR, ChatMessage } from '@dsh-soulmojito/format'
 import { RegexPlacement } from '@dsh-soulmojito/format'
+import { PROTOCOL_VERSION } from '@dsc/contracts'
 import type {
   AgentProvider,
   ChatPreviewResult,
@@ -684,6 +685,22 @@ export const createGenerationHandlers = (completion: ChatCompletion): TavernHand
       const { text, ...generation } = decode(params, sendSchema, 'chat.send.params')
       await appendUserMessage(ctx, generation.character, generation.chatId, text)
       const log = await readChat(ctx, generation.character, generation.chatId)
+      // The user floor is stored now; tell the shell before the stream starts so
+      // a slow, failed or detached run still shows what was sent. A projection
+      // failure must not block the send itself; the pending row still covers it.
+      try {
+        deps.post({
+          type: 'tavern.chat.user',
+          protocol: PROTOCOL_VERSION,
+          runId: generation.runId,
+          chatId: generation.chatId,
+          chat: await storedChatView(deps.logger, ctx, generation.character, generation.chatId, log),
+        })
+      } catch (cause) {
+        deps.logger.warn('chat.send.user_view_failed', {
+          message: cause instanceof Error ? cause.message : String(cause),
+        })
+      }
       return start(deps, {
         params: generation,
         mode: 'send',

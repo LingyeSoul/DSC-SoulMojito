@@ -13,6 +13,7 @@ import { lastSpeakerOf } from '../group-turn.js'
 import type { HostLogger } from '../host-context.js'
 import { createWarningSink, displayScripts, regexDeps, runRegexLayer } from '../regex-apply.js'
 import { collectRegexScripts } from '../regex.js'
+import { expandDisplayMacros } from '../macros.js'
 import { stripMvuDisplayControl } from '../mvu.js'
 import { readTavernState } from '../state.js'
 import { findCharacterFile } from '../store.js'
@@ -71,12 +72,16 @@ export const storedChatView = async (
   const skipped = createWarningSink()
   const deps = regexDeps(null, skipped)
   const displayTexts = new Map<ChatMessage, string>()
+  const userName = state.userName.trim() === '' ? log.header.user_name : state.userName
   for (const [index, message] of log.messages.entries()) {
     const applied =
       display.length === 0
         ? message.mes
         : runRegexLayer(message.mes, display, RegexPlacement.AI_OUTPUT, deps, log.messages.length - 1 - index)
-    displayTexts.set(message, stripMvuDisplayControl(applied))
+    displayTexts.set(
+      message,
+      stripMvuDisplayControl(expandDisplayMacros(applied, userName, log.header.character_name))
+    )
   }
   const view = toChatView(character, chatId, log, {
     displayTextOf: (message) => displayTexts.get(message) ?? message.mes,

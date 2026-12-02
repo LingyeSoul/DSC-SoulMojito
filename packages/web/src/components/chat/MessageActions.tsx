@@ -27,6 +27,7 @@ import {
   IconEye16,
   IconEyeOff16,
   IconPencil16,
+  IconRefresh16,
   IconSplit16,
   IconTrash16,
   IconWand16,
@@ -165,6 +166,16 @@ export const MessageActions = ({
         >
           {t('continue')}
         </Button>
+      ) : null}
+      {isLast && message.isUser ? (
+        <IconButton
+          icon={<IconRefresh16 />}
+          tooltip={t('regenerate')}
+          tooltipPlacement="top"
+          disabled={busy}
+          data-testid="regenerate-message"
+          onClick={() => void regenerateReply()}
+        />
       ) : null}
       <span className={styles.secondary}>
         <IconButton

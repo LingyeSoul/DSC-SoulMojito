@@ -56,7 +56,12 @@ export const transcriptItems = (chat: ChatView, run: ChatRun | null): readonly T
     })
   }
   if (run !== null) {
-    if (run.mode === 'send') {
+    // The user floor reaches the store before the stream starts; once it is
+    // there the synthetic outgoing row would duplicate it.
+    const last = chat.messages.at(-1)
+    const outgoingStored =
+      last !== undefined && last.isUser && last.text === (run.outgoingText ?? '')
+    if (run.mode === 'send' && !outgoingStored) {
       items.push({
         key: 'outgoing',
         message: synthetic(chat, true, run.outgoingText ?? ''),
@@ -66,7 +71,12 @@ export const transcriptItems = (chat: ChatView, run: ChatRun | null): readonly T
       })
     }
     // send and trigger open a new character bubble; impersonate drafts a user message.
-    if (run.mode === 'send' || run.mode === 'trigger' || run.mode === 'impersonate') {
+    if (
+      run.mode === 'send' ||
+      run.mode === 'trigger' ||
+      run.mode === 'impersonate' ||
+      (run.mode === 'regenerate' && run.targetIndex === null)
+    ) {
       items.push({
         key: 'draft',
         message: synthetic(chat, run.mode === 'impersonate', ''),

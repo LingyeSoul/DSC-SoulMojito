@@ -26,6 +26,7 @@ import { readRevision } from '../../store/chat.js'
 import { createChatFrom, mutateChatLog, selectSwipe } from '../chat-actions.js'
 import { withChatVariables } from '../chat-variables.js'
 import { cardDeclaresMvu, seedMvuVariables } from '../mvu.js'
+import { initvarVariablesOf } from '../mvu-initvar.js'
 import { renderSandboxedTemplate } from '../../template/runtime.js'
 import { statusTemplateInputOf } from '../../template/status.js'
 import {
@@ -271,7 +272,7 @@ export const chatHandlers: TavernHandlerTable = {
     const agentTavern = card.data.extensions['agentTavern']
     const initial = isRecord(agentTavern) && isRecord(agentTavern['initialVariables'])
       ? structuredClone(agentTavern['initialVariables'])
-      : {}
+      : initvarVariablesOf(card)
     const seeded = cardDeclaresMvu(card) ? seedMvuVariables(initial) : initial
     const log = Object.keys(seeded).length === 0
       ? withPool
