@@ -1,4 +1,4 @@
-import type { KeyboardEvent, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import { Button } from './Button.js'
 import { Modal } from './Modal.js'
@@ -17,38 +17,6 @@ export type ConfirmDialogProps = {
   readonly busy: boolean
   readonly onConfirm: () => void
   readonly onCancel: () => void
-}
-
-const FOCUSABLE =
-  'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
-
-/** Keep Tab inside the dialog: wrap from the last focusable to the first and back. */
-const trapTab = (event: KeyboardEvent<HTMLElement>) => {
-  if (event.key !== 'Tab') {
-    return
-  }
-  const dialog = event.currentTarget.closest('[role="dialog"]')
-  if (dialog === null) {
-    return
-  }
-  const focusables = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)]
-  const first = focusables[0]
-  const last = focusables.at(-1)
-  if (first === undefined || last === undefined) {
-    return
-  }
-  const active = document.activeElement
-  const inside = active !== null && dialog.contains(active)
-  const wrapBackward = event.shiftKey && (active === first || !inside)
-  const wrapForward = !event.shiftKey && (active === last || !inside)
-  if (wrapBackward || wrapForward) {
-    event.preventDefault()
-    if (wrapBackward) {
-      last.focus()
-    } else {
-      first.focus()
-    }
-  }
 }
 
 /** Modal that asks before an action. Esc and the overlay cancel, unless the action is busy. */
@@ -70,7 +38,7 @@ export const ConfirmDialog = (props: ConfirmDialogProps) => {
       className={styles.dialog}
       onClose={cancel}
       footer={
-        <div className={styles.actions} onKeyDown={trapTab}>
+        <div className={styles.actions}>
           <Button
             type="button"
             variant="outlined"
@@ -99,9 +67,7 @@ export const ConfirmDialog = (props: ConfirmDialogProps) => {
         </div>
       }
     >
-      <div className={styles.description} onKeyDown={trapTab}>
-        {props.description}
-      </div>
+      <div className={styles.description}>{props.description}</div>
     </Modal>
   )
 }

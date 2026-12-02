@@ -4,7 +4,7 @@ import { patchSettings, setChatPreset, setChatWorlds, useChatStore } from '../..
 import { Button } from '../base/Button.js'
 import { IconCheck16 } from '../base/icons-extra.js'
 import { Tag } from '../base/Tag.js'
-import { openLibrary } from '../library/libraryState.js'
+import { requestManagementPanel } from './managementPanelEvent.js'
 import styles from './Panel.module.css'
 
 interface BindingsTabProps {
@@ -69,7 +69,7 @@ export const BindingsTab = ({ worlds, preset, linkedWorld }: BindingsTabProps) =
               </span>
             ) : null}
           </div>
-          <Button variant="outlined" size="s" data-testid="bindings-open-library" onClick={() => openLibrary('worlds')}>
+          <Button variant="outlined" size="s" data-testid="bindings-open-library" onClick={() => requestManagementPanel('worlds')}>
             {t('library')}
           </Button>
         </div>

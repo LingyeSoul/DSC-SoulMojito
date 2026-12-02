@@ -1,30 +1,37 @@
 /** Open state and active section of the management panel. */
 import { create } from 'zustand'
 
-/** Every section the full panel renders. */
-export type FullPanelSection =
-  | 'overview'
-  | 'characters'
-  | 'chats'
-  | 'groups'
-  | 'worlds'
-  | 'presets'
-  | 'personas'
-  | 'quickReplies'
-  | 'regex'
-  | 'dataBank'
-  | 'scripts'
-  | 'context'
-  | 'notes'
-  | 'session'
-  | 'prompts'
-  | 'bindings'
-  | 'settingsGeneral'
-  | 'settingsModels'
-  | 'settingsDefaults'
-  | 'settingsStorage'
-  | 'backup'
-  | 'settingsAbout'
+/** Every section the full panel renders; the tuple is the runtime source of truth. */
+export const FULL_PANEL_SECTIONS = [
+  'overview',
+  'characters',
+  'chats',
+  'groups',
+  'worlds',
+  'presets',
+  'personas',
+  'quickReplies',
+  'regex',
+  'dataBank',
+  'scripts',
+  'context',
+  'notes',
+  'session',
+  'prompts',
+  'bindings',
+  'settingsGeneral',
+  'settingsModels',
+  'settingsDefaults',
+  'settingsStorage',
+  'settingsPanel',
+  'backup',
+  'settingsAbout',
+] as const
+
+export type FullPanelSection = (typeof FULL_PANEL_SECTIONS)[number]
+
+export const isFullPanelSection = (value: unknown): value is FullPanelSection =>
+  typeof value === 'string' && (FULL_PANEL_SECTIONS as readonly string[]).includes(value)
 
 interface FullPanelState {
   readonly open: boolean

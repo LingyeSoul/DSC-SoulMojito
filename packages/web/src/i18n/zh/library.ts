@@ -1,6 +1,5 @@
 /** Library: asset manager, editors for characters, world info, presets, regex, personas and backups. */
 export const libraryZh = {
-  libraryTitle: '资料库',
   librarySectionCharacters: '角色',
   librarySectionGroups: '群聊',
   librarySectionWorlds: '世界书',

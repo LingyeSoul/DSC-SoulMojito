@@ -4,6 +4,7 @@ import type { shellZh } from '../zh/shell.js'
 export const shellEn: Record<keyof typeof shellZh, string> = {
   collapseSidebar: 'Collapse sidebar',
   expandSidebar: 'Open sidebar',
+  navigation: 'Sidebar navigation',
   characters: 'Characters',
   groups: 'Groups',
   newGroup: 'New group',

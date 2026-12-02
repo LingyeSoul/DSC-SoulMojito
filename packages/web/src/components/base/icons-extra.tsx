@@ -1,4 +1,5 @@
 import Archive from 'lucide-react/icons/archive'
+import ArrowDown from 'lucide-react/icons/arrow-down'
 import ArrowLeft from 'lucide-react/icons/arrow-left'
 import ArrowRight from 'lucide-react/icons/arrow-right'
 import BookOpen from 'lucide-react/icons/book-open'
@@ -59,6 +60,7 @@ export const IconChevronLeft16 = lucideIcon(ChevronLeft, 16)
 export const IconChevronRight16 = lucideIcon(ChevronRight, 16)
 export const IconChevronUp16 = lucideIcon(ChevronUp, 16)
 export const IconChevronDown16 = lucideIcon(ChevronDown, 16)
+export const IconArrowDown16 = lucideIcon(ArrowDown, 16)
 export const IconArrowLeft16 = lucideIcon(ArrowLeft, 16)
 export const IconArrowRight16 = lucideIcon(ArrowRight, 16)
 export const IconPencil16 = lucideIcon(Pencil, 16)

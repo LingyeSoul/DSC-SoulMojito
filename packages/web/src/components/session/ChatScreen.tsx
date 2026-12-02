@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { AnimatePresence } from 'motion/react'
-import { useIsMobile } from '../../app/viewport.js'
+import { useIsMobile, useIsPanelSheet } from '../../app/viewport.js'
 import { useTranslate } from '../../i18n/index.js'
 import { useSettings } from '../../services/settings.js'
 import {
@@ -53,6 +53,7 @@ const SidePanel = lazy(async () => ({
 export const ChatScreen = () => {
   const t = useTranslate()
   const isMobile = useIsMobile()
+  const panelSheet = useIsPanelSheet()
   const locale = useSettings((state) => state.locale)
   const chat = useChatStore(selectActiveChat)
   const character = useChatStore(selectActiveCharacter)
@@ -182,12 +183,14 @@ export const ChatScreen = () => {
               { key: 'delete', label: t('delete'), icon: <IconTrash16 />, danger: true, onSelect: () => setConfirming(true) },
             ]}
           >
-            {({ toggle }) => (
+            {({ open, toggle }) => (
               <IconButton
                 size="m"
                 tone="primary"
                 icon={<IconEllipsisOutline16 />}
                 aria-label={t('chatMenu')}
+                aria-haspopup="menu"
+                aria-expanded={open}
                 data-testid="chat-menu"
                 onClick={toggle}
               />
@@ -196,7 +199,7 @@ export const ChatScreen = () => {
         </div>
       </header>
       <div className={styles.stage}>
-        <div className={styles.chat}>
+        <div className={styles.chat} inert={panelOpen && panelSheet}>
           {/* A message that cannot be drawn gives way to a way out; the header, the chat list and the composer stay. */}
           <ErrorBoundary key={chat.chatId} fallback={(error) => <RenderFailed error={error} />}>
             <Transcript />

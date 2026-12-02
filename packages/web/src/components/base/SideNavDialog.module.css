@@ -61,6 +61,16 @@
   background-color: var(--mo-glass-panel-bg);
   box-shadow: inset -1px 0 0 var(--glass-edge);
   overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+/* A heading for each block of sections; it scrolls with the rail instead of covering rows. */
+.groupLabel {
+  padding: 10px 10px 4px;
+  font-size: var(--mo-text-xs);
+  font-weight: 600;
+  line-height: var(--mo-leading);
+  color: var(--mo-ink-3);
 }
 
 .navItem {
@@ -116,6 +126,8 @@
   min-width: 0;
   padding: var(--mo-space-5) var(--mo-space-6);
   overflow-y: auto;
+  /* Keep focused fields above the sticky notes save bar. */
+  scroll-padding-bottom: 64px;
   color: var(--mo-ink);
 }
 
@@ -130,25 +142,38 @@
     flex-direction: column;
   }
 
+  /* One scrollable strip keeps the content on screen instead of stacking four rows of tabs. */
   .navigation {
     flex-direction: row;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     width: auto;
     padding: var(--mo-space-2) var(--mo-space-3);
     border-right: none;
     border-bottom: 1px solid var(--mo-line);
-    overflow: visible;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .navigation::-webkit-scrollbar {
+    display: none;
+  }
+
+  .groupLabel {
+    display: none;
   }
 
   .navItem {
     flex: 0 0 auto;
     min-height: 44px;
-    padding: 0 6px;
+    padding: 0 10px;
     gap: 4px;
     font-size: var(--mo-text-sm);
+    scroll-margin-inline: var(--mo-space-3);
   }
 
-  /* Phones have no room for icons in a seven-tab strip; labels stay readable and never clip. */
+  /* Phones show labels only: icons would crowd the strip and hide several sections. */
   .navItem svg {
     display: none;
   }

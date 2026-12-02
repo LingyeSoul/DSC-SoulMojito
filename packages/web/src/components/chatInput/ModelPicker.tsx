@@ -11,7 +11,7 @@ import {
   type ProviderModel,
   type ProviderProfile,
 } from '../../services/provider.js'
-import { openSettings } from '../settings/settingsDialogState.js'
+import { requestManagementPanel } from '../panel/managementPanelEvent.js'
 import {
   IconCheckOutline16,
   IconChevronRightOutline14,
@@ -79,7 +79,7 @@ export const ModelPicker = ({
   const manage = (): void => {
     setQuery('')
     setOpen(false)
-    openSettings('models')
+    requestManagementPanel('settingsModels')
   }
 
   return (

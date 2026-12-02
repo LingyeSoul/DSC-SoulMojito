@@ -55,6 +55,8 @@ export const chatZh = {
   generationFailed: '生成失败：{message}',
   stopFailed: '没能停下这次生成，回复仍在继续。可以再点一次停止。',
   contentCaveat: '回复由 AI 生成，请注意甄别',
+  jumpToLatest: '跳到最新消息',
+  transcript: '聊天记录',
   chatMenu: '聊天操作',
   messageActions: '消息操作',
   youLabel: '你',

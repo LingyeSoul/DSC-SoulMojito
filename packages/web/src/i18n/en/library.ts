@@ -2,7 +2,6 @@ import type { libraryZh } from '../zh/library.js'
 
 /** Library: asset manager, editors for characters, world info, presets, regex, personas and backups. */
 export const libraryEn: Record<keyof typeof libraryZh, string> = {
-  libraryTitle: 'Library',
   librarySectionCharacters: 'Characters',
   librarySectionGroups: 'Groups',
   librarySectionWorlds: 'World info',

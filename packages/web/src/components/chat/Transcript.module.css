@@ -1,8 +1,81 @@
+/* The scroll pane and the floating jump control share one positioned box. */
+.root {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .scroll {
   flex: 1 1 auto;
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
+}
+
+/* The way back to the newest reply, shown only while the reader is away from it. */
+.jump {
+  position: absolute;
+  right: var(--mo-space-4);
+  bottom: var(--mo-space-3);
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background-color: var(--mo-glass-pop-bg);
+  box-shadow: var(--mo-glass-pop-shadow);
+  backdrop-filter: var(--mo-glass-blur-control);
+  -webkit-backdrop-filter: var(--mo-glass-blur-control);
+  color: var(--mo-ink-2);
+  cursor: pointer;
+  animation: jumpIn var(--mo-dur) ease-out;
+
+  &:hover {
+    color: var(--mo-ink);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mo-focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+.unreadDot {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: var(--mo-accent);
+  box-shadow: 0 0 0 2px var(--mo-glass-pop-bg);
+}
+
+@keyframes jumpIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media not all and (min-width: 768px) {
+  .jump {
+    right: var(--mo-space-3);
+    bottom: var(--mo-space-2);
+    width: 40px;
+    height: 40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jump {
+    animation: none;
+  }
 }
 
 .column {

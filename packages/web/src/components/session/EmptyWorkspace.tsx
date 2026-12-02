@@ -4,12 +4,11 @@ import { useIsMobile } from '../../app/viewport.js'
 import { useTranslate } from '../../i18n/index.js'
 import { importCharacterCard, useChatStore } from '../../services/chat/store.js'
 import { toAgentProvider, useActiveProvider } from '../../services/provider.js'
-import { openLibrary } from '../library/libraryState.js'
+import { requestManagementPanel } from '../panel/managementPanelEvent.js'
 import { Button } from '../base/Button.js'
 import { EmptyState } from '../base/EmptyState.js'
 import { Logo } from '../base/Logo.js'
 import { IconImport16 } from '../base/icons-extra.js'
-import { openSettings } from '../settings/settingsDialogState.js'
 import { MobileHeader } from './MobileHeader.js'
 import styles from './StartScreen.module.css'
 
@@ -52,7 +51,12 @@ export const EmptyWorkspace = () => {
                 <IconImport16 />
                 {t('importCharacter')}
               </Button>
-              <Button variant="outlined" size="l" onClick={() => openLibrary('characters')}>
+              <Button
+                variant="outlined"
+                size="l"
+                data-testid="empty-create-character"
+                onClick={() => requestManagementPanel('characters')}
+              >
                 {t('createCharacter')}
               </Button>
             </div>
@@ -78,7 +82,12 @@ export const EmptyWorkspace = () => {
               <strong className={styles.noticeTitle}>{t('noProviderTitle')}</strong>
               <p className={styles.noticeBody}>{t('noProviderBody')}</p>
             </div>
-            <Button variant="outlined" size="m" onClick={() => openSettings('models')}>
+            <Button
+              variant="outlined"
+              size="m"
+              data-testid="open-settings-cta"
+              onClick={() => requestManagementPanel('settingsModels')}
+            >
               {t('openSettings')}
             </Button>
           </aside>

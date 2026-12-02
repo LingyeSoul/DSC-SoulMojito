@@ -185,6 +185,7 @@ export const Composer = () => {
                   icon={<IconSparkles16 />}
                   tooltip={t('quickRepliesLauncher')}
                   tooltipPlacement="top"
+                  aria-haspopup="menu"
                   aria-expanded={open}
                   disabled={run !== undefined}
                   onClick={toggle}

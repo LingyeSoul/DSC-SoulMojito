@@ -10,6 +10,15 @@ const subscribe = (onChange: () => void) => {
 
 export const useIsMobile = () => useSyncExternalStore(subscribe, () => query.matches)
 
+/** 侧栏在 1024px 以下作为覆盖层显示在聊天上方。 */
+const sheetQuery = window.matchMedia('(max-width: 1023px)')
+const subscribeSheet = (onChange: () => void) => {
+  sheetQuery.addEventListener('change', onChange)
+  return () => sheetQuery.removeEventListener('change', onChange)
+}
+
+export const useIsPanelSheet = () => useSyncExternalStore(subscribeSheet, () => sheetQuery.matches)
+
 const preventPageScroll = (event: TouchEvent) => {
   if (event.touches.length !== 1) {
     return

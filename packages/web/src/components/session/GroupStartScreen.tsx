@@ -9,7 +9,7 @@ import { Avatar } from '../base/Avatar.js'
 import { Button } from '../base/Button.js'
 import { LoadStatus } from '../base/LoadStatus.js'
 import { Spinner } from '../base/Spinner.js'
-import { openSettings } from '../settings/settingsDialogState.js'
+import { requestManagementPanel } from '../panel/managementPanelEvent.js'
 import { MobileHeader } from './MobileHeader.js'
 import styles from './StartScreen.module.css'
 
@@ -43,7 +43,9 @@ export const GroupStartScreen = () => {
 
   const detail = stored.value
   const enabledMembers =
-    detail === null ? [] : detail.members.filter((member) => !detail.disabledMembers.includes(member))
+    detail === null
+      ? []
+      : detail.members.filter((member) => !detail.disabledMembers.includes(member))
 
   const begin = async (): Promise<void> => {
     if (starting || enabledMembers.length === 0) {
@@ -77,7 +79,12 @@ export const GroupStartScreen = () => {
               <strong className={styles.noticeTitle}>{t('noProviderTitle')}</strong>
               <p className={styles.noticeBody}>{t('noProviderBody')}</p>
             </div>
-            <Button variant="outlined" size="m" onClick={() => openSettings('models')}>
+            <Button
+              variant="outlined"
+              size="m"
+              data-testid="open-settings-cta"
+              onClick={() => requestManagementPanel('settingsModels')}
+            >
               {t('openSettings')}
             </Button>
           </aside>
@@ -104,7 +111,9 @@ export const GroupStartScreen = () => {
                     hue={null}
                     shape="rounded"
                   />
-                  <span className={styles.memberName} data-testid="group-start-member-name">{member}</span>
+                  <span className={styles.memberName} data-testid="group-start-member-name">
+                    {member}
+                  </span>
                 </li>
               ))}
             </ul>

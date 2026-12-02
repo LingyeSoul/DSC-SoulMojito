@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { CharacterView } from '@dsc/contracts'
 import { useTranslate } from '../../i18n/index.js'
-import { openLibrary } from '../library/libraryState.js'
+import { requestManagementPanel } from './managementPanelEvent.js'
 import { Button } from '../base/Button.js'
 import { Collapsible } from '../base/Collapsible.js'
 import { Tag } from '../base/Tag.js'
@@ -84,7 +84,7 @@ export const SheetTab = ({ detail }: { readonly detail: CharacterView }) => {
       <section className={styles.card}>
         <div className={styles.cardHeader}>
           <h2 className={styles.sectionTitle}>{card.name.trim() || t('sheetTitle')}</h2>
-          <Button variant="outlined" size="s" data-testid="sheet-edit" onClick={() => openLibrary('characters')}>
+          <Button variant="outlined" size="s" data-testid="sheet-edit" onClick={() => requestManagementPanel('characters')}>
             <IconPencil16 />
             {t('sheetEdit')}
           </Button>

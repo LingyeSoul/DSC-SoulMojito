@@ -43,11 +43,21 @@
 }
 
 .close {
+  width: 36px;
+  height: 36px;
   margin-right: -10px;
 
   svg {
-    width: 14px;
-    height: 14px;
+    width: 16px;
+    height: 16px;
+  }
+}
+
+@media not all and (min-width: 768px) {
+  .close {
+    width: 44px;
+    height: 44px;
+    margin-right: -12px;
   }
 }
 

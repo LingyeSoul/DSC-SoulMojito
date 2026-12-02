@@ -6,12 +6,12 @@ import { useChatStore } from '../../../services/chat/store.js'
 import { tavernRpc } from '../../../services/tavern/rpc.js'
 import { Button } from '../../base/Button.js'
 import {
+  IconArchive16,
   IconBook16,
   IconBraces16,
   IconGrid16,
   IconMessage16,
   IconSliders16,
-  IconSparkles16,
   IconUser16,
 } from '../../base/icons-extra.js'
 import { IconDataOutline16 } from '../../base/icons.js'
@@ -70,7 +70,7 @@ export const OverviewSection = ({ onNavigate }: OverviewSectionProps) => {
     { section: 'scripts', label: t('fullPanelScripts'), icon: <IconBraces16 /> },
     { section: 'worlds', label: t('librarySectionWorlds'), icon: <IconBook16 /> },
     { section: 'dataBank', label: t('librarySectionDataBank'), icon: <IconDataOutline16 /> },
-    { section: 'backup', label: t('librarySectionBackup'), icon: <IconSparkles16 /> },
+    { section: 'backup', label: t('librarySectionBackup'), icon: <IconArchive16 /> },
   ]
 
   return (
@@ -100,7 +100,7 @@ export const OverviewSection = ({ onNavigate }: OverviewSectionProps) => {
         ))}
       </div>
       <section className={styles.links}>
-        <h3 className={styles.linksTitle}>{t('fullPanelOverviewHint')}</h3>
+        <h3 className={styles.linksTitle}>{t('fullPanelShortcuts')}</h3>
         <div className={styles.linkGrid}>
           {links.map((link) => (
             <Button

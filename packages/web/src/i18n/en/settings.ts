@@ -2,7 +2,6 @@ import type { settingsZh } from '../zh/settings.js'
 
 /** Settings: preferences, model services, defaults and storage. */
 export const settingsEn: Record<keyof typeof settingsZh, string> = {
-  settingsTitle: 'Settings',
   settingsSectionGeneral: 'General',
   settingsSectionModels: 'Model services',
   settingsSectionDefaults: 'Defaults',

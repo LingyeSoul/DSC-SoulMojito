@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useShouldReduceMotion } from '@animate-ui/react/utils/motion'
 import type { CharacterScriptsView, CharacterScriptView } from '@dsc/contracts'
+import { useTranslate } from '../../i18n/index.js'
+import { IconArrowDown16 } from '../base/icons-extra.js'
 import { useAsyncValue } from '../../app/useAsyncValue.js'
 import { readCharacterScripts } from '../../services/library.js'
 import {
@@ -20,6 +23,8 @@ const NO_SCRIPTS: readonly CharacterScriptView[] = []
 
 /** The messages of the open chat, following the newest content while the reader stays at the end. */
 export const Transcript = () => {
+  const t = useTranslate()
+  const reduce = useShouldReduceMotion()
   const chat = useChatStore(selectActiveChat)
   const run = useChatStore(selectActiveRun)
   const character = useChatStore(selectActiveCharacter)
@@ -31,6 +36,8 @@ export const Transcript = () => {
   const busy = run !== undefined
   const scrollRef = useRef<HTMLDivElement>(null)
   const stickRef = useRef(true)
+  const [atBottom, setAtBottom] = useState(true)
+  const [unread, setUnread] = useState(false)
   const items = useMemo(
     () => (chat === undefined ? [] : transcriptItems(chat, run ?? null)),
     [chat, run]
@@ -97,23 +104,58 @@ export const Transcript = () => {
     }
   }, [])
 
-  useEffect(() => {
+  const onScroll = useCallback((): void => {
     const element = scrollRef.current
-    if (!element) {
+    if (element === null) {
       return
     }
-    const onScroll = (): void => {
-      stickRef.current = element.scrollHeight - element.scrollTop - element.clientHeight < STICKY_DISTANCE
+    const near = element.scrollHeight - element.scrollTop - element.clientHeight < STICKY_DISTANCE
+    stickRef.current = near
+    setAtBottom((previous) => (previous === near ? previous : near))
+    if (near) {
+      setUnread(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    const element = scrollRef.current
+    if (element === null) {
+      return
     }
     element.addEventListener('scroll', onScroll, { passive: true })
     return () => element.removeEventListener('scroll', onScroll)
-  }, [])
+  }, [onScroll])
+
+  // A newly opened chat always starts at its newest message instead of inheriting the old offset.
+  const chatId = chat?.chatId ?? ''
+  useLayoutEffect(() => {
+    stickRef.current = true
+    setAtBottom(true)
+    setUnread(false)
+    scrollToBottom()
+  }, [chatId, scrollToBottom])
 
   useLayoutEffect(() => {
     if (stickRef.current) {
       scrollToBottom()
+      return
     }
+    setUnread(true)
   }, [items, scrollToBottom])
+
+  const jumpToLatest = useCallback((): void => {
+    const element = scrollRef.current
+    if (element === null) {
+      return
+    }
+    stickRef.current = true
+    setAtBottom(true)
+    setUnread(false)
+    element.scrollTo({
+      top: element.scrollHeight,
+      behavior: reduce ? 'auto' : 'smooth',
+    })
+  }, [reduce])
 
   if (chat === undefined) {
     return null
@@ -125,42 +167,65 @@ export const Transcript = () => {
   const ownerName = group === null ? (character?.nickname ?? '') : group.name
   return (
     <ScrollToBottomContext.Provider value={scrollToBottom}>
-      <div ref={scrollRef} className={styles.scroll} data-testid="transcript">
-        <div className={styles.column}>
-          {items.map((item) => {
-            // A group reply is spoken by one member; the stored name is that member, not the group.
-            const speakerName =
-              group !== null && !item.message.isUser && !item.message.isSystem
-                ? (item.message.name === '' ? group.name : item.message.name)
-                : null
-            return (
-              <MessageItem
-                key={item.key}
-                message={item.message}
-                streamed={item.streamed}
-                pending={item.pending}
-                isLast={item.isLast}
-                busy={busy}
-                avatarUrl={group === null ? avatarUrl : null}
-                characterName={ownerName}
-                character={
-                  item.message.isUser || item.message.isSystem
-                    ? null
-                    : item.message.name !== ''
-                      ? item.message.name
-                      : group === null
-                        ? chat.character
-                        : null
-                }
-                chatId={chat.chatId}
-                hostScripts={item.message.index === hostMessage?.index ? hostScripts : NO_SCRIPTS}
-                refreshKey={item.message.index === hostMessage?.index ? refreshKey : ''}
-                speakerName={speakerName}
-                speakerAvatarUrl={speakerName === null ? null : (avatarUrls[speakerName] ?? null)}
-              />
-            )
-          })}
+      <div className={styles.root}>
+        <div
+          ref={scrollRef}
+          className={styles.scroll}
+          data-testid="transcript"
+          role="region"
+          aria-label={t('transcript')}
+          aria-busy={busy || undefined}
+        >
+          <div className={styles.column}>
+            {items.map((item) => {
+              // A group reply is spoken by one member; the stored name is that member, not the group.
+              const speakerName =
+                group !== null && !item.message.isUser && !item.message.isSystem
+                  ? item.message.name === ''
+                    ? group.name
+                    : item.message.name
+                  : null
+              return (
+                <MessageItem
+                  key={item.key}
+                  message={item.message}
+                  streamed={item.streamed}
+                  pending={item.pending}
+                  isLast={item.isLast}
+                  busy={busy}
+                  avatarUrl={group === null ? avatarUrl : null}
+                  characterName={ownerName}
+                  character={
+                    item.message.isUser || item.message.isSystem
+                      ? null
+                      : item.message.name !== ''
+                        ? item.message.name
+                        : group === null
+                          ? chat.character
+                          : null
+                  }
+                  chatId={chat.chatId}
+                  hostScripts={item.message.index === hostMessage?.index ? hostScripts : NO_SCRIPTS}
+                  refreshKey={item.message.index === hostMessage?.index ? refreshKey : ''}
+                  speakerName={speakerName}
+                  speakerAvatarUrl={speakerName === null ? null : (avatarUrls[speakerName] ?? null)}
+                />
+              )
+            })}
+          </div>
         </div>
+        {atBottom ? null : (
+          <button
+            type="button"
+            className={styles.jump}
+            data-testid="jump-to-latest"
+            aria-label={t('jumpToLatest')}
+            onClick={jumpToLatest}
+          >
+            <IconArrowDown16 />
+            {unread ? <span className={styles.unreadDot} aria-hidden="true" /> : null}
+          </button>
+        )}
       </div>
     </ScrollToBottomContext.Provider>
   )

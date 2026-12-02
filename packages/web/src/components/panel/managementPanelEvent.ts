@@ -1,19 +1,21 @@
+import type { FullPanelSection } from './bundle/state.js'
+
 /** Page event that opens the management panel from any shell surface. */
 export const MANAGEMENT_PANEL_EVENT = 'soulmojito:open-management-panel'
 
+let pending: FullPanelSection | null = null
+
 /**
  * A click may arrive while the panel bundle is still in its lazy chunk. Keep
- * the request until the bundle applies, so the first click is never dropped.
+ * the requested section until the bundle applies, so the first click is never dropped.
  */
-let pending = false
-
-export const requestManagementPanel = (): void => {
-  pending = true
-  window.dispatchEvent(new Event(MANAGEMENT_PANEL_EVENT))
+export const requestManagementPanel = (section: FullPanelSection = 'overview'): void => {
+  pending = section
+  window.dispatchEvent(new CustomEvent(MANAGEMENT_PANEL_EVENT, { detail: { section } }))
 }
 
-export const consumeManagementPanelRequest = (): boolean => {
+export const consumeManagementPanelRequest = (): FullPanelSection | null => {
   const requested = pending
-  pending = false
+  pending = null
   return requested
 }

@@ -2,6 +2,7 @@
 export const shellZh = {
   collapseSidebar: '收起侧栏',
   expandSidebar: '打开侧栏',
+  navigation: '侧栏导航',
   characters: '角色',
   groups: '群聊',
   newGroup: '新建群聊',

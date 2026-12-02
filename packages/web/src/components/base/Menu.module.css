@@ -19,16 +19,32 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  width: 100%;
   padding: 8px 10px;
+  border: none;
   border-radius: var(--mo-r-md);
+  background: none;
+  font: inherit;
   font-size: 14px;
   line-height: 24px;
   color: var(--dsw-alias-label-primary);
+  text-align: left;
   cursor: pointer;
   user-select: none;
 
-  &:hover {
+  &:hover:not(:disabled) {
     background-color: var(--mo-glass-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mo-focus-ring);
+    outline-offset: -2px;
+    background-color: var(--mo-glass-hover);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
 }
 
@@ -51,15 +67,6 @@
   color: var(--mo-ink-3);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-
-  &:hover {
-    background-color: transparent;
-  }
 }
 
 .danger {

@@ -155,6 +155,13 @@
   text-align: center;
 }
 
+/* Touch screens have no hover: favorites must stay visible and tappable there. */
+@media (hover: none) {
+  .star {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .star {
     transition: none;

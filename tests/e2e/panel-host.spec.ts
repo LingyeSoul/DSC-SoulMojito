@@ -142,6 +142,28 @@ test('the management panel merges settings without duplicate entries', async ({ 
   await expect(nav.last()).toHaveAttribute('data-testid', 'full-panel-tab-settingsAbout')
 })
 
+/** The shell's settings and library CTAs use the one management surface. */
+test('shell CTAs open the management panel on the requested section', async ({ page }) => {
+  await page.goto('/')
+  await expect(testId(page, 'import-character-primary')).toBeVisible()
+
+  await testId(page, 'open-settings-cta').click()
+  await expect(testId(page, 'full-panel-tab-settingsModels')).toHaveAttribute(
+    'aria-selected',
+    'true'
+  )
+  await expect(testId(page, 'settings-tab-models')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  await testId(page, 'empty-create-character').click()
+  await expect(testId(page, 'full-panel-tab-characters')).toHaveAttribute(
+    'aria-selected',
+    'true'
+  )
+  await expect(testId(page, 'library-tab-characters')).toHaveCount(0)
+})
+
 /** The collapsed rail is another shell surface for the same management entry. */
 test('the collapsed rail opens the management panel', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('chat-demo:sider-collapsed', 'true'))

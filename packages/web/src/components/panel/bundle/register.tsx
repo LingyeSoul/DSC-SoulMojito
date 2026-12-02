@@ -11,11 +11,9 @@ import type { PanelHostContext } from '../../../services/panel/host.js'
 import type { PanelRequire } from '@dsc/panel'
 import { useTranslate } from '../../../i18n/index.js'
 import { Logo } from '../../base/Logo.js'
-import {
-  MANAGEMENT_PANEL_EVENT,
-  consumeManagementPanelRequest,
-} from '../managementPanelEvent.js'
-import { openFullPanel } from './state.js'
+import { MANAGEMENT_PANEL_EVENT, consumeManagementPanelRequest } from '../managementPanelEvent.js'
+import { closeMobileSider } from '../../sider/mobileSiderState.js'
+import { isFullPanelSection, openFullPanel } from './state.js'
 import { FullPanel } from './FullPanel.js'
 import sider from '../../sider/Sider.module.css'
 
@@ -32,7 +30,10 @@ const PanelFooterAction = () => {
       type="button"
       className={sider.footerButton}
       data-testid="open-management-panel"
-      onClick={() => openFullPanel()}
+      onClick={() => {
+        closeMobileSider()
+        openFullPanel()
+      }}
     >
       <Logo size={16} />
       <span>{t('fullPanelTitle')}</span>
@@ -58,10 +59,17 @@ const factory = (require: PanelRequire): Record<string, unknown> => {
   }
   return {
     apply: (ctx: PanelHostContext) => {
-      const openFromShell = (): void => openFullPanel()
+      const openFromShell = (event: Event): void => {
+        const requested =
+          event instanceof CustomEvent
+            ? (event.detail as { readonly section?: unknown }).section
+            : undefined
+        openFullPanel(isFullPanelSection(requested) ? requested : 'overview')
+      }
       window.addEventListener(MANAGEMENT_PANEL_EVENT, openFromShell)
-      if (consumeManagementPanelRequest()) {
-        openFullPanel()
+      const requested = consumeManagementPanelRequest()
+      if (requested !== null) {
+        openFullPanel(requested)
       }
       const disposeLocale = ctx.effect(() => ctx.locale.register('soulmojito-panel', { zh, en }))
       const disposeFooter = ctx.slots.register(

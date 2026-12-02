@@ -7,7 +7,7 @@ import type {
   TavernChatTool,
 } from '@dsc/contracts'
 import { showToast } from '../../components/base/toastState.js'
-import { openSettings } from '../../components/settings/settingsDialogState.js'
+import { requestManagementPanel } from '../../components/panel/managementPanelEvent.js'
 import { getAgentProvider } from '../provider.js'
 import { tavernRpc } from '../tavern/rpc.js'
 import { omit } from '../../utils/records.js'
@@ -360,7 +360,7 @@ const beginRun = async (
   if (provider === null) {
     release()
     showToast({ key: 'providerMissing', type: 'error' })
-    openSettings('models')
+    requestManagementPanel('settingsModels')
     return false
   }
   let budgets: TokenBudgets

@@ -1,6 +1,5 @@
 /** Settings: preferences, model services, defaults and storage. */
 export const settingsZh = {
-  settingsTitle: '设置',
   settingsSectionGeneral: '通用',
   settingsSectionModels: '模型服务',
   settingsSectionDefaults: '默认参数',

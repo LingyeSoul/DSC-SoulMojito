@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { AnimatePresence } from 'motion/react'
 import { div as MotionDiv } from 'motion/react-m'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   transition as motionTransition,
   useShouldReduceMotion,
@@ -12,11 +12,12 @@ import { setSiderCollapsed } from '../../services/settings.js'
 import { IconButton } from '../base/IconButton.js'
 import { Logo } from '../base/Logo.js'
 import { IconPanelLeftOutline16 } from '../base/icons.js'
-import { IconImport16, IconPlus16 } from '../base/icons-extra.js'
+import { IconImport16, IconPlus16, IconX16 } from '../base/icons-extra.js'
 import { PanelSlot } from '../panel/PanelSlot.js'
 import { ChatList } from './ChatList.js'
 import { CharacterList } from './CharacterList.js'
 import { GroupList } from './GroupList.js'
+import { trapTabKey, useFocusContainment } from '../base/overlayFocus.js'
 import { closeMobileSider, useMobileSider } from './mobileSiderState.js'
 import styles from './Sider.module.css'
 
@@ -47,7 +48,7 @@ export const Sider = ({ mobile }: { mobile: boolean }) => {
         <IconButton
           size="m"
           tone="primary"
-          icon={<IconPanelLeftOutline16 />}
+          icon={mobile ? <IconX16 /> : <IconPanelLeftOutline16 />}
           tooltip={mobile ? t('close') : t('collapseSidebar')}
           onClick={() => (mobile ? closeMobileSider() : setSiderCollapsed(true))}
         />
@@ -101,10 +102,28 @@ export const Sider = ({ mobile }: { mobile: boolean }) => {
   )
 }
 
-/** Mobile drawer: the rail floats above the page and closes on the mask. */
+/** Mobile drawer: the rail floats above the page, closes on the mask or Esc, and traps focus. */
 export const MobileSider = () => {
+  const t = useTranslate()
   const open = useMobileSider((state) => state.open)
   const reduce = useShouldReduceMotion()
+  const drawerRef = useRef<HTMLDivElement>(null)
+  useFocusContainment(drawerRef, open)
+
+  useEffect(() => {
+    if (!open) {
+      return
+    }
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        event.stopPropagation()
+        closeMobileSider()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [open])
+
   return (
     <AnimatePresence>
       {open ? (
@@ -121,7 +140,17 @@ export const MobileSider = () => {
       {open ? (
         <MotionDiv
           key="drawer"
+          ref={drawerRef}
           className={styles.drawer}
+          role="dialog"
+          aria-modal="true"
+          aria-label={t('navigation')}
+          tabIndex={-1}
+          onKeyDown={(event) => {
+            if (drawerRef.current !== null) {
+              trapTabKey(event, drawerRef.current)
+            }
+          }}
           initial={{
             opacity: 0,
             transform: reduce ? 'translateX(0%)' : 'translateX(-100%)',

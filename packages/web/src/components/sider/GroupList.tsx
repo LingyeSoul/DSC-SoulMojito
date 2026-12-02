@@ -5,7 +5,7 @@ import { selectGroup, useChatStore } from '../../services/chat/store.js'
 import { hueOfName } from '../base/avatarHue.js'
 import { IconButton } from '../base/IconButton.js'
 import { IconPlus16, IconUsers16 } from '../base/icons-extra.js'
-import { openLibrary } from '../library/libraryState.js'
+import { requestManagementPanel } from '../panel/managementPanelEvent.js'
 import { closeMobileSider } from './mobileSiderState.js'
 import styles from './GroupList.module.css'
 
@@ -33,7 +33,7 @@ export const GroupList = () => {
           tooltip={t('newGroup')}
           data-testid="group-new"
           onClick={() => {
-            openLibrary('groups')
+            requestManagementPanel('groups')
             closeMobileSider()
           }}
         />

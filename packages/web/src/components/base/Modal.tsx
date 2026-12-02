@@ -13,6 +13,7 @@ import {
 import { useTranslate } from '../../i18n/index.js'
 import { IconCloseOutline16 } from './icons.js'
 import { IconButton } from './IconButton.js'
+import { trapTabKey, useFocusContainment, useRootInert } from './overlayFocus.js'
 import styles from './Modal.module.css'
 
 /** 当前打开的弹窗，后打开的在末尾；叠放时 Esc 只关闭最上层 */
@@ -52,6 +53,7 @@ export const Modal = ({
 }) => {
   const t = useTranslate()
   const titleId = useId()
+  const contentRef = useRef<HTMLDivElement>(null)
   const reduce = useShouldReduceMotion()
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
@@ -85,6 +87,10 @@ export const Modal = ({
     }
   }, [])
 
+  // The root unlocks before focus returns, so the opener is focusable again.
+  useRootInert()
+  useFocusContainment(contentRef, true)
+
   const hidden = {
     opacity: 0,
     filter: blur.surface,
@@ -106,10 +112,17 @@ export const Modal = ({
           }
         >
           <MotionDiv
+            ref={contentRef}
             className={clsx(styles.content, className)}
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
+            tabIndex={-1}
+            onKeyDown={(event) => {
+              if (contentRef.current !== null) {
+                trapTabKey(event, contentRef.current)
+              }
+            }}
             initial={hidden}
             animate={{
               opacity: 1,

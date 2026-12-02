@@ -2,14 +2,15 @@
  * The management panel: one dialog over every management surface the shell
  * supports, including the JSR script trees and variables.
  *
- * Section components are loaded on demand, exactly like the library dialog, so
- * opening the panel does not pull every editor into one chunk.
+ * Section components are loaded on demand, so opening the panel does not pull
+ * every editor into one chunk.
  */
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import type { ChatView } from '@dsc/contracts'
 import { useTranslate } from '../../../i18n/index.js'
 import { selectActiveChat, useChatStore } from '../../../services/chat/store.js'
 import { SideNavDialog, type SideNavSection } from '../../base/SideNavDialog.js'
+import { PanelSlot, useMountedSlot } from '../PanelSlot.js'
 import { EmptyState } from '../../base/EmptyState.js'
 import { Spinner } from '../../base/Spinner.js'
 import {
@@ -98,29 +99,145 @@ const AboutSection = lazy(async () => ({
 }))
 
 const sections: readonly SideNavSection<FullPanelSection>[] = [
-  { value: 'overview', label: 'fullPanelOverview', icon: <IconSparkles16 /> },
-  { value: 'characters', label: 'librarySectionCharacters', icon: <IconGrid16 /> },
-  { value: 'chats', label: 'fullPanelChats', icon: <IconMessage16 /> },
-  { value: 'groups', label: 'librarySectionGroups', icon: <IconUsers16 /> },
-  { value: 'worlds', label: 'librarySectionWorlds', icon: <IconBook16 /> },
-  { value: 'presets', label: 'librarySectionPresets', icon: <IconSliders16 /> },
-  { value: 'personas', label: 'librarySectionPersonas', icon: <IconUser16 /> },
-  { value: 'quickReplies', label: 'librarySectionQuickReplies', icon: <IconMessage16 /> },
-  { value: 'regex', label: 'librarySectionRegex', icon: <IconBraces16 /> },
-  { value: 'dataBank', label: 'librarySectionDataBank', icon: <IconDatabase16 /> },
-  { value: 'scripts', label: 'fullPanelScripts', icon: <IconTerminal16 /> },
-  { value: 'context', label: 'panelTabContext', icon: <IconPanelRight16 /> },
-  { value: 'notes', label: 'panelTabNotes', icon: <IconPencil16 /> },
-  { value: 'session', label: 'panelTabSession', icon: <IconSliders16 /> },
-  { value: 'prompts', label: 'panelTabPrompts', icon: <IconBraces16 /> },
-  { value: 'bindings', label: 'fullPanelBindings', icon: <IconBook16 /> },
-  { value: 'settingsGeneral', label: 'settingsSectionGeneral', icon: <IconSliders16 /> },
-  { value: 'settingsModels', label: 'settingsSectionModels', icon: <IconServer16 /> },
-  { value: 'settingsDefaults', label: 'settingsSectionDefaults', icon: <IconSliders16 /> },
-  { value: 'settingsStorage', label: 'settingsSectionStorage', icon: <IconDatabase16 /> },
-  { value: 'backup', label: 'librarySectionBackup', icon: <IconArchive16 /> },
+  {
+    value: 'overview',
+    label: 'fullPanelOverview',
+    icon: <IconSparkles16 />,
+    group: 'fullPanelGroupWorkspace',
+  },
+  {
+    value: 'characters',
+    label: 'librarySectionCharacters',
+    icon: <IconGrid16 />,
+    group: 'fullPanelGroupWorkspace',
+  },
+  {
+    value: 'chats',
+    label: 'fullPanelChats',
+    icon: <IconMessage16 />,
+    group: 'fullPanelGroupWorkspace',
+  },
+  {
+    value: 'groups',
+    label: 'librarySectionGroups',
+    icon: <IconUsers16 />,
+    group: 'fullPanelGroupWorkspace',
+  },
+  {
+    value: 'worlds',
+    label: 'librarySectionWorlds',
+    icon: <IconBook16 />,
+    group: 'fullPanelGroupAssets',
+  },
+  {
+    value: 'presets',
+    label: 'librarySectionPresets',
+    icon: <IconSliders16 />,
+    group: 'fullPanelGroupAssets',
+  },
+  {
+    value: 'personas',
+    label: 'librarySectionPersonas',
+    icon: <IconUser16 />,
+    group: 'fullPanelGroupAssets',
+  },
+  {
+    value: 'quickReplies',
+    label: 'librarySectionQuickReplies',
+    icon: <IconMessage16 />,
+    group: 'fullPanelGroupAssets',
+  },
+  {
+    value: 'regex',
+    label: 'librarySectionRegex',
+    icon: <IconBraces16 />,
+    group: 'fullPanelGroupAssets',
+  },
+  {
+    value: 'dataBank',
+    label: 'librarySectionDataBank',
+    icon: <IconDatabase16 />,
+    group: 'fullPanelGroupAssets',
+  },
+  {
+    value: 'scripts',
+    label: 'fullPanelScripts',
+    icon: <IconTerminal16 />,
+    group: 'fullPanelGroupAssets',
+  },
+  {
+    value: 'context',
+    label: 'panelTabContext',
+    icon: <IconPanelRight16 />,
+    group: 'fullPanelGroupSession',
+  },
+  {
+    value: 'notes',
+    label: 'panelTabNotes',
+    icon: <IconPencil16 />,
+    group: 'fullPanelGroupSession',
+  },
+  {
+    value: 'session',
+    label: 'panelTabSession',
+    icon: <IconSliders16 />,
+    group: 'fullPanelGroupSession',
+  },
+  {
+    value: 'prompts',
+    label: 'panelTabPrompts',
+    icon: <IconBraces16 />,
+    group: 'fullPanelGroupSession',
+  },
+  {
+    value: 'bindings',
+    label: 'fullPanelBindings',
+    icon: <IconBook16 />,
+    group: 'fullPanelGroupSession',
+  },
+  {
+    value: 'settingsGeneral',
+    label: 'settingsSectionGeneral',
+    icon: <IconSliders16 />,
+    group: 'fullPanelGroupSettings',
+  },
+  {
+    value: 'settingsModels',
+    label: 'settingsSectionModels',
+    icon: <IconServer16 />,
+    group: 'fullPanelGroupSettings',
+  },
+  {
+    value: 'settingsDefaults',
+    label: 'settingsSectionDefaults',
+    icon: <IconSliders16 />,
+    group: 'fullPanelGroupSettings',
+  },
+  {
+    value: 'settingsStorage',
+    label: 'settingsSectionStorage',
+    icon: <IconDatabase16 />,
+    group: 'fullPanelGroupSettings',
+  },
+  {
+    value: 'settingsPanel',
+    label: 'settingsSectionPanel',
+    icon: <IconPanelRight16 />,
+    group: 'fullPanelGroupSettings',
+  },
+  {
+    value: 'backup',
+    label: 'librarySectionBackup',
+    icon: <IconArchive16 />,
+    group: 'fullPanelGroupSettings',
+  },
   // About stays last: it is the version/license footer of the panel.
-  { value: 'settingsAbout', label: 'settingsSectionAbout', icon: <IconInfo16 /> },
+  {
+    value: 'settingsAbout',
+    label: 'settingsSectionAbout',
+    icon: <IconInfo16 />,
+    group: 'fullPanelGroupSettings',
+  },
 ]
 
 const NO_CHAT = () => {
@@ -177,6 +294,8 @@ const SectionBody = ({ section }: { readonly section: FullPanelSection }) => {
       return <DefaultsSection />
     case 'settingsStorage':
       return <StorageSection />
+    case 'settingsPanel':
+      return <PanelSlot name="settings.section" testId="panel-settings-section" />
     case 'settingsAbout':
       return <AboutSection />
     case 'backup':
@@ -228,6 +347,19 @@ export const FullPanel = () => {
   const t = useTranslate()
   const open = useFullPanel((state) => state.open)
   const section = useFullPanel((state) => state.section)
+  // The extension-panel section only exists when a bundle registers one.
+  const panelMounted = useMountedSlot('settings.section')
+  const visibleSections = panelMounted
+    ? sections
+    : sections.filter((entry) => entry.value !== 'settingsPanel')
+
+  // A plugin can unmount while its section is open: land on general settings instead of a blank tab.
+  useEffect(() => {
+    if (!panelMounted && section === 'settingsPanel') {
+      setFullPanelSection('settingsGeneral')
+    }
+  }, [panelMounted, section])
+
   if (!open) {
     return null
   }
@@ -235,7 +367,7 @@ export const FullPanel = () => {
     <div data-testid="full-panel">
       <SideNavDialog
         title={t('fullPanelTitle')}
-        sections={sections}
+        sections={visibleSections}
         section={section}
         onSectionChange={setFullPanelSection}
         onClose={closeFullPanel}

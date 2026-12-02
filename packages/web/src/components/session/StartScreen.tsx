@@ -11,7 +11,7 @@ import { Spinner } from '../base/Spinner.js'
 import { Tag } from '../base/Tag.js'
 import { IconChevronRight16 } from '../base/icons-extra.js'
 import { useCharacterDetail } from '../characters/useCharacterDetail.js'
-import { openSettings } from '../settings/settingsDialogState.js'
+import { requestManagementPanel } from '../panel/managementPanelEvent.js'
 import { MobileHeader } from './MobileHeader.js'
 import styles from './StartScreen.module.css'
 
@@ -101,14 +101,21 @@ export const StartScreen = () => {
               <strong className={styles.noticeTitle}>{t('noProviderTitle')}</strong>
               <p className={styles.noticeBody}>{t('noProviderBody')}</p>
             </div>
-            <Button variant="outlined" size="m" onClick={() => openSettings('models')}>
+            <Button
+              variant="outlined"
+              size="m"
+              data-testid="open-settings-cta"
+              onClick={() => requestManagementPanel('settingsModels')}
+            >
               {t('openSettings')}
             </Button>
           </aside>
         )}
 
         <div className={styles.openings}>
-          <h2 className={styles.openingsTitle}>{detail !== null && openings.length > 1 ? t('startTitle') : t('startChat')}</h2>
+          <h2 className={styles.openingsTitle}>
+            {detail !== null && openings.length > 1 ? t('startTitle') : t('startChat')}
+          </h2>
           {detail === null ? (
             <Spinner size={20} label={t('loading')} />
           ) : openings.length === 0 ? (
@@ -127,12 +134,17 @@ export const StartScreen = () => {
                 <li key={opening.index}>
                   <button
                     type="button"
-                    className={clsx(styles.greeting, starting === opening.index && styles.greetingBusy)}
+                    className={clsx(
+                      styles.greeting,
+                      starting === opening.index && styles.greetingBusy
+                    )}
                     disabled={starting !== null}
                     data-testid={`greeting-${String(opening.index)}`}
                     onClick={() => void begin(opening.index)}
                   >
-                    <span className={styles.greetingText}>{excerpt(opening.text, GREETING_LENGTH)}</span>
+                    <span className={styles.greetingText}>
+                      {excerpt(opening.text, GREETING_LENGTH)}
+                    </span>
                     <IconChevronRight16 />
                   </button>
                 </li>
