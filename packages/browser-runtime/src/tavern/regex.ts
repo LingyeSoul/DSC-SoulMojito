@@ -625,6 +625,35 @@ const assertUniqueRegexScripts = (scripts: readonly RegexScriptIR[]): void => {
   }
 }
 
+/**
+ * Replaces the scripts materialized for one card or preset. The asset's own
+ * `extensions.regex_scripts` is written by the caller; this only owns the
+ * global table and its ownership maps.
+ */
+export const saveSourceRegexScripts = async (
+  ctx: TavernContext,
+  source: RegexScriptOwner,
+  scripts: readonly RegexScriptIR[]
+): Promise<readonly RegexScriptIR[]> => {
+  assertUniqueRegexScripts(scripts)
+  const state = await readTavernState(ctx)
+  const owners = ownerMapsOf(state)
+  const ownedBySource = (id: string): boolean =>
+    source.kind === 'character' ? owners.cards[id] === source.name : owners.presets[id] === source.name
+  const current = await readGlobalRegexScripts(ctx)
+  const base = current.filter((script) => !ownedBySource(script.id))
+  const cards = Object.fromEntries(Object.entries(owners.cards).filter(([id]) => !ownedBySource(id)))
+  const presets = Object.fromEntries(Object.entries(owners.presets).filter(([id]) => !ownedBySource(id)))
+  const applied = applySourceRegexScripts(base, { cards, presets }, source, scripts)
+  await writeGlobalRegexScripts(ctx, applied.scripts)
+  await saveOwners(ctx, pruneOwners({ cards: applied.cards, presets: applied.presets }, applied.scripts))
+  return applied.scripts.filter((script) =>
+    source.kind === 'character'
+      ? applied.cards[script.id] === source.name
+      : applied.presets[script.id] === source.name
+  )
+}
+
 /** Replaces the global table with the given scripts after validating them as a whole. */
 export const replaceGlobalRegexScripts = async (
   ctx: TavernContext,

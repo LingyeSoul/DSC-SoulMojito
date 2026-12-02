@@ -29,6 +29,7 @@ import {
   IconTerminal16,
   IconUser16,
   IconUsers16,
+  IconWand16,
 } from '../../base/icons-extra.js'
 import {
   closeFullPanel,
@@ -64,6 +65,15 @@ const RegexSection = lazy(async () => ({
 const DataBankSection = lazy(async () => ({
   default: (await import('../../library/DataBankSection.js')).DataBankSection,
 }))
+const ScriptsSection = lazy(async () => ({
+  default: (await import('../../library/ScriptsSection.js')).ScriptsSection,
+}))
+const WorkbenchSection = lazy(async () => ({
+  default: (await import('../../library/WorkbenchSection.js')).WorkbenchSection,
+}))
+const NovelsSection = lazy(async () => ({
+  default: (await import('../../library/NovelsSection.js')).NovelsSection,
+}))
 const BackupSection = lazy(async () => ({
   default: (await import('../../library/BackupSection.js')).BackupSection,
 }))
@@ -98,7 +108,7 @@ const AboutSection = lazy(async () => ({
   default: (await import('../../settings/AboutSection.js')).AboutSection,
 }))
 
-const sections: readonly SideNavSection<FullPanelSection>[] = [
+const baseSections: readonly SideNavSection<FullPanelSection>[] = [
   {
     value: 'overview',
     label: 'fullPanelOverview',
@@ -163,6 +173,24 @@ const sections: readonly SideNavSection<FullPanelSection>[] = [
     value: 'scripts',
     label: 'fullPanelScripts',
     icon: <IconTerminal16 />,
+    group: 'fullPanelGroupAssets',
+  },
+  {
+    value: 'scriptPlay',
+    label: 'librarySectionScripts',
+    icon: <IconBook16 />,
+    group: 'fullPanelGroupAssets',
+  },
+  {
+    value: 'workbench',
+    label: 'librarySectionWorkbench',
+    icon: <IconWand16 />,
+    group: 'fullPanelGroupAssets',
+  },
+  {
+    value: 'novels',
+    label: 'librarySectionNovels',
+    icon: <IconBook16 />,
     group: 'fullPanelGroupAssets',
   },
   {
@@ -240,6 +268,41 @@ const sections: readonly SideNavSection<FullPanelSection>[] = [
   },
 ]
 
+/** Feature aliases in both languages; the raw section id and label are always searchable too. */
+const SECTION_KEYWORDS: Record<FullPanelSection, readonly string[]> = {
+  overview: ['home', 'dashboard', '总览', '首页'],
+  characters: ['card', 'role', '人物', '角色卡', 'tavern'],
+  chats: ['chat', 'conversation', '会话', '聊天记录'],
+  groups: ['group', '群聊', '多人'],
+  worlds: ['world', 'lore', 'worldbook', '世界书', '设定'],
+  presets: ['preset', 'prompt', '预设', '提示词'],
+  personas: ['persona', 'user', '人设', '用户画像'],
+  quickReplies: ['qr', 'quick reply', '快捷回复', '快速回复'],
+  regex: ['regex', 'script', '正则', '替换'],
+  dataBank: ['data', 'rag', 'retrieval', '数据银行', '资料库', '检索'],
+  scripts: ['jsr', 'script', '脚本', '酒馆助手'],
+  scriptPlay: ['play', 'novel', 'story', '剧本', '小说', '分段'],
+  workbench: ['card', 'edit', 'diff', 'plan', '写卡', '改卡', '方案'],
+  novels: ['novel', 'story', 'outline', '小说', '大纲', '正文'],
+  context: ['variables', 'memory', 'mvu', '变量', '记忆', '回执'],
+  notes: ['notes', 'summary', 'guide', '作者注释', '摘要', '指引'],
+  session: ['agent', 'session', '会话', '托管'],
+  prompts: ['prompt viewer', '提示词查看器', '实发请求'],
+  bindings: ['binding', 'world', 'preset', '绑定'],
+  settingsGeneral: ['settings', 'general', '配置', '通用'],
+  settingsModels: ['model', 'provider', '模型', '服务'],
+  settingsDefaults: ['defaults', '默认', '生成参数'],
+  settingsStorage: ['storage', 'storage quota', '存储', '容量'],
+  settingsPanel: ['extension', 'panel', '扩展', '插件'],
+  backup: ['backup', 'zip', '备份', '导出'],
+  settingsAbout: ['about', 'version', '关于', '版本'],
+}
+
+const sections: readonly SideNavSection<FullPanelSection>[] = baseSections.map((entry) => ({
+  ...entry,
+  keywords: SECTION_KEYWORDS[entry.value],
+}))
+
 const NO_CHAT = () => {
   const t = useTranslate()
   return (
@@ -286,6 +349,12 @@ const SectionBody = ({ section }: { readonly section: FullPanelSection }) => {
       return <DataBankSection />
     case 'scripts':
       return <JsrSection />
+    case 'scriptPlay':
+      return <ScriptsSection />
+    case 'workbench':
+      return <WorkbenchSection />
+    case 'novels':
+      return <NovelsSection />
     case 'settingsGeneral':
       return <GeneralSection />
     case 'settingsModels':

@@ -38,6 +38,17 @@
   text-overflow: ellipsis;
 }
 
+/* One scroll region for groups, characters and chats; the rail itself never scrolls. */
+.scroll {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  padding-bottom: var(--mo-space-2);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
 .actions {
   display: grid;
   grid-template-columns: 1fr auto;

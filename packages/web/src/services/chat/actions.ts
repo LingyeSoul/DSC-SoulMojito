@@ -19,9 +19,6 @@ import { reportError } from './report.js'
 import { sessionIdOf, useChatStore } from './state.js'
 import { applyChat, dropChatSummary, refreshChatList, upsertChatSummary } from './workspace.js'
 
-const COMPACTION_KEEP_RECENT = 20
-const COMPACTION_MAX_TOKENS = 600
-
 const { getState: get, setState: set } = useChatStore
 
 /** One chat of one character. */
@@ -150,7 +147,8 @@ export const retryMvuSettlement = (): Promise<boolean> =>
 export const compactChat = async (): Promise<boolean> => {
   const target = getOpenTarget()
   const provider = getAgentProvider()
-  if (target === null) {
+  const settings = get().settings
+  if (target === null || settings === null) {
     return false
   }
   if (provider === null) {
@@ -161,8 +159,8 @@ export const compactChat = async (): Promise<boolean> => {
     const result = await tavernRpc.call('chat.compact', {
       ...target,
       provider,
-      keepRecent: COMPACTION_KEEP_RECENT,
-      maxTokens: COMPACTION_MAX_TOKENS,
+      keepRecent: settings.compaction.keepRecent,
+      maxTokens: settings.compaction.maxTokens,
     })
     applyChat(result.chat)
     return true

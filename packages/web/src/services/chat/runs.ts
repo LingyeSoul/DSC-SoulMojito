@@ -1,10 +1,12 @@
 import type {
   AgentProvider,
+  ChatPreviewResult,
   ChatTraceEntry,
   ChatToolStepView,
   ChatView,
   PresetDetailView,
   TavernChatTool,
+  TurnCandidatesView,
 } from '@dsc/contracts'
 import { showToast } from '../../components/base/toastState.js'
 import { requestManagementPanel } from '../../components/panel/managementPanelEvent.js'
@@ -207,7 +209,7 @@ tavernRpc.subscribeChatEvents((event) => {
       return
     }
     case 'tavern.chat.finished': {
-      endRun(event.runId)
+      const ended = endRun(event.runId)
       // A run the user walked away from (see `detachRunsOf`) still finishes in the worker and is
       // stored there; its chat is not put back into view.
       if (get().activeCharacter === run.character) {
@@ -216,6 +218,17 @@ tavernRpc.subscribeChatEvents((event) => {
       // The runtime reports what it had to drop or skip. Toasts replace each other, so the notes go out as one.
       if (event.warnings.length > 0) {
         showToast(event.warnings.join('\n'))
+      }
+      // Write-as-me stores one user message; the character answers it next, the way it answers a
+      // sent message. Only the chat still open on screen continues: a draft the user walked away
+      // from stays unanswered instead of starting a reply in whatever chat is open now.
+      if (
+        ended !== null &&
+        ended.start.mode === 'impersonate' &&
+        get().activeCharacter === ended.character &&
+        get().activeId === ended.sessionId
+      ) {
+        void triggerReply()
       }
       return
     }
@@ -433,8 +446,7 @@ export const sendMessage = async (text: string, member?: string): Promise<boolea
       })
   )
 
-/** Writes a new version of the last reply. */
-export const regenerateReply = async (): Promise<boolean> => {
+const regenerate = async (feedback: string | null): Promise<boolean> => {
   const chat = activeChat()
   const targetIndex = chat === null ? null : lastAssistantIndex(chat)
   if (chat === null || targetIndex === null) {
@@ -442,9 +454,15 @@ export const regenerateReply = async (): Promise<boolean> => {
   }
   return beginRun(
     { mode: 'regenerate', text: '', outgoingText: null, targetIndex },
-    (request, target) => tavernRpc.call('chat.regenerate', { ...request, ...target, feedback: null })
+    (request, target) => tavernRpc.call('chat.regenerate', { ...request, ...target, feedback })
   )
 }
+
+/** Writes a new version of the last reply. */
+export const regenerateReply = async (): Promise<boolean> => regenerate(null)
+
+/** Rewrites the last reply with one user-provided instruction. */
+export const rewriteReply = async (feedback: string): Promise<boolean> => regenerate(feedback)
 
 /** Answers the chat as it stands with a new reply; STscript `/trigger` asks for this. */
 export const triggerReply = async (member?: string): Promise<boolean> => {
@@ -481,6 +499,54 @@ export const impersonate = async (): Promise<boolean> =>
     { mode: 'impersonate', text: '', outgoingText: null, targetIndex: null },
     (request, target) => tavernRpc.call('chat.impersonate', { ...request, ...target })
   )
+
+/** The provider and token budgets a side generation needs, or a clear reason why it cannot run. */
+const sideGenerationTarget = async (): Promise<{
+  readonly chat: ChatView
+  readonly provider: AgentProvider
+  readonly budgets: TokenBudgets
+}> => {
+  const chat = activeChat()
+  const settings = get().settings
+  const provider = getAgentProvider()
+  if (chat === null || settings === null) {
+    throw new Error('Open a chat before generating candidates or a preview')
+  }
+  if (provider === null) {
+    throw new Error('Connect a model service before generating candidates or a preview')
+  }
+  const budgets = await resolveBudgets(chat.preset === '' ? settings.activePreset : chat.preset, {
+    maxContextTokens: settings.defaultContextTokens,
+    maxResponseTokens: settings.defaultResponseTokens,
+  })
+  return { chat, provider, budgets }
+}
+
+/** Proposes next messages without starting a run or touching the chat. */
+export const requestCandidates = async (feedback: string | null): Promise<TurnCandidatesView> => {
+  const { chat, provider, budgets } = await sideGenerationTarget()
+  return tavernRpc.call('chat.candidates', {
+    character: chat.character,
+    chatId: chat.chatId,
+    provider,
+    maxContextTokens: budgets.maxContextTokens,
+    maxResponseTokens: budgets.maxResponseTokens,
+    feedback,
+  })
+}
+
+/** Generates one reply for a typed line without storing anything. */
+export const requestPreview = async (text: string): Promise<ChatPreviewResult> => {
+  const { chat, provider, budgets } = await sideGenerationTarget()
+  return tavernRpc.call('chat.preview', {
+    character: chat.character,
+    chatId: chat.chatId,
+    provider,
+    maxContextTokens: budgets.maxContextTokens,
+    maxResponseTokens: budgets.maxResponseTokens,
+    text,
+  })
+}
 
 /** Asks the runtime to stop the run on the open chat. */
 export const stopReply = (): void => {

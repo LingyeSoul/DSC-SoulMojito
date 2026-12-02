@@ -285,6 +285,7 @@ describe('group assets and group chat generation', () => {
       maxResponseTokens: 256,
       feedback: null,
       model: 'faux-rp',
+      consumeInjections: true,
     })
     expect(request.speaker).toBe(FIRST)
     const nudgeIndex = request.messages.findIndex(

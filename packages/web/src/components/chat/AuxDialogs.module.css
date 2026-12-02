@@ -1,0 +1,120 @@
+.dialog {
+  width: min(520px, calc(100vw - 32px));
+}
+
+.wide {
+  width: min(760px, calc(100vw - 32px));
+  max-height: min(720px, calc(100dvh - 32px));
+  overflow-y: auto;
+}
+
+.hint {
+  margin: 0 0 12px;
+  color: var(--mo-ink-2);
+  font-size: var(--mo-text-sm);
+  line-height: var(--mo-leading);
+}
+
+.field {
+  margin-bottom: 12px;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-space-2);
+  margin: var(--mo-space-2) 0;
+  color: var(--mo-ink-3);
+  font-size: var(--mo-text-sm);
+}
+
+.error {
+  margin: var(--mo-space-2) 0;
+  color: var(--mo-danger);
+  font-size: var(--mo-text-sm);
+  line-height: var(--mo-leading);
+}
+
+.candidates {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.candidate {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  gap: var(--mo-space-2);
+  padding: var(--mo-space-3);
+  border: none;
+  border-radius: var(--mo-r-md);
+  background-color: var(--mo-glass-control-bg);
+  box-shadow: var(--mo-glass-control-shadow);
+  color: var(--mo-ink);
+  font: inherit;
+  font-size: var(--mo-text-sm);
+  line-height: var(--mo-leading);
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--mo-glass-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mo-focus-ring);
+  }
+}
+
+.kind {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: var(--mo-r-sm);
+  background-color: var(--mo-accent-soft);
+  color: var(--mo-accent-ink);
+  font-size: var(--mo-text-xs);
+}
+
+.resultSection {
+  margin-top: var(--mo-space-3);
+}
+
+.resultTitle {
+  margin: 0 0 var(--mo-space-2);
+  font-size: var(--mo-text-md);
+  font-weight: 600;
+}
+
+.result {
+  max-height: 320px;
+  overflow-y: auto;
+  padding: var(--mo-space-3);
+  border-radius: var(--mo-r-md);
+  background-color: var(--mo-glass-control-bg);
+  color: var(--mo-ink);
+  font-size: var(--mo-text-sm);
+  line-height: var(--mo-leading);
+  white-space: pre-wrap;
+}
+
+.reasoning {
+  margin-top: var(--mo-space-2);
+  color: var(--mo-ink-2);
+  font-size: var(--mo-text-sm);
+
+  & summary {
+    cursor: pointer;
+  }
+}
+
+.warnings {
+  margin: var(--mo-space-2) 0 0;
+  padding-left: var(--mo-space-4);
+  color: var(--mo-warning);
+  font-size: var(--mo-text-xs);
+  line-height: var(--mo-leading);
+}

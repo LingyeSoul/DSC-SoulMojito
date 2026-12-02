@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import type { CSSProperties } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import { selectGroup, useChatStore } from '../../services/chat/store.js'
 import { hueOfName } from '../base/avatarHue.js'
@@ -9,11 +9,17 @@ import { requestManagementPanel } from '../panel/managementPanelEvent.js'
 import { closeMobileSider } from './mobileSiderState.js'
 import styles from './GroupList.module.css'
 
+const GROUP_PREVIEW_LIMIT = 6
+
 /** The groups of the workspace; picking one switches the chat list below it. */
 export const GroupList = () => {
   const t = useTranslate()
   const groups = useChatStore((state) => state.groups)
   const activeCharacter = useChatStore((state) => state.activeCharacter)
+  const [expanded, setExpanded] = useState(false)
+  const preview = expanded ? groups : groups.slice(0, GROUP_PREVIEW_LIMIT)
+  const activeGroup = groups.find((group) => group.name === activeCharacter)
+  const visible = activeGroup !== undefined && !preview.includes(activeGroup) ? [...preview, activeGroup] : preview
 
   // Nothing to manage yet: the library still creates groups, so the bare section would only add noise.
   if (groups.length === 0) {
@@ -39,7 +45,7 @@ export const GroupList = () => {
         />
       </div>
       <div className={styles.list} role="list">
-        {groups.map((group) => {
+        {visible.map((group) => {
           const active = group.name === activeCharacter
           const hue = hueOfName(group.name)
           return (
@@ -77,6 +83,16 @@ export const GroupList = () => {
           )
         })}
       </div>
+      {groups.length > GROUP_PREVIEW_LIMIT ? (
+        <button
+          type="button"
+          className={styles.more}
+          data-testid="groups-show-all"
+          onClick={() => setExpanded((current) => !current)}
+        >
+          {t(expanded ? 'panelShowLess' : 'panelShowMore')}
+        </button>
+      ) : null}
     </section>
   )
 }

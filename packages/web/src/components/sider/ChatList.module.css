@@ -1,6 +1,6 @@
 .section {
   display: flex;
-  flex: 1 1 0;
+  flex: 0 0 auto;
   flex-direction: column;
   min-height: 0;
   padding: var(--mo-space-2) var(--mo-space-2) 0;
@@ -52,11 +52,30 @@
 
 .list {
   display: flex;
-  flex: 1 1 auto;
   flex-direction: column;
   gap: 2px;
-  min-height: 0;
-  overflow-y: auto;
+}
+
+.more {
+  align-self: flex-start;
+  margin: var(--mo-space-1) var(--mo-space-1) var(--mo-space-1);
+  padding: 4px var(--mo-space-2);
+  border: none;
+  border-radius: var(--mo-r-sm);
+  background: none;
+  color: var(--mo-ink-3);
+  font: inherit;
+  font-size: var(--mo-text-xs);
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--mo-glass-hover);
+    color: var(--mo-ink);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mo-focus-ring);
+  }
 }
 
 .row {

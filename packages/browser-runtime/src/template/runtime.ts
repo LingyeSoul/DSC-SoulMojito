@@ -175,6 +175,53 @@ const characterOf = (input: TemplateSandboxPayload, name: unknown): unknown => {
 }
 
 /** Builds the local environment plus the writes it recorded, mirroring the sandbox. */
+const templatePathParts = (path: string): readonly string[] =>
+  path.match(/[^.[\]]+/g) ?? []
+
+const templateReadPath = (root: unknown, path: string): unknown => {
+  let current: unknown = root
+  for (const part of templatePathParts(path)) {
+    if (current === null || current === undefined) {
+      return undefined
+    }
+    if (Array.isArray(current)) {
+      const index = Number(part)
+      current = Number.isInteger(index) ? current[index] : undefined
+      continue
+    }
+    if (typeof current !== 'object') {
+      return undefined
+    }
+    current = (current as Record<string, unknown>)[part]
+  }
+  return current
+}
+
+const templateWritePath = (root: Record<string, unknown>, path: string, value: unknown): void => {
+  const parts = templatePathParts(path).filter(
+    (part) => part !== '__proto__' && part !== 'prototype' && part !== 'constructor'
+  )
+  if (parts.length === 0) {
+    return
+  }
+  let current: Record<string, unknown> = root
+  for (let index = 0; index < parts.length - 1; index += 1) {
+    const part = parts[index]
+    if (part === undefined) {
+      return
+    }
+    const next = current[part]
+    if (next === null || typeof next !== 'object' || Array.isArray(next)) {
+      current[part] = {}
+    }
+    current = current[part] as Record<string, unknown>
+  }
+  const last = parts.at(-1)
+  if (last !== undefined) {
+    current[last] = value
+  }
+}
+
 const localEnvironment = (
   input: TemplateSandboxPayload
 ): { readonly env: Record<string, unknown>; readonly writes: TavernSandboxWrite[] } => {
@@ -185,16 +232,25 @@ const localEnvironment = (
     throw new Error(`${name} is not available while rendering ${input.where}`)
   }
   const env: Record<string, unknown> = { ...input.values }
-  env['getvar'] = (key: unknown): unknown => variables[String(key)]
+  env['variables'] = variables
+  if (env['status'] === undefined) {
+    env['status'] = variables['status'] ?? variables['stat_data']
+  }
+  if (env['stat_data'] === undefined) {
+    env['stat_data'] = variables['stat_data']
+  }
+  env['getvar'] = (key: unknown): unknown =>
+    key === null || key === undefined ? variables : templateReadPath(variables, String(key))
   env['setvar'] = input.allowWrites
     ? (key: unknown, value: unknown): unknown => {
         const name = String(key)
-        variables[name] = value
+        templateWritePath(variables, name, value)
         writes.push({ scope: 'chat', name, value })
         return value
       }
     : (): never => rejectWrite('setvar')
-  env['getglobalvar'] = (key: unknown): unknown => globalVariables[String(key)]
+  env['getglobalvar'] = (key: unknown): unknown =>
+    key === null || key === undefined ? globalVariables : templateReadPath(globalVariables, String(key))
   env['setglobalvar'] = input.allowWrites
     ? (key: unknown, value: unknown): unknown => {
         const name = String(key)

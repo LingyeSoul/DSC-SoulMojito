@@ -1,0 +1,30 @@
+.panel {
+  margin: 0 var(--mo-space-4) var(--mo-space-2);
+  border-radius: var(--mo-r-md);
+  background-color: var(--mo-glass-panel-bg);
+  box-shadow: 0 0 0 1px var(--glass-edge);
+  color: var(--mo-ink);
+}
+
+.summary {
+  padding: var(--mo-space-2) var(--mo-space-3);
+  color: var(--mo-ink-3);
+  font-size: var(--mo-text-xs);
+  cursor: pointer;
+}
+
+.frame {
+  display: block;
+  width: calc(100% - var(--mo-space-4));
+  height: 180px;
+  margin: 0 var(--mo-space-2) var(--mo-space-2);
+  border: none;
+  border-radius: var(--mo-r-sm);
+  background: transparent;
+}
+
+.error {
+  margin: 0 var(--mo-space-4) var(--mo-space-2);
+  color: var(--mo-danger);
+  font-size: var(--mo-text-xs);
+}

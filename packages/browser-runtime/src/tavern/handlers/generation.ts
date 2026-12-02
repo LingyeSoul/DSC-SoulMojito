@@ -10,6 +10,7 @@ import type { ChatLogIR, ChatMessage } from '@dsh-soulmojito/format'
 import { RegexPlacement } from '@dsh-soulmojito/format'
 import type {
   AgentProvider,
+  ChatPreviewResult,
   ChatToolStepView,
   ChatTraceEntry,
   GenerationParams,
@@ -18,9 +19,10 @@ import type {
   TavernParams,
   TokenUsage,
 } from '@dsc/contracts'
+import { runCandidateGeneration } from '../candidates.js'
 import { createProviderRuntime } from '../../agent/providers.js'
 import type { Decoder } from '../../protocol/decode.js'
-import { DecodeError, decode, nonEmptyString, nullable, object, string } from '../../protocol/decode.js'
+import { DecodeError, decode, integer, nonEmptyString, nullable, object, string } from '../../protocol/decode.js'
 import {
   appendAssistantMessage,
   appendAssistantSwipe,
@@ -29,6 +31,7 @@ import {
 } from '../chat-actions.js'
 import type { SwipeWrite } from '../chat-actions.js'
 import { sameVariables, withVariableChanges } from '../chat-variables.js'
+import { compactChat } from '../compaction.js'
 import { mvuReceiptsOf, mvuStoredText, settleMvuReply, withMvuReceipts } from '../mvu.js'
 import { FEEDBACK_MAX_LENGTH } from '../request/blocks.js'
 import { ChatGenerationAborted, streamChatCompletion } from '../generate.js'
@@ -43,12 +46,15 @@ import type { GenerationMode } from '../request/lore-settings.js'
 import { buildStoredRequest } from '../request/stored.js'
 import type { StoredRequest } from '../request/stored.js'
 import { createWarningSink, regexDeps, runRegexLayer, saveScripts } from '../regex-apply.js'
+import { mutateChatMetadata } from '../metadata.js'
 import { appendMessage, readChat, readCharacter, readTavernState } from '../store.js'
 import type { TavernContext } from '../store.js'
-import { agentModeOf, chatGroupSnapshotOf } from '../views.js'
+import { selectMemories } from '../memory-hybrid.js'
+import { scriptTurnForTurn } from '../script-play.js'
+import { agentModeOf, chatGroupSnapshotOf, chatMemoriesOf } from '../views.js'
 import type { TavernHandlerTable, TavernRpcDeps } from './context.js'
 import { storedChatView } from './project.js'
-import { generationFields } from './schemas.js'
+import { generationFields, providerSchema } from './schemas.js'
 
 const sendSchema: Decoder<TavernParams<'chat.send'>> = object({
   ...generationFields,
@@ -57,6 +63,24 @@ const sendSchema: Decoder<TavernParams<'chat.send'>> = object({
 
 const regenerateSchema: Decoder<TavernParams<'chat.regenerate'>> = object({
   ...generationFields,
+  feedback: nullable(string),
+})
+
+const previewSchema: Decoder<TavernParams<'chat.preview'>> = object({
+  character: nonEmptyString,
+  chatId: nonEmptyString,
+  provider: providerSchema,
+  maxContextTokens: integer(1, null),
+  maxResponseTokens: integer(1, null),
+  text: nonEmptyString,
+})
+
+const candidatesSchema: Decoder<TavernParams<'chat.candidates'>> = object({
+  character: nonEmptyString,
+  chatId: nonEmptyString,
+  provider: providerSchema,
+  maxContextTokens: integer(1, null),
+  maxResponseTokens: integer(1, null),
   feedback: nullable(string),
 })
 
@@ -279,22 +303,91 @@ const runGeneration = async (
             triggerMember: input.triggerMember,
           })
     // Managed mode owns its history window; the ST path keeps the full request.
-    const managedSettings = agentModeOf(log.header.chat_metadata)
-      ? (await readTavernState(ctx)).agentMode
-      : null
-    const request = await buildStoredRequest({
+    const state = await readTavernState(ctx)
+    const managedSettings = agentModeOf(log.header.chat_metadata) ? state.agentMode : null
+    const memorySelection = await selectMemories({
       ctx,
       character,
       chatId,
-      speaker,
-      mode: input.mode,
-      messages: input.messages,
-      historyRounds: managedSettings === null ? 0 : managedSettings.historyRounds,
-      maxContextTokens: params.maxContextTokens,
-      maxResponseTokens: params.maxResponseTokens,
-      feedback: input.feedback,
-      model,
+      provider: params.provider,
+      settings: state.memoryEmbedding,
+      memories: chatMemoriesOf(log.header.chat_metadata),
+      query: memoryQueryOf(input.messages),
+      limit: 20,
     })
+    const withMemoryWarning = (built: StoredRequest): StoredRequest =>
+      memorySelection.warning === null
+        ? built
+        : { ...built, warnings: [...built.warnings, memorySelection.warning] }
+    const scriptTurn = await scriptTurnForTurn({
+      ctx,
+      character,
+      cardCharacter: group === null ? character : speaker,
+      chatId,
+      messages: input.messages,
+    })
+    const scriptBlock = scriptTurn.block
+    let request = withScriptBlock(withMemoryWarning(
+      await buildStoredRequest({
+        ctx,
+        character,
+        chatId,
+        speaker,
+        mode: input.mode,
+        messages: input.messages,
+        historyRounds: managedSettings === null ? 0 : managedSettings.historyRounds,
+        maxContextTokens: params.maxContextTokens,
+        maxResponseTokens: params.maxResponseTokens,
+        feedback: input.feedback,
+        memories: memorySelection.memories,
+        model,
+        consumeInjections: true,
+      })
+    ), scriptBlock)
+    // Usage pressure gate: an oversized prompt is compacted once before it is
+    // sent. A compaction failure must not lose the user's turn; it becomes a
+    // visible warning on the reply instead of a silent fallback.
+    const compaction = (await readTavernState(ctx)).compaction
+    if (request.stats.promptTokens > params.maxContextTokens * compaction.usageThresholdRatio) {
+      try {
+        await compactChat({
+          ctx,
+          character,
+          chatId,
+          provider: params.provider,
+          keepRecent: compaction.keepRecent,
+          maxTokens: compaction.maxTokens,
+        })
+        request = withScriptBlock(
+          withMemoryWarning(
+            await buildStoredRequest({
+              ctx,
+              character,
+              chatId,
+              speaker,
+              mode: input.mode,
+              messages: input.messages,
+              historyRounds: managedSettings === null ? 0 : managedSettings.historyRounds,
+              maxContextTokens: params.maxContextTokens,
+              maxResponseTokens: params.maxResponseTokens,
+              feedback: input.feedback,
+              memories: memorySelection.memories,
+              model,
+              consumeInjections: true,
+            })
+          ),
+          scriptBlock
+        )
+      } catch (error) {
+        request = {
+          ...request,
+          warnings: [
+            ...request.warnings,
+            `Automatic context compaction was skipped: ${error instanceof Error ? error.message : String(error)}`,
+          ],
+        }
+      }
+    }
     if (controller.signal.aborted) {
       throw new ChatGenerationAborted()
     }
@@ -394,6 +487,20 @@ const runGeneration = async (
       input.mode !== 'impersonate'
     )
     const updated = await input.store(ctx, reply.text, write)
+    if (scriptTurn.progress !== null) {
+      try {
+        await mutateChatMetadata(ctx, character, chatId, (metadata) => ({
+          ...metadata,
+          scriptProgress: scriptTurn.progress,
+        }))
+      } catch (error) {
+        deps.logger.warn('chat.generate.script-progress-failed', {
+          runId,
+          chatId,
+          message: error instanceof Error ? error.message : String(error),
+        })
+      }
+    }
     deps.logger.info('chat.generate.finish', { runId, chatId, usage: generated.usage })
     emit({
       type: 'tavern.chat.finished',
@@ -466,6 +573,98 @@ const directive = (mes: string): ChatMessage => ({
   send_date: new Date().toISOString(),
   mes,
 })
+
+/** The line that steers memory retrieval: the newest user message, else the newest reply. */
+const memoryQueryOf = (messages: readonly ChatMessage[]): string => {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index]
+    if (message !== undefined && message.mes.trim() !== '') {
+      return message.mes
+    }
+  }
+  return ''
+}
+
+/** Prepends the script reference as the first system block. */
+const withScriptBlock = (built: StoredRequest, block: string | undefined): StoredRequest =>
+  block === undefined
+    ? built
+    : {
+        ...built,
+        messages: [{ role: 'system', content: block }, ...built.messages],
+        system: built.system === null ? block : `${block}\n\n${built.system}`,
+      }
+
+/** One typed line as a stored user message; it is never appended to the chat. */
+const previewMessageOf = (userName: string, text: string): ChatMessage => ({
+  name: userName,
+  is_user: true,
+  is_system: false,
+  send_date: new Date().toISOString(),
+  mes: text,
+})
+
+const runPreview = async (
+  completion: ChatCompletion,
+  ctx: TavernContext,
+  input: TavernParams<'chat.preview'>
+): Promise<ChatPreviewResult> => {
+  const state = await readTavernState(ctx)
+  const log = await readChat(ctx, input.character, input.chatId)
+  const model = createProviderRuntime(input.provider).model.id
+  const memorySelection = await selectMemories({
+    ctx,
+    character: input.character,
+    chatId: input.chatId,
+    provider: input.provider,
+    settings: state.memoryEmbedding,
+    memories: chatMemoriesOf(log.header.chat_metadata),
+    query: input.text,
+    limit: 20,
+  })
+  const previewMessages = [...log.messages, previewMessageOf(state.userName, input.text)]
+  const scriptBlock = (await scriptTurnForTurn({
+    ctx,
+    character: input.character,
+    cardCharacter: input.character,
+    chatId: input.chatId,
+    messages: previewMessages,
+  })).block
+  const request = withScriptBlock(
+    await buildStoredRequest({
+      ctx,
+      character: input.character,
+      chatId: input.chatId,
+      mode: 'send',
+      messages: previewMessages,
+      historyRounds: 0,
+      maxContextTokens: input.maxContextTokens,
+      maxResponseTokens: input.maxResponseTokens,
+      feedback: null,
+      memories: memorySelection.memories,
+      model,
+      consumeInjections: false,
+    }),
+    scriptBlock
+  )
+  const generated = await completion({
+    provider: input.provider,
+    messages: request.messages,
+    sampling: request.sampling,
+    signal: new AbortController().signal,
+    onDelta: () => undefined,
+    onReasoning: () => undefined,
+  })
+  if (generated.text.trim() === '') {
+    throw new Error('The model returned no preview text')
+  }
+  return {
+    text: generated.text,
+    reasoning: generated.reasoning,
+    usage: generated.usage,
+    warnings: memorySelection.warning === null ? request.warnings : [...request.warnings, memorySelection.warning],
+  }
+}
 
 const swipeStore = (character: string, chatId: string): ReplyStore =>
   (ctx, text, write) => appendAssistantSwipe(ctx, character, chatId, text, write)
@@ -570,6 +769,22 @@ export const createGenerationHandlers = (completion: ChatCompletion): TavernHand
         store: (ctx, text, write) => appendAssistantMessage(ctx, character, chatId, text, write),
         triggerMember: triggerMemberOf(params, 'chat.trigger.params'),
         preferLastSpeaker: false,
+      })
+    },
+    'chat.preview': async (ctx, params) => {
+      const input = decode(params, previewSchema, 'chat.preview.params')
+      return runPreview(completion, ctx, input)
+    },
+    'chat.candidates': async (ctx, params) => {
+      const input = decode(params, candidatesSchema, 'chat.candidates.params')
+      return runCandidateGeneration({
+        ctx,
+        character: input.character,
+        chatId: input.chatId,
+        provider: input.provider,
+        maxContextTokens: input.maxContextTokens,
+        maxResponseTokens: input.maxResponseTokens,
+        feedback: input.feedback,
       })
     },
   }

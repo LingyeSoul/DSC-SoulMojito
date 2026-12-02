@@ -359,6 +359,13 @@ const storeCardOver = async (ctx: TavernContext, name: string, card: CharacterCa
   return card.data.name
 }
 
+/** Replaces the whole card, preserving its original container; returns the stored name. */
+export const replaceCharacterCard = async (
+  ctx: TavernContext,
+  name: string,
+  card: CharacterCardIR
+): Promise<string> => storeCardOver(ctx, name, card)
+
 /** Saves the editable fields over the stored card and returns its (possibly new) name. */
 export const updateCharacterCard = async (
   ctx: TavernContext,

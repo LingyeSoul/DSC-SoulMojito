@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Avatar } from '../base/Avatar.js'
 import { SearchField } from '../base/SearchField.js'
 import { IconStar16, IconStarFill16 } from '../base/icons-extra.js'
@@ -10,6 +10,7 @@ import { closeMobileSider } from './mobileSiderState.js'
 import styles from './CharacterList.module.css'
 
 const collator = new Intl.Collator()
+const CHARACTER_PREVIEW_LIMIT = 8
 
 const normalize = (value: string): string => value.trim().toLocaleLowerCase()
 
@@ -54,7 +55,12 @@ export const CharacterList = () => {
   const favorites = useChatStore((state) => state.settings?.characterFavorites ?? [])
   const chatLists = useChatStore((state) => state.chatLists)
   const [filter, setFilter] = useState('')
+  const [expanded, setExpanded] = useState(false)
   const listed = useMemo(() => orderCharacters(characters, favorites, filter), [characters, favorites, filter])
+  useEffect(() => setExpanded(false), [filter])
+  const preview = expanded ? listed : listed.slice(0, CHARACTER_PREVIEW_LIMIT)
+  const activeEntry = listed.find((entry) => entry.character.name === activeCharacter)
+  const visible = activeEntry !== undefined && !preview.includes(activeEntry) ? [...preview, activeEntry] : preview
 
   // The summary count is taken when the workspace loads; the chat list is kept current by every chat action.
   // A character whose list has been read shows that length, any other shows the summary count.
@@ -83,7 +89,7 @@ export const CharacterList = () => {
         </div>
       ) : null}
       <div className={styles.list} role="list">
-        {listed.map(({ character, favorite }) => (
+        {visible.map(({ character, favorite }) => (
           <div
             key={character.name}
             role="listitem"
@@ -129,6 +135,16 @@ export const CharacterList = () => {
         ))}
         {listed.length === 0 ? <p className={styles.empty}>{t('noMatchingCharacters')}</p> : null}
       </div>
+      {listed.length > CHARACTER_PREVIEW_LIMIT ? (
+        <button
+          type="button"
+          className={styles.more}
+          data-testid="characters-show-all"
+          onClick={() => setExpanded((current) => !current)}
+        >
+          {t(expanded ? 'panelShowLess' : 'panelShowMore')}
+        </button>
+      ) : null}
     </section>
   )
 }

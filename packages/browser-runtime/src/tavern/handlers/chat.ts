@@ -7,7 +7,7 @@ import { serializeChatLog } from '@dsh-soulmojito/format'
 import type { ChatLogIR, ChatMessage } from '@dsh-soulmojito/format'
 import { applyGreetingSwipe, chatStem, freeChatId } from '@dsh-soulmojito/format'
 import type { ChatMemoryView, ChatSummaryView, MvuJsonValue, TavernParams } from '@dsc/contracts'
-import { isMvuJsonValue } from '@dsc/contracts'
+import { isMvuJsonValue, isRecord } from '@dsc/contracts'
 import type { Decoder } from '../../protocol/decode.js'
 import {
   array,
@@ -25,6 +25,8 @@ import { DecodeError } from '../../protocol/decode.js'
 import { readRevision } from '../../store/chat.js'
 import { createChatFrom, mutateChatLog, selectSwipe } from '../chat-actions.js'
 import { withChatVariables } from '../chat-variables.js'
+import { cardDeclaresMvu, seedMvuVariables } from '../mvu.js'
+import { renderSandboxedTemplate } from '../../template/runtime.js'
 import {
   branchLatestChat,
   checkpointChat,
@@ -264,7 +266,21 @@ export const chatHandlers: TavernHandlerTable = {
     // The store seeds the opening message with the chosen greeting alone; the
     // chat keeps every greeting of the card so the transcript can switch.
     const { revision } = await readRevision(ctx.fs, chatStoragePath(ctx, character, chatId))
-    const log = withGreetingPool(created, card, greetingIndex)
+    const withPool = withGreetingPool(created, card, greetingIndex)
+    const agentTavern = card.data.extensions['agentTavern']
+    const initial = isRecord(agentTavern) && isRecord(agentTavern['initialVariables'])
+      ? structuredClone(agentTavern['initialVariables'])
+      : {}
+    const seeded = cardDeclaresMvu(card) ? seedMvuVariables(initial) : initial
+    const log = Object.keys(seeded).length === 0
+      ? withPool
+      : {
+          ...withPool,
+          header: {
+            ...withPool.header,
+            chat_metadata: { ...withPool.header.chat_metadata, variables: seeded },
+          },
+        }
     await saveChat(ctx, character, chatId, log, revision)
     return storedChatView(deps.logger, ctx, character, chatId, log)
   },
@@ -341,6 +357,50 @@ export const chatHandlers: TavernHandlerTable = {
   'chat.read': async (ctx, params, deps) => {
     const { character, chatId } = decode(params, characterChatSchema, 'chat.read.params')
     return storedChatView(deps.logger, ctx, character, chatId, await readChat(ctx, character, chatId))
+  },
+  'chat.status': async (ctx, params) => {
+    const { character, chatId } = decode(params, characterChatSchema, 'chat.status.params')
+    const { card } = await readCharacter(ctx, character)
+    const agentTavern = card.data.extensions['agentTavern']
+    const template = isRecord(agentTavern) && typeof agentTavern['statusTemplate'] === 'string'
+      ? agentTavern['statusTemplate'].trim()
+      : ''
+    if (template === '') {
+      return { html: null, error: null }
+    }
+    const log = await readChat(ctx, character, chatId)
+    const state = await readTavernState(ctx)
+    const stored = isRecord(log.header.chat_metadata['variables'])
+      ? structuredClone(log.header.chat_metadata['variables'])
+      : {}
+    Reflect.deleteProperty(stored, '$schema')
+    Reflect.deleteProperty(stored, '$rules')
+    try {
+      const rendered = await renderSandboxedTemplate({
+        code: template,
+        where: 'status template',
+        values: {
+          char: card.data.name,
+          user: state.userName,
+          character: card.data,
+          status: stored['status'] ?? stored['stat_data'] ?? {},
+          stat_data: stored['stat_data'] ?? {},
+        },
+        variables: stored,
+        globalVariables: isRecord(state.scriptGlobals) ? state.scriptGlobals : {},
+        worlds: [],
+        presets: [],
+        character: card.data,
+        characterName: card.data.name,
+        allowWrites: false,
+      })
+      return { html: rendered.text, error: null }
+    } catch (error) {
+      return {
+        html: null,
+        error: error instanceof Error ? error.message : String(error),
+      }
+    }
   },
   'chat.rename': async (ctx, params) => {
     const { character, chatId, title } = decode(params, renameSchema, 'chat.rename.params')

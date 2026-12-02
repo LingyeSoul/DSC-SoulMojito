@@ -44,8 +44,15 @@ export interface StoredRequestInput {
   readonly maxResponseTokens: number
   /** Trimmed feedback of a rewrite; null when the request is not one. */
   readonly feedback: string | null
+  /** The memory texts this request carries; omitted uses every stored memory. */
+  readonly memories?: readonly string[]
   /** Model id the request is sent to, for the `{{model}}` macro. */
   readonly model: string
+  /**
+   * True for a real generation: `/inject` blocks are removed once consumed.
+   * False for a preview: the queue is read but left for the next real turn.
+   */
+  readonly consumeInjections: boolean
 }
 
 export interface StoredRequest extends BuildRequestResult {
@@ -193,7 +200,7 @@ export const buildStoredRequest = async (input: StoredRequestInput): Promise<Sto
     ...(typeof metadata['summary'] === 'string' && metadata['summary'].trim() !== ''
       ? { summary: metadata['summary'] }
       : {}),
-    memories: chatMemoriesOf(metadata).map((memory) => memory.text),
+    memories: input.memories ?? chatMemoriesOf(metadata).map((memory) => memory.text),
     ...(dataBankBlock === undefined ? {} : { dataBankBlock }),
     context: {
       mode: input.mode,
@@ -209,7 +216,7 @@ export const buildStoredRequest = async (input: StoredRequestInput): Promise<Sto
       ...(timedState === undefined ? {} : { timedState }),
     },
   })
-  if (scriptInjections.length > 0) {
+  if (input.consumeInjections && scriptInjections.length > 0) {
     await clearScriptInjections(ctx, input.character, input.chatId)
   }
   return {

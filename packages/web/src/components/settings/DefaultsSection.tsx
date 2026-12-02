@@ -4,6 +4,7 @@ import { useTranslate } from '../../i18n/index.js'
 import { patchSettings, useChatStore } from '../../services/chat/store.js'
 import { NumberField } from '../base/NumberField.js'
 import { Select } from '../base/Select.js'
+import { TextField } from '../base/TextField.js'
 import { TokenLengthField } from '../base/TokenLengthField.js'
 import { Toggle } from '../base/Toggle.js'
 import styles from './Settings.module.css'
@@ -30,6 +31,8 @@ const AGENT_TOOL_LABELS: Readonly<Record<AgentToolName, TranslationKey>> = {
   memory_search: 'agentToolMemorySearch',
   memory_write: 'agentToolMemoryWrite',
   data_bank_search: 'agentToolDataBank',
+  tavern_script_read: 'agentToolScriptRead',
+  tavern_script_advance: 'agentToolScriptAdvance',
 }
 
 /** Defaults a chat uses when its preset sets no value of its own. */
@@ -73,6 +76,99 @@ export const DefaultsSection = () => {
         description={null}
         disabled={false}
         testId="setting-stream"
+      />
+      <hr className={styles.divider} />
+      <h3 className={styles.inlineLabel}>{t('defaultsCompaction')}</h3>
+      <NumberField
+        value={settings.compaction.usageThresholdRatio}
+        onChange={(value) =>
+          void patchSettings({
+            compaction: {
+              ...settings.compaction,
+              usageThresholdRatio: value ?? settings.compaction.usageThresholdRatio,
+            },
+          })
+        }
+        label={t('defaultsCompactionRatio')}
+        hint={t('defaultsCompactionRatioHint')}
+        error={null}
+        min={0.05}
+        max={1}
+        step={0.05}
+        disabled={false}
+        testId="setting-compaction-ratio"
+      />
+      <NumberField
+        value={settings.compaction.keepRecent}
+        onChange={(value) =>
+          void patchSettings({
+            compaction: {
+              ...settings.compaction,
+              keepRecent: value ?? settings.compaction.keepRecent,
+            },
+          })
+        }
+        label={t('defaultsCompactionKeepRecent')}
+        hint={null}
+        error={null}
+        min={1}
+        max={500}
+        step={1}
+        disabled={false}
+        testId="setting-compaction-keep-recent"
+      />
+      <NumberField
+        value={settings.compaction.maxTokens}
+        onChange={(value) =>
+          void patchSettings({
+            compaction: {
+              ...settings.compaction,
+              maxTokens: value ?? settings.compaction.maxTokens,
+            },
+          })
+        }
+        label={t('defaultsCompactionMaxTokens')}
+        hint={null}
+        error={null}
+        min={1}
+        max={8192}
+        step={1}
+        disabled={false}
+        testId="setting-compaction-max-tokens"
+      />
+      <h3 className={styles.inlineLabel}>{t('defaultsMemoryEmbedding')}</h3>
+      <p className={styles.inlineHint}>{t('defaultsMemoryEmbeddingHint')}</p>
+      <Toggle
+        checked={settings.memoryEmbedding.enabled}
+        onChange={(enabled) => {
+          if (enabled && settings.memoryEmbedding.model.trim() === '') {
+            return
+          }
+          void patchSettings({ memoryEmbedding: { ...settings.memoryEmbedding, enabled } })
+        }}
+        label={t('defaultsMemoryEmbedding')}
+        description={null}
+        disabled={false}
+        testId="setting-memory-embedding-enabled"
+      />
+      <TextField
+        value={settings.memoryEmbedding.model}
+        onChange={(model) => {
+          if (settings.memoryEmbedding.enabled && model.trim() === '') {
+            return
+          }
+          void patchSettings({ memoryEmbedding: { ...settings.memoryEmbedding, model } })
+        }}
+        label={t('defaultsMemoryEmbeddingModel')}
+        hint={t('defaultsMemoryEmbeddingModelHint')}
+        error={null}
+        placeholder="text-embedding-3-small"
+        type="text"
+        name="memory-embedding-model"
+        autoComplete="off"
+        disabled={!settings.memoryEmbedding.enabled}
+        testId="setting-memory-embedding-model"
+        maxLength={200}
       />
       <Toggle
         checked={settings.cardScriptsAutoRun}

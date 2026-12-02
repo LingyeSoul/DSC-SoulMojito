@@ -64,7 +64,38 @@ export const createFauxRuntime = (
       ? [fauxAssistantMessage(SLOW_TEXT)]
       : provider.scenario === 'chat'
         ? [fauxAssistantMessage('Hello from faux chat.'), fauxAssistantMessage('Hello from faux chat again.')]
-        : [
+        : provider.scenario === 'canon'
+          ? [
+              fauxAssistantMessage(
+                JSON.stringify({
+                  facts: [
+                    { text: 'The north gate is closed.', sources: ['commit#0'] },
+                  ],
+                })
+              ),
+            ]
+          : provider.scenario === 'novel'
+          ? [
+              fauxAssistantMessage(fauxToolCall('novel_unit_claim', {}), { stopReason: 'toolUse' }),
+              (context) => {
+                const text = JSON.stringify(context).replace(/\\"/g, '"')
+                const unitId = /"unitId":"([^"]+)"/.exec(text)?.[1]
+                const token = /"executionToken":"([^"]+)"/.exec(text)?.[1]
+                if (unitId === undefined || token === undefined) {
+                  return fauxAssistantMessage('The claim result was not available.')
+                }
+                return fauxAssistantMessage(
+                  fauxToolCall('novel_body_commit', {
+                    unitId,
+                    executionToken: token,
+                    paragraphs: ['The fixture scene advances.'],
+                  }),
+                  { stopReason: 'toolUse' }
+                )
+              },
+              fauxAssistantMessage('Novel unit committed.'),
+            ]
+          : [
             fauxAssistantMessage(
               [
                 fauxThinking('Check the store before answering.'),

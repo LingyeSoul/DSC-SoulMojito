@@ -131,7 +131,7 @@ flowchart LR
 | --- | --- | --- |
 | `llm` | `streamChatCompletion` | ST 生成与 Agent 共用 provider runtime |
 | `sessions` | 聊天 JSONL 读写 | `agent.run` 探针按聊天/provider 复用 Agent；托管生成每轮创建一个 Agent，绑定表在 Worker 内存 |
-| `tools` | `createTavernTools` + `data_bank_search` | 9 件，按聊天身份绑定 |
+| `tools` | `createTavernTools` + `data_bank_search` | 11 件，按聊天身份绑定 |
 | `logger` | 结构化 console | 不记录密钥与正文 |
 
 `systemPrompt`、`agentPresets`、`compaction`、`sessionProjections`、`sessionTitle`、`commands` 由独立模块实现；`webServer` 由 typed RPC 取代；`subagents` 未实现；`workspaceRegistry` 不迁移。
@@ -211,7 +211,9 @@ ST 的提示词装配仍走 `tavern-pipeline`；Agent 模式的 system 分面与
 
 ### 7.5 子代理
 
-- `tavern_deduce` 与小说写手子代理未实现；当前没有 `subagents` 注册点，也没有 2–5 个子 Agent 的并发上限。
+- `tavern_deduce` 与宿主 SubAgent 注册点未实现；小说写手子代理是本地独立 Agent（W1 纯稿 / W2 自提交），不复用宿主 subagent seam。
+- AgentNovel 以 panel-driven 方式实现（大纲规划、原作导入续写、逐场正文提交、待确认修订），并带后台单元调度器：LLM 通过 novel_unit_claim/novel_body_commit 工具 claim/commit，run/units 持久化并支持 pause/resume/stop；同一作者 Agent 可通过 novel_writer_delegate 派发独立写手子代理（W1/W2，每单元最多 3 次），W1 写手只返回 paragraphs，由作者提交；W2 写手用独立的 novel_body_read/novel_body_search/novel_library_search/novel_body_commit 工具检索并自提交，提交后作者停止。作者还可用 novel_writer_batch 并发派发 W1 写手，草稿按场景顺序提交；批量并发度按每本小说的 writerConcurrency（1–4）钳制。跨小说 canon 通过 novel_canon_merge 从源小说大纲/既有 canon 幂等合并到目标，源小说不被修改，作者/写手可读当前 canon；正文 canon 抽取会生成 pendingCanon 提案，确定性冲突检测标注 opposite polarity/predicate 与数字不一致，应用由主人显式确认。
+- 写卡工作台覆盖角色卡/世界书/预设的 plan-first 编辑、inventory/read/propose 工具驱动的原生 Agent 会话，以及卡转 MVU（statusTemplate/initialVariables + 新聊天播种 + 状态栏渲染）。
 - Agent 实例只出现在普通运行（`agent/runner.ts`）与托管运行（`tavern/managed-agent.ts`）。
 - 若后续启用，子 Agent 必须复用同一 abort 传播与 provider 预算。
 
@@ -227,11 +229,11 @@ ST 的提示词装配仍走 `tavern-pipeline`；Agent 模式的 system 分面与
 | 记忆 | `memory_search`、`memory_write` | ✅ |
 | 变量 | `variable_get`、`variable_set`、`variable_list` | ✅ |
 | 数据银行 | `data_bank_search` | ✅ |
-| 剧本 | `tavern_script_read`、`tavern_script_advance` | ❌ 未实现 |
+| 剧本 | `tavern_script_read`、`tavern_script_advance` | ✅ |
 | 多 Agent | `tavern_deduce` | ❌ 未实现 |
 | MVU | `tavern_variable_settle` | ❌ 未实现（结算走回复解析，不是 Agent 工具） |
 | 游戏 | `game_*` 七件 | ❌ 未迁移 |
-| 写卡工作台 | `card_*` | ❌ v1.1 |
+| 写卡工作台 | `workbench.*` RPC（角色卡/世界书/预设）+ `workbench.native.*` | ✅ panel-driven + 原生 Agent 会话 |
 | IM | `im_*` 四件 | ❌ 裁剪 |
 | 前端桥 | `tavern_helper` | 不是 Agent 工具 |
 
@@ -418,11 +420,12 @@ OPFS 不保证 POSIX 的“rename 覆盖已存在文件”是原子的。策略�
 | 能力 | v1 | 后续 | 裁剪 |
 | --- | --- | --- | --- |
 | ST 聊天 / 卡片 / 世界书 / 预设 / 正则 / JSONL | ✅ | | |
-| Agent + 工具（角色 / 世界书 / 历史 / 变量 / 记忆 / 数据银行） | ✅ | | |
+| Agent + 工具（角色 / 世界书 / 历史 / 变量 / 记忆 / 数据银行 / 剧本） | ✅ | | |
 | 面板资产管理 | ✅ | | |
-| 远程 embedding | | ✅ | |
-| 本地 ONNX | | ✅ | |
-| 小说 / 写卡工作台 / 剧本游玩 / 游戏 / Mods | | ✅ | |
+| 远程 embedding（记忆） | ✅ | | |
+| 小说（panel-driven，含导入续写/修订）/ 写卡工作台（卡/书/预设）/ 剧本游玩 | ✅ | | |
+| 游戏 / Mods | | ✅ | |
+| 本地 ONNX / 数据银行向量 | | ✅ | |
 | EJS 模板 | ✅ | | |
 | 附件 / 子代理 / BroadcastChannel 失效推送 | | ✅ | |
 | IM / 自更新 / 云同步 / 多用户 | | | ❌ |

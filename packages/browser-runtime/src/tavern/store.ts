@@ -236,7 +236,7 @@ const ensureSchema = async (ctx: TavernContext): Promise<void> => {
 
 export const ensureTavernDirs = async (ctx: TavernContext): Promise<void> => {
   await ensureDir(ctx.fs, ctx.root)
-  for (const name of ['characters', 'worlds', 'presets', 'chats', 'groups', 'backups', 'personas', 'personas/avatars']) {
+  for (const name of ['characters', 'worlds', 'presets', 'chats', 'groups', 'backups', 'personas', 'personas/avatars', 'scripts', 'novels']) {
     await ensureDir(ctx.fs, joinPath(ctx.root, name))
   }
   await ensureSchema(ctx)

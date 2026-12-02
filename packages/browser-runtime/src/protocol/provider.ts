@@ -28,7 +28,7 @@ export const parseAgentProvider = (value: unknown): AgentProvider => {
   const kind = requireString(value, 'kind')
   if (kind === 'faux') {
     const scenario = requireString(value, 'scenario')
-    if (scenario !== 'tools' && scenario !== 'slow' && scenario !== 'chat') {
+    if (scenario !== 'tools' && scenario !== 'slow' && scenario !== 'chat' && scenario !== 'novel' && scenario !== 'canon') {
       throw new Error(`provider: unknown faux scenario "${scenario}"`)
     }
     return { kind: 'faux', scenario }

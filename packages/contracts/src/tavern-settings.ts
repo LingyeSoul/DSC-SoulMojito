@@ -52,6 +52,8 @@ export const AGENT_TOOL_NAMES = [
   'memory_search',
   'memory_write',
   'data_bank_search',
+  'tavern_script_read',
+  'tavern_script_advance',
 ] as const
 
 export type AgentToolName = (typeof AGENT_TOOL_NAMES)[number]
@@ -81,6 +83,38 @@ export const DEFAULT_AGENT_MODE_SETTINGS: AgentModeSettings = {
   historyRounds: 0,
   toolExecution: 'sequential',
   tools: [...AGENT_TOOL_NAMES],
+}
+
+/** Automatic context compaction: pressure gate and the size of the summary window. */
+export interface CompactionSettings {
+  /** Compact when the estimated prompt exceeds this share of the context budget. */
+  readonly usageThresholdRatio: number
+  /** Messages kept verbatim after compaction. */
+  readonly keepRecent: number
+  /** Maximum output tokens of the summary call. */
+  readonly maxTokens: number
+}
+
+export const DEFAULT_COMPACTION_SETTINGS: CompactionSettings = {
+  usageThresholdRatio: 0.7,
+  keepRecent: 20,
+  maxTokens: 512,
+}
+
+/**
+ * Memory retrieval: lexical search is always available. Enabling embeddings
+ * sends memory text to the current chat provider's `/embeddings` endpoint; the
+ * API key stays on the main thread and is passed per request.
+ */
+export interface MemoryEmbeddingSettings {
+  readonly enabled: boolean
+  /** Embedding model id; empty when embeddings are off. */
+  readonly model: string
+}
+
+export const DEFAULT_MEMORY_EMBEDDING_SETTINGS: MemoryEmbeddingSettings = {
+  enabled: false,
+  model: '',
 }
 
 /** The persisted workspace settings (`state.json`), always complete on the wire. */
@@ -115,6 +149,8 @@ export interface TavernSettings {
   readonly defaultAgentMode: boolean
   /** Managed-turn parameters; used whenever a chat runs in that mode. */
   readonly agentMode: AgentModeSettings
+  readonly compaction: CompactionSettings
+  readonly memoryEmbedding: MemoryEmbeddingSettings
 }
 
 /** A partial settings update; absent keys keep their stored value. */
@@ -139,6 +175,8 @@ export interface TavernSettingsPatch {
   readonly allowMessageFrontendWrites?: boolean
   readonly defaultAgentMode?: boolean
   readonly agentMode?: AgentModeSettings
+  readonly compaction?: CompactionSettings
+  readonly memoryEmbedding?: MemoryEmbeddingSettings
 }
 
 export interface StorageInfo {

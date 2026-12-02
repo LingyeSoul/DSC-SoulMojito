@@ -125,6 +125,15 @@ interface ScriptedToolCall {
   readonly arguments: string
 }
 
+const WORKBENCH_TOOL_CALLS: readonly ScriptedToolCall[] = [
+  {
+    id: 'call_workbench_propose',
+    name: 'workbench_propose',
+    arguments:
+      '{"asset":"character","character":"Structured Bard","instructions":"Make the personality calmer under pressure.","fields":{"personality":"Calmer under pressure."}}',
+  },
+]
+
 const TOOL_CALLS: readonly ScriptedToolCall[] = [
   {
     id: 'call_store_write',
@@ -147,7 +156,8 @@ const streamToolCallTurn = async (
   res: ServerResponse,
   id: string,
   created: number,
-  model: string
+  model: string,
+  calls: readonly ScriptedToolCall[]
 ): Promise<void> => {
   const announced = await emitSse(
     res,
@@ -158,7 +168,7 @@ const streamToolCallTurn = async (
       {
         role: 'assistant',
         content: null,
-        tool_calls: TOOL_CALLS.map((call, index) => ({
+        tool_calls: calls.map((call, index) => ({
           index,
           id: call.id,
           type: 'function',
@@ -172,7 +182,7 @@ const streamToolCallTurn = async (
     return
   }
 
-  for (const [index, call] of TOOL_CALLS.entries()) {
+  for (const [index, call] of calls.entries()) {
     for (const fragment of splitArguments(call.arguments)) {
       const sent = await emitSse(
         res,
@@ -204,9 +214,9 @@ const streamTextTurn = async (
   res: ServerResponse,
   id: string,
   created: number,
-  model: string
+  model: string,
+  deltas: readonly string[]
 ): Promise<void> => {
-  const deltas = ['OpenAI 兼容链路 ', '验证通过']
   for (const content of deltas) {
     const sent = await emitSse(
       res,
@@ -229,6 +239,136 @@ const streamTextTurn = async (
     return
   }
   await emitSse(res, '[DONE]')
+}
+
+const systemTextOf = (body: JsonRecord): string => {
+  const messages = Array.isArray(body.messages) ? body.messages : []
+  return messages
+    .flatMap((message) => {
+      const record = asRecord(message)
+      return record?.role === 'system' && typeof record.content === 'string' ? [record.content] : []
+    })
+    .join('\n')
+}
+
+/** Test fixtures for the structured features; normal chat keeps the fixed reply. */
+const scriptedTextOf = (body: JsonRecord): readonly string[] => {
+  const system = systemTextOf(body)
+  if (system.includes('writer subagent of an AgentNovel project')) {
+    return [JSON.stringify({ paragraphs: ['The writer subagent advances the scene.'] })]
+  }
+  if (system.includes('You extract durable canon facts')) {
+    return [
+      JSON.stringify({
+        facts: [
+          { text: 'A traveller never reaches the quiet town.', sources: ['commit#0'] },
+          { text: 'The inn stands at the crossroads.', sources: ['commit#0'] },
+        ],
+      }),
+    ]
+  }
+  if (system.includes('You propose candidate inputs')) {
+    return ['[{"kind":"action","text":"Ask about the road."},{"kind":"scene","text":"The door opens."}]']
+  }
+  if (system.includes('You are a novel planner')) {
+    const firstScene = {
+      goal: 'The traveller reaches the inn.',
+      participants: ['Traveller'],
+      timeLocation: 'Dusk, the inn',
+      conflict: 'No one will meet their eye.',
+      expectedChange: 'A first clue appears.',
+    }
+    const scenes = system.includes('Imported Continuation')
+      ? [
+          firstScene,
+          {
+            goal: 'The traveller finds the locked room.',
+            participants: ['Traveller'],
+            timeLocation: 'Night, upstairs',
+            conflict: 'The key is missing.',
+            expectedChange: 'The mystery deepens.',
+          },
+        ]
+      : [firstScene]
+    return [
+      JSON.stringify({
+        story: 'A traveller follows a rumour to a quiet town.',
+        chapters: [
+          {
+            title: 'Arrival',
+            purpose: 'Open the mystery.',
+            scenes,
+          },
+        ],
+      }),
+    ]
+  }
+  if (system.includes('convert a SillyTavern character card to the MVU pattern')) {
+    return [
+      JSON.stringify({
+        statusTemplate: '<%= getvar("stat_data").hp %>',
+        initialVariables: { stat_data: { hp: 10 }, $schema: { stat_data: { hp: 0 } } },
+      }),
+    ]
+  }
+  if (system.includes('You are the SoulMojito card workbench')) {
+    return ['{"personality":"Calmer under pressure."}']
+  }
+  return ['OpenAI 兼容链路 ', '验证通过']
+}
+
+const toolNamesOf = (body: JsonRecord): readonly string[] =>
+  Array.isArray(body.tools)
+    ? body.tools.flatMap((tool) => {
+        const record = asRecord(tool)
+        return record !== null && typeof record.function === 'object' && record.function !== null
+          ? [(record.function as Record<string, unknown>).name].filter(
+              (name): name is string => typeof name === 'string'
+            )
+          : []
+      })
+    : []
+
+/** Novel author tools: claim first, then commit with the returned token. */
+const novelToolCallsOf = (body: JsonRecord): readonly ScriptedToolCall[] | null => {
+  if (!toolNamesOf(body).includes('novel_body_commit')) {
+    return null
+  }
+  const text = JSON.stringify(body).replace(/\\"/g, '"')
+  if (text.includes('"committed":true')) {
+    return null
+  }
+  if (text.includes('Novel: Imported Continuation')) {
+    if (text.includes('"committed":')) {
+      return null
+    }
+    return [{ id: 'call_novel_batch', name: 'novel_writer_batch', arguments: '{"count":2}' }]
+  }
+  const unitId = /"unitId":"([^"]+)"/.exec(text)?.[1]
+  const token = /"executionToken":"([^"]+)"/.exec(text)?.[1]
+  if (unitId !== undefined && token !== undefined) {
+    const paragraphsRaw = /"paragraphs":(\[[^\]]*\])/s.exec(text)?.[1]
+    if (paragraphsRaw !== undefined) {
+      let paragraphs: string[] = []
+      try {
+        const parsed: unknown = JSON.parse(paragraphsRaw)
+        paragraphs = Array.isArray(parsed) ? parsed.filter((entry): entry is string => typeof entry === 'string') : []
+      } catch {
+        paragraphs = []
+      }
+      if (paragraphs.length > 0) {
+        return [
+          {
+            id: 'call_novel_commit',
+            name: 'novel_body_commit',
+            arguments: JSON.stringify({ unitId, executionToken: token, paragraphs }),
+          },
+        ]
+      }
+    }
+    return [{ id: 'call_novel_writer', name: 'novel_writer_delegate', arguments: '{"mode":"commit"}' }]
+  }
+  return [{ id: 'call_novel_claim', name: 'novel_unit_claim', arguments: '{}' }]
 }
 
 const handleCompletions = async (
@@ -273,15 +413,47 @@ const handleCompletions = async (
   res.writeHead(200, SSE_HEADERS)
   res.flushHeaders()
 
+  const system = systemTextOf(body)
+  if (system.includes('delegated writer of an AgentNovel project')) {
+    if (hasToolResult(body.messages)) {
+      await streamTextTurn(res, id, created, model, ['Writer committed.'])
+    } else {
+      const unitId = /Delegated unit: ([^.\s]+)/.exec(system)?.[1] ?? 'ch1-s1'
+      await streamToolCallTurn(res, id, created, model, [
+        {
+          id: 'call_writer_commit',
+          name: 'novel_body_commit',
+          arguments: JSON.stringify({
+            unitId,
+            paragraphs: ['The writer subagent advances the scene.'],
+          }),
+        },
+      ])
+    }
+    if (!res.destroyed && !res.writableEnded) {
+      res.end()
+    }
+    return
+  }
+
   const hasTools = Array.isArray(body.tools) && body.tools.length > 0
   if (hasTools) {
-    if (hasToolResult(body.messages)) {
-      await streamTextTurn(res, id, created, model)
+    const novelCalls = novelToolCallsOf(body)
+    if (novelCalls !== null) {
+      await streamToolCallTurn(res, id, created, model, novelCalls)
+    } else if (hasToolResult(body.messages)) {
+      await streamTextTurn(res, id, created, model, scriptedTextOf(body))
     } else {
-      await streamToolCallTurn(res, id, created, model)
+      await streamToolCallTurn(
+        res,
+        id,
+        created,
+        model,
+        toolNamesOf(body).includes('workbench_propose') ? WORKBENCH_TOOL_CALLS : TOOL_CALLS
+      )
     }
   } else {
-    await streamTextTurn(res, id, created, model)
+    await streamTextTurn(res, id, created, model, scriptedTextOf(body))
   }
 
   if (!res.destroyed && !res.writableEnded) {

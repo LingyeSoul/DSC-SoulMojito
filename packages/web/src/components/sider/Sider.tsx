@@ -92,9 +92,11 @@ export const Sider = ({ mobile }: { mobile: boolean }) => {
           }}
         />
       </div>
-      <GroupList />
-      <CharacterList />
-      <ChatList />
+      <div className={styles.scroll} data-testid="sider-scroll">
+        <GroupList />
+        <CharacterList />
+        <ChatList />
+      </div>
       <div className={styles.footer}>
         <PanelSlot name="sidebar.footer.action" testId="panel-sidebar-footer" />
       </div>

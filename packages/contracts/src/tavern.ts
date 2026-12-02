@@ -33,12 +33,18 @@ import type { ChatVariableValue, ScriptResultView, TavernChatMethodMap } from '.
 import type { TavernDataBankMethodMap } from './tavern-data-bank.js'
 import type { FrontendMethodMap } from './tavern-frontend.js'
 import type { StorageInfo, TavernSettings, TavernSettingsMethodMap } from './tavern-settings.js'
+import type { TavernScriptPlayMethodMap } from './tavern-script-play.js'
+import type { TavernWorkbenchMethodMap } from './tavern-workbench.js'
+import type { TavernNovelMethodMap } from './tavern-novel.js'
 
 export * from './tavern-assets.js'
 export * from './tavern-chat.js'
 export * from './tavern-data-bank.js'
 export * from './tavern-frontend.js'
 export * from './tavern-settings.js'
+export * from './tavern-script-play.js'
+export * from './tavern-workbench.js'
+export * from './tavern-novel.js'
 
 export interface CharacterScriptView {
   readonly id: string
@@ -172,6 +178,9 @@ export type TavernMethodMap = TavernAssetMethodMap &
   TavernChatMethodMap &
   TavernSettingsMethodMap &
   TavernScriptMethodMap &
+  TavernScriptPlayMethodMap &
+  TavernWorkbenchMethodMap &
+  TavernNovelMethodMap &
   TavernDataBankMethodMap &
   FrontendMethodMap
 
@@ -234,6 +243,7 @@ export const TAVERN_METHOD_NAMES = [
   'persona.import',
   'regex.list',
   'regex.save',
+  'regex.saveSource',
   'regex.import',
   'regex.export',
   'quickReplies.list',
@@ -266,6 +276,9 @@ export const TAVERN_METHOD_NAMES = [
   'chat.memories',
   'chat.dataBank',
   'chat.compact',
+  'chat.preview',
+  'chat.candidates',
+  'chat.status',
   'chat.mvuUndo',
   'chat.mvuRetry',
   'chat.mvuReplace',
@@ -307,6 +320,39 @@ export const TAVERN_METHOD_NAMES = [
   'script.globalTrees.put',
   'script.variables',
   'script.variables.replace',
+  'scriptPlay.list',
+  'scriptPlay.import',
+  'scriptPlay.read',
+  'scriptPlay.bind',
+  'scriptPlay.progress',
+  'workbench.inventory',
+  'workbench.plans',
+  'workbench.plan',
+  'workbench.apply',
+  'workbench.reject',
+  'workbench.audition',
+  'workbench.native.state',
+  'workbench.native.run',
+  'workbench.native.reset',
+  'novel.list',
+  'novel.create',
+  'novel.read',
+  'novel.writeNext',
+  'novel.importSource',
+  'novel.reviseScene',
+  'novel.schedule',
+  'novel.pause',
+  'novel.setConcurrency',
+  'novel.canonMerge',
+  'novel.canonRemove',
+  'novel.canonExtract',
+  'novel.canonApply',
+  'novel.canonDiscard',
+  'novel.resume',
+  'novel.stop',
+  'novel.applyRevision',
+  'novel.discardRevision',
+  'novel.delete',
 ] as const
 
 type DeclaredMethod = (typeof TAVERN_METHOD_NAMES)[number]

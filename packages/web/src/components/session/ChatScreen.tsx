@@ -33,8 +33,12 @@ import {
   IconScissors16,
   IconSplit16,
   IconTrash16,
+  IconWand16,
 } from '../base/icons-extra.js'
 import { Composer } from '../chatInput/Composer.js'
+import { PreviewDialog } from '../chat/PreviewDialog.js'
+import { ScriptProgressCard } from '../chat/ScriptProgressCard.js'
+import { StatusPanel } from '../chat/StatusPanel.js'
 import { RenameChatDialog } from '../chat/RenameChatDialog.js'
 import { SwitchGreetingDialog } from '../chat/SwitchGreetingDialog.js'
 import { Transcript } from '../chat/Transcript.js'
@@ -74,6 +78,7 @@ export const ChatScreen = () => {
   const [switchingOpening, setSwitchingOpening] = useState(false)
   const [confirmingCompact, setConfirmingCompact] = useState(false)
   const [compacting, setCompacting] = useState(false)
+  const [previewing, setPreviewing] = useState(false)
   const run = useChatStore(selectActiveRun)
   const panelOpen = useSidePanel((state) => state.open)
   const detail = useCharacterDetail(chat === undefined || chat.group !== null ? null : chat.character)
@@ -174,6 +179,14 @@ export const ChatScreen = () => {
                 onSelect: () => setConfirmingCompact(true),
               },
               {
+                key: 'preview',
+                label: t('preview'),
+                icon: <IconWand16 />,
+                disabled: run !== undefined,
+                testId: 'chat-menu-preview',
+                onSelect: () => setPreviewing(true),
+              },
+              {
                 key: 'panel',
                 label: panelOpen ? t('panelClose') : t('panelOpen'),
                 icon: <IconPanelRight16 />,
@@ -200,11 +213,21 @@ export const ChatScreen = () => {
       </header>
       <div className={styles.stage}>
         <div className={styles.chat} inert={panelOpen && panelSheet}>
+          <StatusPanel
+            character={chat.character}
+            chatId={chat.chatId}
+            refreshKey={chat.messages.length}
+          />
           {/* A message that cannot be drawn gives way to a way out; the header, the chat list and the composer stay. */}
           <ErrorBoundary key={chat.chatId} fallback={(error) => <RenderFailed error={error} />}>
             <Transcript />
           </ErrorBoundary>
           <div className={styles.composerWrap}>
+            <ScriptProgressCard
+              character={chat.character}
+              chatId={chat.chatId}
+              refreshKey={chat.messages.length}
+            />
             <Composer />
           </div>
         </div>
@@ -221,6 +244,7 @@ export const ChatScreen = () => {
           onClose={() => setRenaming(false)}
         />
       ) : null}
+      {previewing ? <PreviewDialog open onClose={() => setPreviewing(false)} /> : null}
       {switchingOpening && opening !== undefined ? (
         <SwitchGreetingDialog
           greetings={openings}

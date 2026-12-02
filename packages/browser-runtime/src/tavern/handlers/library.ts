@@ -3,7 +3,7 @@
  * personas, regex scripts, quick replies and workspace settings.
  */
 
-import { detectPresetKind, parsePreset } from '@dsh-soulmojito/format'
+import { detectPresetKind, parsePreset, serializeRegexScript } from '@dsh-soulmojito/format'
 import { AGENT_HISTORY_ROUNDS_MAX, AGENT_TOOL_NAMES } from '@dsc/contracts'
 import type { CharacterSummary, PresetView, TavernParams, WorldView } from '@dsc/contracts'
 import type { Decoder } from '../../protocol/decode.js'
@@ -65,8 +65,12 @@ import { ensureDefaultPreset } from '../preset-setup.js'
 import { listProviderModels, modelsUrlOf, openAiCompatibleEndpointSchema } from '../provider-probe.js'
 import { trustedFetch } from '../../trustedFetch.js'
 import { quickRepliesSaveSchema, readQuickReplySets, writeQuickReplySets } from '../quick-replies.js'
+import { writeCharacterRegexScripts, writePresetRegexScripts } from '../regex-assets.js'
 import {
   collectRegexScriptEntries,
+  saveSourceRegexScripts,
+  toRegexScriptIr,
+  toRegexScriptView,
   embeddedRegexScriptsOf,
   exportGlobalRegexScripts,
   importEmbeddedRegexScripts,
@@ -185,6 +189,23 @@ const agentModeSchema = object({
   tools: array(agentToolNameSchema),
 })
 
+const compactionSchema = object({
+  usageThresholdRatio: numberBetween(0.05, 1),
+  keepRecent: integer(1, 500),
+  maxTokens: integer(1, 8192),
+})
+
+const memoryEmbeddingSchema = object({
+  enabled: boolean,
+  model: string,
+})
+
+const regexSaveSourceSchema: Decoder<TavernParams<'regex.saveSource'>> = object({
+  source: union([literal('character'), literal('preset')], '"character" or "preset"'),
+  name: nonEmptyString,
+  scripts: array(regexScriptSchema),
+})
+
 const settingsPatchSchema: Decoder<TavernParams<'settings.update'>> = object({
   patch: partial({
     userName: nonEmptyString,
@@ -207,6 +228,8 @@ const settingsPatchSchema: Decoder<TavernParams<'settings.update'>> = object({
     allowMessageFrontendWrites: boolean,
     defaultAgentMode: boolean,
     agentMode: agentModeSchema,
+    compaction: compactionSchema,
+    memoryEmbedding: memoryEmbeddingSchema,
   }),
 })
 
@@ -653,6 +676,18 @@ export const libraryHandlers: TavernHandlerTable = {
       ctx,
       decode(params, object({ scripts: array(regexScriptSchema) }), 'regex.save.params').scripts
     ),
+  'regex.saveSource': async (ctx, params) => {
+    const input = decode(params, regexSaveSourceSchema, 'regex.saveSource.params')
+    const scripts = input.scripts.map((script, index) => toRegexScriptIr(script, index))
+    const saved = await saveSourceRegexScripts(ctx, { kind: input.source, name: input.name }, scripts)
+    const serialized = saved.map(serializeRegexScript)
+    if (input.source === 'character') {
+      await writeCharacterRegexScripts(ctx, input.name, serialized)
+    } else {
+      await writePresetRegexScripts(ctx, input.name, serialized)
+    }
+    return saved.map(toRegexScriptView)
+  },
   'regex.import': async (ctx, params) =>
     importGlobalRegexScripts(ctx, decode(params, object({ input: raw }), 'regex.import.params').input),
   'regex.export': async (ctx) => exportGlobalRegexScripts(ctx),
@@ -664,6 +699,9 @@ export const libraryHandlers: TavernHandlerTable = {
   'settings.read': async (ctx) => toTavernSettings(await readTavernState(ctx)),
   'settings.update': async (ctx, params) => {
     const { patch } = decode(params, settingsPatchSchema, 'settings.update.params')
+    if (patch.memoryEmbedding?.enabled === true && patch.memoryEmbedding.model.trim() === '') {
+      throw new Error('settings.update: memoryEmbedding.model must be set before embeddings are enabled')
+    }
     const state = await readTavernState(ctx)
     // Leaving a card must not leave its linked world in the manual selection:
     // the link follows the card, not the workspace. An explicit activeWorlds

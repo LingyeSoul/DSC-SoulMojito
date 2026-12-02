@@ -247,6 +247,34 @@ export interface ChatCompactionResult {
   readonly chat: ChatView
 }
 
+/** One proposed next message for the user; a suggestion, never an automatic send. */
+export type TurnCandidateKind = 'action' | 'scene'
+
+export interface TurnCandidateView {
+  readonly kind: TurnCandidateKind
+  readonly text: string
+}
+
+export interface TurnCandidatesView {
+  readonly items: readonly TurnCandidateView[]
+  readonly generatedAt: string
+  readonly feedback: string | null
+}
+
+/** Rendered card status template; HTML is inert output from the template sandbox. */
+export interface ChatStatusView {
+  readonly html: string | null
+  readonly error: string | null
+}
+
+/** One zero-side-effect generation: nothing is stored, settled or consumed. */
+export interface ChatPreviewResult {
+  readonly text: string
+  readonly reasoning: string
+  readonly usage: TokenUsage | null
+  readonly warnings: readonly string[]
+}
+
 export interface TavernChatMethodMap {
   /** Creates a chat with the greeting at `greetingIndex` as its opening message. */
   readonly 'chat.create': {
@@ -359,6 +387,10 @@ export interface TavernChatMethodMap {
     }
     readonly result: ChatView
   }
+  readonly 'chat.status': {
+    readonly params: { readonly character: string; readonly chatId: string }
+    readonly result: ChatStatusView
+  }
   readonly 'chat.compact': {
     readonly params: {
       readonly character: string
@@ -368,6 +400,30 @@ export interface TavernChatMethodMap {
       readonly maxTokens: number
     }
     readonly result: ChatCompactionResult
+  }
+  /** Generates an answer for one typed line without storing anything. */
+  readonly 'chat.preview': {
+    readonly params: {
+      readonly character: string
+      readonly chatId: string
+      readonly provider: AgentProvider
+      readonly maxContextTokens: number
+      readonly maxResponseTokens: number
+      readonly text: string
+    }
+    readonly result: ChatPreviewResult
+  }
+  /** Proposes 3–6 next user messages; feedback asks for a revision of the proposal. */
+  readonly 'chat.candidates': {
+    readonly params: {
+      readonly character: string
+      readonly chatId: string
+      readonly provider: AgentProvider
+      readonly maxContextTokens: number
+      readonly maxResponseTokens: number
+      readonly feedback: string | null
+    }
+    readonly result: TurnCandidatesView
   }
   /** Restores the newest un-undone MVU settlement to its before values. */
   readonly 'chat.mvuUndo': {

@@ -28,8 +28,10 @@ import {
   IconPencil16,
   IconSplit16,
   IconTrash16,
+  IconWand16,
 } from '../base/icons-extra.js'
 import { MessageUsage } from './MessageUsage.js'
+import { RewriteDialog } from './RewriteDialog.js'
 import { SwipeBar } from './SwipeBar.js'
 import styles from './MessageActions.module.css'
 
@@ -54,6 +56,7 @@ export const MessageActions = ({ message, isLast, busy, readingEdge, onEdit, onD
     (state) => (state.activeId === null ? 0 : (state.chats[state.activeId]?.messages.length ?? 0))
   )
   const [copied, setCopied] = useState(false)
+  const [rewriting, setRewriting] = useState(false)
   const clock = formatClock(message.sendDate, locale)
   const hasSwipes = message.swipes.length > 1
   const alwaysVisible = isLast && !message.isHidden
@@ -67,6 +70,16 @@ export const MessageActions = ({ message, isLast, busy, readingEdge, onEdit, onD
   }, [copied])
 
   const more: MenuOption[] = [
+    ...(isLast && !message.isUser
+      ? [{
+          key: 'rewrite',
+          label: t('rewrite'),
+          icon: <IconWand16 />,
+          disabled: busy,
+          testId: 'message-rewrite',
+          onSelect: () => setRewriting(true),
+        }]
+      : []),
     ...(message.index > 0
       ? [{ key: 'moveUp', label: t('moveUp'), icon: <IconChevronUp16 />, onSelect: () => void moveMessage(message.index, -1) }]
       : []),
@@ -159,12 +172,14 @@ export const MessageActions = ({ message, isLast, busy, readingEdge, onEdit, onD
             aria-label={t('messageActions')}
             aria-haspopup="menu"
             aria-expanded={open}
+            data-testid="message-actions-menu"
             disabled={busy}
             onClick={toggle}
           />
         )}
       </Menu>
       {!message.isUser ? <MessageUsage message={message} /> : null}
+      {rewriting ? <RewriteDialog open onClose={() => setRewriting(false)} /> : null}
     </div>
   )
 }

@@ -5,8 +5,39 @@ import { mutateChatMetadata } from './metadata.js'
 import type { TavernContext } from './store.js'
 import { readChat } from './store.js'
 
-const SUMMARY_INSTRUCTION =
-  'Summarize the earlier roleplay history below. Keep character names, established facts, unresolved goals, and recent emotional beats. Output only the summary, in at most 220 words.'
+const SUMMARY_INSTRUCTION = [
+  'You are the compaction curator for this roleplay session. Condense the conversation below into a structured checkpoint that lets the same character resume the story with no loss of essential context.',
+  '',
+  'Output EXACTLY this Markdown structure, keeping every section in order. Use terse bullets and write "(none)" for an empty section — never drop a section.',
+  '',
+  '## Story So Far',
+  '- [the plot in order: key events, turning points, and what changed for the user\'s character]',
+  '',
+  '## Characters',
+  "- [per recurring character: identity, relationship to the user's character, current location, state, promises and debts]",
+  '',
+  '## World Canon',
+  '- [established facts: places, factions, powers, items, history. Only what was established; never invent.]',
+  '',
+  '## Open Threads',
+  '- [unresolved situations, unanswered questions, foreshadowing, pending decisions]',
+  '',
+  '## Current Scene',
+  '- [time, place, who is present, the exact situation at this checkpoint]',
+  '',
+  '## Memory Maintenance',
+  '- [what was recorded with memory or variable tools, and which significant facts still need to be written]',
+  '',
+  '## Critical Context',
+  '- [user instructions about style, pacing, content boundaries, and anything the user asked to remember]',
+  '',
+  'Rules:',
+  '- Write in the same language as the conversation.',
+  '- Preserve names, titles, numbers, and quoted phrases verbatim.',
+  '- Record only what the conversation established; do not add interpretation or invent facts.',
+  '- Do NOT mention this summarization request or that the context was compacted.',
+  '- Output only the checkpoint text.',
+].join('\n')
 
 const transcriptOf = (messages: readonly ChatMessage[]): string =>
   messages

@@ -9,6 +9,8 @@ import type {
   AgentModeSettings,
   AgentToolExecution,
   AgentToolName,
+  CompactionSettings,
+  MemoryEmbeddingSettings,
   ScriptTreeNode,
   TavernSettings,
   TavernSettingsPatch,
@@ -18,6 +20,8 @@ import {
   AGENT_HISTORY_ROUNDS_MAX,
   AGENT_TOOL_NAMES,
   DEFAULT_AGENT_MODE_SETTINGS,
+  DEFAULT_COMPACTION_SETTINGS,
+  DEFAULT_MEMORY_EMBEDDING_SETTINGS,
   DEFAULT_WORLD_INFO_SETTINGS,
 } from '@dsc/contracts'
 import { RevisionConflictError } from '../fs/atomic.js'
@@ -65,6 +69,10 @@ export interface TavernState {
   readonly defaultAgentMode: boolean
   /** Managed-turn parameters, applied on every managed generation. */
   readonly agentMode: AgentModeSettings
+  /** Automatic compaction gate and summary window. */
+  readonly compaction: CompactionSettings
+  /** Lexical memory retrieval, optionally upgraded with provider embeddings. */
+  readonly memoryEmbedding: MemoryEmbeddingSettings
   /** Regex script id → owning character name; unowned scripts are global. */
   readonly regexScriptOwners: Readonly<Record<string, string>>
   /** Regex script id → owning preset name; unowned scripts are global. */
@@ -120,6 +128,8 @@ export const defaultTavernState = (): TavernState => ({
   allowMessageFrontendWrites: false,
   defaultAgentMode: false,
   agentMode: DEFAULT_AGENT_MODE_SETTINGS,
+  compaction: DEFAULT_COMPACTION_SETTINGS,
+  memoryEmbedding: DEFAULT_MEMORY_EMBEDDING_SETTINGS,
   regexScriptOwners: {},
   regexScriptPresetOwners: {},
   regexOwnershipVersion: 0,
@@ -364,6 +374,47 @@ const readAgentMode = (record: Record<string, unknown>): AgentModeSettings => {
   }
 }
 
+/** Validates the compaction block; a malformed field names its path. */
+const readCompaction = (record: Record<string, unknown>): CompactionSettings => {
+  const value = record.compaction
+  if (value === undefined) {
+    return DEFAULT_COMPACTION_SETTINGS
+  }
+  if (!isRecord(value)) {
+    throw new StateFormatError('compaction', 'an object')
+  }
+  const ratio = readNumber(value, 'usageThresholdRatio', DEFAULT_COMPACTION_SETTINGS.usageThresholdRatio)
+  if (ratio < 0.05 || ratio > 1) {
+    throw new StateFormatError('compaction.usageThresholdRatio', 'a number from 0.05 to 1')
+  }
+  const keepRecent = readNumber(value, 'keepRecent', DEFAULT_COMPACTION_SETTINGS.keepRecent)
+  if (!Number.isSafeInteger(keepRecent) || keepRecent < 1) {
+    throw new StateFormatError('compaction.keepRecent', 'a positive integer')
+  }
+  const maxTokens = readNumber(value, 'maxTokens', DEFAULT_COMPACTION_SETTINGS.maxTokens)
+  if (!Number.isSafeInteger(maxTokens) || maxTokens < 1) {
+    throw new StateFormatError('compaction.maxTokens', 'a positive integer')
+  }
+  return { usageThresholdRatio: ratio, keepRecent, maxTokens }
+}
+
+/** Validates the memory embedding block; the model may stay empty while disabled. */
+const readMemoryEmbedding = (record: Record<string, unknown>): MemoryEmbeddingSettings => {
+  const value = record.memoryEmbedding
+  if (value === undefined) {
+    return DEFAULT_MEMORY_EMBEDDING_SETTINGS
+  }
+  if (!isRecord(value)) {
+    throw new StateFormatError('memoryEmbedding', 'an object')
+  }
+  const enabled = readBoolean(value, 'enabled', DEFAULT_MEMORY_EMBEDDING_SETTINGS.enabled)
+  const model = readString(value, 'model', DEFAULT_MEMORY_EMBEDDING_SETTINGS.model).trim()
+  if (enabled && model === '') {
+    throw new StateFormatError('memoryEmbedding.model', 'a non-empty string when embeddings are enabled')
+  }
+  return { enabled, model }
+}
+
 /** Parses the file bytes; unknown keys are ignored so older and newer files both load. */
 export const decodeTavernState = (bytes: Uint8Array): TavernState => {
   let parsed: unknown
@@ -404,6 +455,8 @@ export const decodeTavernState = (bytes: Uint8Array): TavernState => {
     allowMessageFrontendWrites: readBoolean(parsed, 'allowMessageFrontendWrites', false),
     defaultAgentMode: readBoolean(parsed, 'defaultAgentMode', false),
     agentMode: readAgentMode(parsed),
+    compaction: readCompaction(parsed),
+    memoryEmbedding: readMemoryEmbedding(parsed),
     regexScriptOwners: readStringMap(parsed, 'regexScriptOwners'),
     regexScriptPresetOwners: readStringMap(parsed, 'regexScriptPresetOwners'),
     regexOwnershipVersion: readNumber(parsed, 'regexOwnershipVersion', 0),
@@ -439,6 +492,8 @@ export const toTavernSettings = (state: TavernState): TavernSettings => ({
   allowMessageFrontendWrites: state.allowMessageFrontendWrites,
   defaultAgentMode: state.defaultAgentMode,
   agentMode: state.agentMode,
+  compaction: state.compaction,
+  memoryEmbedding: state.memoryEmbedding,
 })
 
 export const writeTavernState = async (ctx: TavernContext, state: TavernState): Promise<void> => {
@@ -514,6 +569,8 @@ export const patchTavernState = async (
         patch.allowMessageFrontendWrites ?? state.allowMessageFrontendWrites,
       defaultAgentMode: patch.defaultAgentMode ?? state.defaultAgentMode,
       agentMode: patch.agentMode ?? state.agentMode,
+      compaction: patch.compaction ?? state.compaction,
+      memoryEmbedding: patch.memoryEmbedding ?? state.memoryEmbedding,
       regexScriptOwners: state.regexScriptOwners,
       regexScriptPresetOwners: state.regexScriptPresetOwners,
       regexOwnershipVersion: state.regexOwnershipVersion,

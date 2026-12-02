@@ -5,6 +5,7 @@ import type { TavernContext } from './store.js'
 import { readCharacter, readChat, readWorld } from './store.js'
 import { resolveChatWorlds } from './chat-worlds.js'
 import { mutateChatMetadata } from './metadata.js'
+import { boundScriptOf, getScript, normalizeScriptProgress } from './script-play.js'
 import { readTavernState } from './state.js'
 
 interface ToolDetails {
@@ -291,6 +292,112 @@ export const createTavernTools = (
     },
   }
 
+  const scriptRead: AgentTool<object, ToolDetails> = {
+    name: 'tavern_script_read',
+    label: 'Script segment read',
+    description:
+      'Reads one segment of the script bound to the current character. Omit chunkIndex to read the segment at the current progress position. Returns found:false when no script is bound.',
+    parameters: {
+      type: 'object',
+      properties: {
+        chunkIndex: { type: 'integer', description: 'Zero-based segment index; out-of-range values clamp.' },
+        maxChars: { type: 'integer', description: 'Maximum text characters (default 2400, max 4000).' },
+      },
+      additionalProperties: false,
+    },
+    execute: async (_toolCallId, params) => {
+      const { card } = await readCharacter(ctx, speaker)
+      const scriptName = boundScriptOf(card)
+      if (scriptName === undefined) {
+        return textResult(JSON.stringify({ found: false }), { kind: 'script', count: 0 })
+      }
+      const script = await getScript(ctx, scriptName)
+      if (script === undefined || script.chunks.length === 0) {
+        return textResult(JSON.stringify({ found: false }), { kind: 'script', count: 0 })
+      }
+      const log = await readChat(ctx, owner, chatId)
+      const progress = normalizeScriptProgress(log.header.chat_metadata['scriptProgress'])
+      const current =
+        progress !== undefined && progress.scriptName === scriptName
+          ? Math.min(progress.chunkIndex, script.chunks.length - 1)
+          : 0
+      const requested = isRecord(params) && typeof params['chunkIndex'] === 'number' ? params['chunkIndex'] : current
+      const chunkIndex = Math.max(0, Math.min(script.chunks.length - 1, Math.trunc(requested)))
+      const maxChars =
+        isRecord(params) && typeof params['maxChars'] === 'number'
+          ? Math.max(1, Math.min(4000, Math.trunc(params['maxChars'])))
+          : 2400
+      const chunk = script.chunks[chunkIndex]
+      const text = chunk?.text ?? ''
+      return textResult(
+        JSON.stringify({
+          found: true,
+          scriptName,
+          chunkIndex,
+          chunkCount: script.chunks.length,
+          text: text.slice(0, maxChars),
+          truncated: text.length > maxChars,
+        }),
+        { kind: 'script', count: 1 }
+      )
+    },
+  }
+
+  const scriptAdvance: AgentTool<object, ToolDetails> = {
+    name: 'tavern_script_advance',
+    label: 'Script segment advance',
+    description:
+      'Advances the bound script progress by exactly one segment after the latest story covered the current segment. Do not advance on a deviation.',
+    parameters: {
+      type: 'object',
+      properties: { note: { type: 'string', description: 'Optional alignment note (max 200 characters).' } },
+      additionalProperties: false,
+    },
+    execute: async (_toolCallId, params) => {
+      const { card } = await readCharacter(ctx, speaker)
+      const scriptName = boundScriptOf(card)
+      if (scriptName === undefined) {
+        return textResult(JSON.stringify({ found: false }), { kind: 'script', count: 0 })
+      }
+      const script = await getScript(ctx, scriptName)
+      if (script === undefined || script.chunks.length === 0) {
+        return textResult(JSON.stringify({ found: false }), { kind: 'script', count: 0 })
+      }
+      const log = await readChat(ctx, owner, chatId)
+      const prior = normalizeScriptProgress(log.header.chat_metadata['scriptProgress'])
+      const priorIndex =
+        prior !== undefined && prior.scriptName === scriptName
+          ? Math.min(prior.chunkIndex, script.chunks.length - 1)
+          : 0
+      const done = priorIndex >= script.chunks.length - 1
+      const chunkIndex = done ? priorIndex : priorIndex + 1
+      const note =
+        isRecord(params) && typeof params['note'] === 'string' && params['note'].trim() !== ''
+          ? params['note'].trim().slice(0, 200)
+          : undefined
+      await mutateChatMetadata(ctx, owner, chatId, (metadata) => ({
+        ...metadata,
+        scriptProgress: {
+          scriptName,
+          chunkIndex,
+          alignedAt: new Date().toISOString(),
+          ...(note === undefined ? {} : { lastNote: note }),
+        },
+      }))
+      return textResult(
+        JSON.stringify({
+          found: true,
+          scriptName,
+          chunkIndex,
+          chunkCount: script.chunks.length,
+          done,
+          ...(note === undefined ? {} : { lastNote: note }),
+        }),
+        { kind: 'script', count: 1 }
+      )
+    },
+  }
+
   return [
     characterGet,
     loreSearch,
@@ -300,5 +407,7 @@ export const createTavernTools = (
     variableSet,
     memorySearch,
     memoryWrite,
+    scriptRead,
+    scriptAdvance,
   ]
 }

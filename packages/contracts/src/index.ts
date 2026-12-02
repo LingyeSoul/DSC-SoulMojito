@@ -43,7 +43,7 @@ export interface OpenAiCompatibleEndpoint {
 
 export interface FauxProvider {
   readonly kind: 'faux'
-  readonly scenario: 'tools' | 'slow' | 'chat'
+  readonly scenario: 'tools' | 'slow' | 'chat' | 'novel' | 'canon'
 }
 
 export type AgentProvider = OpenAiCompatibleProvider | FauxProvider

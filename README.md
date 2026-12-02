@@ -71,7 +71,7 @@ docs/
 
 ## 下一步
 
-按[能力矩阵](docs/05-capability-matrix.md)第 2、5 节收口：内容生产面（小说 / 写卡工作台 / 剧本 / 游戏 / Mods）、JSR TavernHelper 写面/GM 面、MVU `$schema`/`$rules` 守卫与 undo/retry、管理面板的后续分区；需要决策的安全项（世界书关键词 ReDoS、worker → 主线程消息校验、宿主 CSP），以及真机 Safari / WebKit 的 OPFS。IM 与向量检索按当前范围暂缓。NDJSON 不再保留第二套传输。
+按[能力矩阵](docs/05-capability-matrix.md)第 2、5 节收口：剩余内容生产面（游戏 / Mods）、需要决策的安全项（世界书关键词 ReDoS、worker → 主线程消息校验、宿主 CSP），以及真机 Safari / WebKit 的 OPFS。记忆远程嵌入、剧本、小说与原作导入续写、LLM 工具编排的后台调度器、W1/W2 写手子代理、跨小说检索、可配 1–4 并发度、跨小说 canon 合并与正文 canon 抽取/冲突检测、原生工作台 Agent 会话、卡转 MVU 与状态栏均已落地；本地 ONNX、数据银行向量与 IM 按当前范围暂缓。NDJSON 不再保留第二套传输。
 
 ## 许可证
 

@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { button as MotionButton } from 'motion/react-m'
-import { useEffect, useRef, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type {
   QuickReplySetView,
   ScriptGenerationMode,
@@ -30,7 +30,7 @@ import {
   useSpeaker,
 } from '../../services/chat/store.js'
 import { IconStopFill16 } from '../base/icons.js'
-import { IconSend16, IconSparkles16, IconWand16 } from '../base/icons-extra.js'
+import { IconList16, IconSend16, IconSparkles16, IconWand16 } from '../base/icons-extra.js'
 import { IconButton } from '../base/IconButton.js'
 import { Menu } from '../base/Menu.js'
 import { AutoGrowTextArea } from './AutoGrowTextArea.js'
@@ -40,6 +40,7 @@ import { ContextRing } from './ContextRing.js'
 import { ModelPicker } from './ModelPicker.js'
 import { OutputSpeed } from './OutputSpeed.js'
 import { PanelSlot } from '../panel/PanelSlot.js'
+import { CandidatesDialog } from '../chat/CandidatesDialog.js'
 import styles from './Composer.module.css'
 
 const MIN_ROWS = 1
@@ -80,6 +81,7 @@ export const Composer = () => {
     speaker !== '' && enabledMembers.includes(speaker) ? speaker : ''
   const triggerMember = selectedMember === '' ? undefined : selectedMember
   const boxRef = useRef<HTMLDivElement>(null)
+  const [candidatesOpen, setCandidatesOpen] = useState(false)
   const press = usePressFeedback()
   const providerReady = active !== null && toAgentProvider(active) !== null
   const quickReplySets = (quickReplies.value ?? []).filter((set) => set.enabled)
@@ -194,6 +196,15 @@ export const Composer = () => {
             </Menu>
           )}
           <IconButton
+            icon={<IconList16 />}
+            tooltip={t('candidates')}
+            tooltipPlacement="top"
+            aria-haspopup="dialog"
+            disabled={run !== undefined || !providerReady}
+            data-testid="candidates-open"
+            onClick={() => setCandidatesOpen(true)}
+          />
+          <IconButton
             icon={<IconWand16 />}
             tooltip={t('impersonate')}
             tooltipPlacement="top"
@@ -228,6 +239,11 @@ export const Composer = () => {
         </div>
       </div>
       <p className={styles.caveat}>{t('contentCaveat')}</p>
+      <CandidatesDialog
+        open={candidatesOpen}
+        onClose={() => setCandidatesOpen(false)}
+        onPick={(text) => setDraftText(sessionId, text)}
+      />
     </div>
   )
 }

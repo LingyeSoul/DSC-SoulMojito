@@ -16,6 +16,9 @@ import { libraryHandlers } from './handlers/library.js'
 import { messageHandlers } from './handlers/message.js'
 import { promptViewHandlers } from './handlers/prompt-view.js'
 import { scriptHandlers } from './handlers/script.js'
+import { scriptPlayHandlers } from './handlers/script-play.js'
+import { workbenchHandlers } from './handlers/workbench.js'
+import { novelHandlers } from './handlers/novel.js'
 import { ensureTavernDirs } from './store.js'
 
 const composed = {
@@ -25,6 +28,9 @@ const composed = {
   ...messageHandlers,
   ...generationHandlers,
   ...scriptHandlers,
+  ...scriptPlayHandlers,
+  ...workbenchHandlers,
+  ...novelHandlers,
   ...backupHandlers,
   ...promptViewHandlers,
   ...dataBankHandlers,

@@ -42,6 +42,7 @@ const buildRequestOf = async (harness: Harness, chatId: string) =>
     maxResponseTokens: 256,
     feedback: null,
     model: 'faux-rp',
+    consumeInjections: true,
   })
 
 /** Runs one managed send with the tool-loop faux scenario and resolves with the finished chat. */

@@ -1341,22 +1341,40 @@ const putPersona = async (payload: Readonly<Record<string, unknown>>): Promise<R
 }
 
 const putSessionRegex = async (
+  character: string,
   payload: Readonly<Record<string, unknown>>
-): Promise<{ readonly scripts: readonly unknown[] }> => {
+): Promise<{ readonly scripts: readonly RegexScriptView[] }> => {
   const type = typeof payload['type'] === 'string' ? payload['type'] : 'global'
-  if (type !== 'global') {
-    throw new Error(
-      `TavernHelper regex writes target the global table only; "${type}" scripts belong to the card or preset asset`
-    )
-  }
   const scripts = Array.isArray(payload['scripts']) ? payload['scripts'] : null
   if (scripts === null) {
     throw new Error('TavernHelper replaceTavernRegexes expects a scripts array')
   }
   // The prelude's `fromTavernRegex` emits exactly this host shape.
   const hostScripts = scripts as RegexScriptView[]
-  const saved = await tavernRpc.call('regex.save', { scripts: hostScripts })
-  return { scripts: saved.map((entry) => entry.script) }
+  if (type === 'global') {
+    const saved = await tavernRpc.call('regex.save', { scripts: hostScripts })
+    return { scripts: saved.map((entry) => entry.script) }
+  }
+  if (type === 'character') {
+    return {
+      scripts: await tavernRpc.call('regex.saveSource', {
+        source: 'character',
+        name: character,
+        scripts: hostScripts,
+      }),
+    }
+  }
+  if (type === 'preset') {
+    const preset = await activePresetForWrite(character)
+    return {
+      scripts: await tavernRpc.call('regex.saveSource', {
+        source: 'preset',
+        name: preset,
+        scripts: hostScripts,
+      }),
+    }
+  }
+  throw new Error(`TavernHelper regex type "${type}" is not global, character or preset`)
 }
 
 const activePresetForWrite = async (character: string): Promise<string> => {
@@ -1772,7 +1790,7 @@ export const installTavernHelperBridge = (options: TavernHelperBridgeOptions): T
       case 'personas.put':
         return putPersona(payload)
       case 'regex.put-session':
-        return putSessionRegex(payload)
+        return putSessionRegex(character, payload)
       case 'messages.set': {
         const updates = Array.isArray(payload['messages']) ? payload['messages'] : null
         if (updates === null) {

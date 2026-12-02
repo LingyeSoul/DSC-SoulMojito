@@ -485,6 +485,15 @@ export interface TavernAssetMethodMap {
     readonly params: { readonly scripts: readonly RegexScriptView[] }
     readonly result: readonly RegexScriptEntry[]
   }
+  /** Replaces one card's or preset's embedded regex scripts. */
+  readonly 'regex.saveSource': {
+    readonly params: {
+      readonly source: 'character' | 'preset'
+      readonly name: string
+      readonly scripts: readonly RegexScriptView[]
+    }
+    readonly result: readonly RegexScriptView[]
+  }
   /** Accepts any ST regex export shape (array, `{regex_scripts}`, single script) and merges by script name. */
   readonly 'regex.import': { readonly params: { readonly input: unknown }; readonly result: readonly RegexScriptEntry[] }
   readonly 'regex.export': { readonly params: null; readonly result: { readonly fileName: string; readonly json: readonly unknown[] } }

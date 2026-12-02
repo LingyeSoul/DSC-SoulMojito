@@ -50,18 +50,45 @@
   min-height: 0;
 }
 
-/* Navigation column: sections as a quiet vertical list with a lime "you are here" bar. */
-.navigation {
+/* Navigation column: a search field above sections arranged as a quiet vertical list. */
+.rail {
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
-  gap: 2px;
   width: 184px;
-  padding: var(--mo-space-2);
+  min-height: 0;
   background-color: var(--mo-glass-panel-bg);
   box-shadow: inset -1px 0 0 var(--glass-edge);
+}
+
+.searchBar {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: var(--mo-space-2);
+  padding: var(--mo-space-2);
+}
+
+.mobileJump {
+  display: none;
+}
+
+.navigation {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 2px;
+  min-height: 0;
+  padding: 0 var(--mo-space-2) var(--mo-space-2);
   overflow-y: auto;
   overscroll-behavior-y: contain;
+}
+
+.noMatches {
+  padding: var(--mo-space-3) var(--mo-space-2);
+  font-size: var(--mo-text-sm);
+  line-height: var(--mo-leading);
+  color: var(--mo-ink-3);
 }
 
 /* A heading for each block of sections; it scrolls with the rail instead of covering rows. */
@@ -142,10 +169,41 @@
     flex-direction: column;
   }
 
+  .rail {
+    width: auto;
+    box-shadow: none;
+  }
+
+  .searchBar {
+    flex-direction: row;
+    align-items: center;
+    padding: var(--mo-space-2) var(--mo-space-3) 0;
+  }
+
+  .searchBar > :first-child {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .mobileJump {
+    display: block;
+    flex: 0 0 132px;
+    height: 36px;
+    padding: 0 var(--mo-space-2);
+    border: none;
+    border-radius: var(--mo-r-pill);
+    background-color: var(--mo-glass-field-bg);
+    box-shadow: var(--mo-glass-field-shadow);
+    color: var(--mo-ink);
+    font: inherit;
+    font-size: var(--mo-text-sm);
+  }
+
   /* One scrollable strip keeps the content on screen instead of stacking four rows of tabs. */
   .navigation {
     flex-direction: row;
     flex-wrap: nowrap;
+    flex: 0 0 auto;
     width: auto;
     padding: var(--mo-space-2) var(--mo-space-3);
     border-right: none;

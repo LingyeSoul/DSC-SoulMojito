@@ -38,6 +38,7 @@ const requestFor = async (harness: Harness, chatId: string) => {
     maxResponseTokens: 256,
     feedback: null,
     model: 'faux-rp',
+    consumeInjections: true,
   })
 }
 

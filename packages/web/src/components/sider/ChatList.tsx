@@ -22,6 +22,8 @@ import { IconArchive16, IconCopy16, IconExport16, IconImport16, IconPencil16, Ic
 import { closeMobileSider } from './mobileSiderState.js'
 import styles from './ChatList.module.css'
 
+const CHAT_PREVIEW_LIMIT = 10
+
 /** One chat of the active character: its title or date, lineage badges, and a menu of chat actions. */
 export const ChatRow = ({ summary, active }: { summary: ChatSummaryView; active: boolean }) => {
   const t = useTranslate()
@@ -106,7 +108,12 @@ export const ChatList = () => {
   const character = useChatStore((state) => state.activeCharacter)
   const activeId = useChatStore((state) => state.activeId)
   const chats = useChatStore((state) => (character === null ? [] : (state.chatLists[character] ?? [])))
+  const [expanded, setExpanded] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
+  const keyOf = (summary: ChatSummaryView): string => `${summary.character}\u0000${summary.chatId}`
+  const preview = expanded ? chats : chats.slice(0, CHAT_PREVIEW_LIMIT)
+  const activeChat = activeId === null ? undefined : chats.find((summary) => keyOf(summary) === activeId)
+  const visible = activeChat !== undefined && !preview.includes(activeChat) ? [...preview, activeChat] : preview
   // The list belongs to a character; with none selected the rail shows only the library and settings.
   if (character === null) {
     return null
@@ -145,8 +152,8 @@ export const ChatList = () => {
         ) : null}
       </div>
       <div className={styles.list} role="list">
-        {chats.map((summary) => {
-          const sessionId = `${summary.character}\u0000${summary.chatId}`
+        {visible.map((summary) => {
+          const sessionId = keyOf(summary)
           return (
             <div key={sessionId} role="listitem">
               <ChatRow summary={summary} active={sessionId === activeId} />
@@ -159,6 +166,16 @@ export const ChatList = () => {
           </div>
         ) : null}
       </div>
+      {chats.length > CHAT_PREVIEW_LIMIT ? (
+        <button
+          type="button"
+          className={styles.more}
+          data-testid="chats-show-all"
+          onClick={() => setExpanded((current) => !current)}
+        >
+          {t(expanded ? 'panelShowLess' : 'panelShowMore')}
+        </button>
+      ) : null}
     </section>
   )
 }
