@@ -113,7 +113,7 @@ export const AgentTrace = ({ trace, live, thinking, className }: AgentTraceProps
   }
   const labels = labelsOf(t)
   return (
-    <div className={cn('flex flex-col gap-1.5', className)} data-testid="agent-trace">
+    <div className={cn('glass-scope flex flex-col gap-1.5', className)} data-testid="agent-trace">
       {visible.map((entry, index) => {
         if (entry.kind === 'reasoning') {
           const last = index === visible.length - 1

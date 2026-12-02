@@ -64,7 +64,7 @@ export const Reasoning = ({
         <span
           className={cn(
             'flex size-4 shrink-0 items-center justify-center text-[var(--mo-accent-ink)]',
-            thinking && 'animate-spin'
+            thinking && 'animate-spin motion-reduce:animate-none'
           )}
           aria-hidden="true"
         >
@@ -88,7 +88,7 @@ export const Reasoning = ({
         )}
         <span
           className={cn(
-            'shrink-0 text-[var(--mo-ink-3)] transition-transform duration-200',
+            'shrink-0 text-[var(--mo-ink-3)] transition-transform duration-200 motion-reduce:transition-none',
             open && 'rotate-180'
           )}
         >

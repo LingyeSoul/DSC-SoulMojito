@@ -1,4 +1,4 @@
-import LoaderCircle from 'lucide-react/icons/loader-circle'
+import { IconLoadingSized } from './icons.js'
 import styles from './Spinner.module.css'
 
 export type SpinnerProps = {
@@ -11,14 +11,7 @@ export type SpinnerProps = {
 /** Busy indicator. The arc spins unless the user asked for reduced motion. */
 export const Spinner = ({ size, label }: SpinnerProps) => (
   <span className={styles.spinner} role="status" style={{ width: size, height: size }}>
-    <LoaderCircle
-      className={styles.arc}
-      size={size}
-      strokeWidth={2}
-      nonScalingStroke
-      aria-hidden="true"
-      focusable="false"
-    />
+    <IconLoadingSized className={styles.arc} size={size} />
     <span className={styles.label}>{label}</span>
   </span>
 )

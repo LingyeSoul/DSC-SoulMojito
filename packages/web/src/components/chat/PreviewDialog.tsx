@@ -5,6 +5,7 @@ import { requestPreview } from '../../services/chat/runs.js'
 import { Button } from '../base/Button.js'
 import { Modal } from '../base/Modal.js'
 import { TextArea } from '../base/TextArea.js'
+import { Reasoning } from '../ui/reasoning.js'
 import styles from './AuxDialogs.module.css'
 
 interface PreviewDialogProps {
@@ -86,10 +87,18 @@ export const PreviewDialog = ({ open, onClose }: PreviewDialogProps) => {
             {result.text}
           </div>
           {result.reasoning === '' ? null : (
-            <details className={styles.reasoning}>
-              <summary>{t('reasoning')}</summary>
-              <div className={styles.result}>{result.reasoning}</div>
-            </details>
+            <div className="glass-scope">
+              <Reasoning
+                thinking={false}
+                defaultOpen={false}
+                label={t('reasoning')}
+                thinkingLabel={t('reasoningStreaming')}
+                previewText={result.reasoning}
+                testId="preview-reasoning"
+              >
+                {result.reasoning}
+              </Reasoning>
+            </div>
           )}
           {result.warnings.length === 0 ? null : (
             <ul className={styles.warnings}>

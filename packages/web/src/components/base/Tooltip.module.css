@@ -1,9 +1,10 @@
 .trigger {
-  display: contents;
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
 }
 
 .tooltip {
-  position: fixed;
   z-index: 2000;
   box-sizing: border-box;
   max-width: calc(100vw - 28px);
@@ -17,4 +18,22 @@
   font-size: 12px;
   line-height: 1.5;
   pointer-events: none;
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity var(--ds-transition-duration) var(--ds-ease-in-out),
+    transform var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
+.tooltip[data-starting-style],
+.tooltip[data-ending-style] {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tooltip {
+    transition: none;
+    transform: none;
+  }
 }

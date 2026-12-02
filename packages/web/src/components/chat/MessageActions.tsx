@@ -166,7 +166,7 @@ export const MessageActions = ({ message, isLast, busy, readingEdge, onEdit, onD
         onClick={() => void setMessageHidden(message.index, !message.isHidden)}
       />
       <Menu options={more}>
-        {({ open, toggle }) => (
+        {({ open }) => (
           <IconButton
             icon={<IconEllipsisOutline16 />}
             aria-label={t('messageActions')}
@@ -174,7 +174,6 @@ export const MessageActions = ({ message, isLast, busy, readingEdge, onEdit, onD
             aria-expanded={open}
             data-testid="message-actions-menu"
             disabled={busy}
-            onClick={toggle}
           />
         )}
       </Menu>

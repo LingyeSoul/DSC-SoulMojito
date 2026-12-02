@@ -1,13 +1,26 @@
-.overlay {
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background-color: var(--mo-scrim);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  opacity: 1;
+  transition: opacity 0.4s var(--ds-ease-in-out);
+}
+
+.backdrop[data-starting-style],
+.backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.viewport {
   position: fixed;
   inset: 0;
   z-index: 1000;
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: var(--mo-scrim);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }
 
 .content {
@@ -26,6 +39,29 @@
   box-shadow: var(--mo-glass-pop-shadow);
   backdrop-filter: var(--mo-glass-blur);
   -webkit-backdrop-filter: var(--mo-glass-blur);
+  opacity: 1;
+  transform: perspective(500px) rotateX(0deg) scale(1);
+  transition:
+    opacity 0.4s var(--ds-ease-in-out),
+    transform 0.4s cubic-bezier(0.34, 1.2, 0.64, 1);
+}
+
+.content[data-starting-style],
+.content[data-ending-style] {
+  opacity: 0;
+  transform: perspective(500px) rotateX(-20deg) scale(0.8);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop,
+  .content {
+    transition: none;
+  }
+
+  .content[data-starting-style],
+  .content[data-ending-style] {
+    transform: none;
+  }
 }
 
 .header {

@@ -33,7 +33,7 @@ import Trash2 from 'lucide-react/icons/trash-2'
 import Upload from 'lucide-react/icons/upload'
 import Volume2 from 'lucide-react/icons/volume-2'
 import X from 'lucide-react/icons/x'
-import { filledLucideIcon, lucideIcon } from './lucide.js'
+import { filledLucideIcon, lucideIcon, sizedLucideIcon } from './lucide.js'
 
 export const IconCheckOutline16 = lucideIcon(Check, 16)
 export const IconChevronDownOutline14 = lucideIcon(ChevronDown, 14)
@@ -51,6 +51,7 @@ export const IconFollowsystemOutline16 = lucideIcon(Monitor, 16)
 export const IconLightOutline16 = lucideIcon(Sun, 16)
 export const IconLinkOutline14 = lucideIcon(Link, 14)
 export const IconLoadingOutline16 = lucideIcon(LoaderCircle, 16)
+export const IconLoadingSized = sizedLucideIcon(LoaderCircle)
 export const IconMenuOutline20 = lucideIcon(Menu, 20)
 export const IconNewChatOutline20 = lucideIcon(MessageSquarePlus, 20)
 export const IconPanelLeftOutline16 = lucideIcon(PanelLeft, 16)

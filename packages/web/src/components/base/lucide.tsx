@@ -30,3 +30,18 @@ export const filledLucideIcon = (Glyph: LucideIcon, size: number) => {
   )
   return Icon
 }
+
+/** An icon whose caller chooses the size; it keeps the shell stroke and decorative semantics. */
+export const sizedLucideIcon = (Glyph: LucideIcon) => {
+  const Icon = ({ size, className }: { readonly size: number; readonly className?: string }) => (
+    <Glyph
+      size={size}
+      strokeWidth={STROKE_WIDTH}
+      nonScalingStroke
+      className={className}
+      aria-hidden="true"
+      focusable="false"
+    />
+  )
+  return Icon
+}

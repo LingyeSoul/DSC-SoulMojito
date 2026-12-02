@@ -1,7 +1,6 @@
-import { useEffect, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
+import type { ReactNode } from 'react'
 import { useIsMobile } from '../../app/viewport.js'
-import { useAnchoredPosition, useDelayedOpen } from './anchored.js'
+import { Tooltip as TooltipRoot, TooltipContent, TooltipTrigger } from '../ui/tooltip.js'
 import styles from './Tooltip.module.css'
 
 export type TooltipPlacement = 'top' | 'bottom'
@@ -14,7 +13,7 @@ const ENTER_DELAY = 100
  */
 export const Tooltip = ({
   content,
-  placement = 'top',
+  placement,
   children,
 }: {
   content: ReactNode
@@ -22,49 +21,20 @@ export const Tooltip = ({
   children: ReactNode
 }) => {
   const isMobile = useIsMobile()
-  const { open, setOpen, schedule, cancel } = useDelayedOpen()
-  const { anchorRef, floatingRef, position } = useAnchoredPosition<HTMLSpanElement, HTMLDivElement>(
-    open,
-    { side: placement, align: 'center', measureFirstChild: true, measureKey: content }
-  )
-
-  useEffect(() => () => cancel(), [cancel])
-
-  // 滚动时收起提示。
-  useEffect(() => {
-    if (!open) {
-      return
-    }
-    const onScroll = () => setOpen(false)
-    window.addEventListener('scroll', onScroll, true)
-    return () => window.removeEventListener('scroll', onScroll, true)
-  }, [open, setOpen])
-
-  const visible = open && !isMobile && Boolean(content)
-
+  const enabled = !isMobile && Boolean(content)
+  const side = placement ?? 'top'
   return (
-    <>
-      <span
-        ref={anchorRef}
-        className={styles.trigger}
-        onMouseEnter={() => schedule(true, ENTER_DELAY)}
-        onMouseLeave={() => schedule(false, 0)}
+    <TooltipRoot disabled={!enabled}>
+      <TooltipTrigger
+        render={<span className={styles.trigger} />}
+        delay={ENTER_DELAY}
+        closeDelay={0}
       >
         {children}
-      </span>
-      {visible
-        ? createPortal(
-            <div
-              ref={floatingRef}
-              role="tooltip"
-              className={styles.tooltip}
-              style={position ?? { top: 0, left: 0, visibility: 'hidden' }}
-            >
-              {content}
-            </div>,
-            document.body
-          )
-        : null}
-    </>
+      </TooltipTrigger>
+      <TooltipContent side={side} sideOffset={4} className={styles.tooltip}>
+        {content}
+      </TooltipContent>
+    </TooltipRoot>
   )
 }

@@ -1,26 +1,11 @@
 import clsx from 'clsx'
-import { AnimatePresence } from 'motion/react'
-import { div as MotionDiv } from 'motion/react-m'
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
-import {
-  blur,
-  scale,
-  spring,
-  transition as motionTransition,
-  useShouldReduceMotion,
-} from '@animate-ui/react/utils/motion'
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslate } from '../../i18n/index.js'
+import { Dialog, DialogBackdrop, DialogPopup, DialogPortal, DialogTitle, DialogViewport } from '../ui/dialog.js'
 import { IconCloseOutline16 } from './icons.js'
 import { IconButton } from './IconButton.js'
-import { trapTabKey, useFocusContainment, useRootInert } from './overlayFocus.js'
+import { useRootInert } from './overlayFocus.js'
 import styles from './Modal.module.css'
-
-/** 当前打开的弹窗，后打开的在末尾；叠放时 Esc 只关闭最上层 */
-const openModals: object[] = []
-
-const TIPPED = `perspective(500px) rotateX(-20deg) scale(${scale.dialog})`
-const UPRIGHT = 'perspective(500px) rotateX(0deg) scale(1)'
 
 /** 遮罩 + 居中卡片，Esc / 点遮罩关闭 */
 export const Modal = ({
@@ -53,10 +38,13 @@ export const Modal = ({
 }) => {
   const t = useTranslate()
   const titleId = useId()
-  const contentRef = useRef<HTMLDivElement>(null)
-  const reduce = useShouldReduceMotion()
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
+  // Base UI only animates an open that starts after mount; mount closed for one layout pass.
+  const [ready, setReady] = useState(false)
+  useLayoutEffect(() => {
+    setReady(true)
+  }, [])
   const [closing, setClosing] = useState(false)
   const closingRef = useRef(false)
   closingRef.current = closing
@@ -72,70 +60,38 @@ export const Modal = ({
   const requestCloseRef = useRef(requestClose)
   requestCloseRef.current = requestClose
 
-  useEffect(() => {
-    const token = {}
-    openModals.push(token)
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && openModals.at(-1) === token && dismissibleRef.current) {
-        requestCloseRef.current()
-      }
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      openModals.splice(openModals.indexOf(token), 1)
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [])
-
-  // The root unlocks before focus returns, so the opener is focusable again.
   useRootInert()
-  useFocusContainment(contentRef, true)
 
-  const hidden = {
-    opacity: 0,
-    filter: blur.surface,
-    transform: reduce ? UPRIGHT : TIPPED,
-  }
-
-  return createPortal(
-    <AnimatePresence onExitComplete={() => onCloseRef.current()}>
-      {closing ? null : (
-        <MotionDiv
-          key="overlay"
-          className={styles.overlay}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0, transition: motionTransition.dismiss }}
-          transition={motionTransition.overlay}
-          onMouseDown={(event) =>
-            event.target === event.currentTarget && dismissibleRef.current && requestClose()
-          }
-        >
-          <MotionDiv
-            ref={contentRef}
+  return (
+    <Dialog
+      open={ready && !closing}
+      onOpenChange={(open) => {
+        if (!open && dismissibleRef.current) {
+          requestCloseRef.current()
+        }
+      }}
+      onOpenChangeComplete={(open) => {
+        if (!open) {
+          onCloseRef.current()
+        }
+      }}
+      disablePointerDismissal={!dismissible}
+    >
+      <DialogPortal>
+        <DialogBackdrop className={styles.backdrop} />
+        <DialogViewport className={styles.viewport}>
+          <DialogPopup
             className={clsx(styles.content, className)}
-            role="dialog"
-            aria-modal="true"
             aria-labelledby={titleId}
-            tabIndex={-1}
-            onKeyDown={(event) => {
-              if (contentRef.current !== null) {
-                trapTabKey(event, contentRef.current)
-              }
-            }}
-            initial={hidden}
-            animate={{
-              opacity: 1,
-              filter: 'blur(0px)',
-              transform: UPRIGHT,
-              transition: { ...spring.dialog, opacity: motionTransition.dialogFade },
-            }}
-            exit={{ ...hidden, transition: motionTransition.dismiss }}
           >
             <div className={clsx(styles.header, headerClassName)}>
-              <div id={titleId} className={clsx(styles.title, titleClassName)}>
+              <DialogTitle
+                id={titleId}
+                className={clsx(styles.title, titleClassName)}
+                render={<div />}
+              >
                 {title}
-              </div>
+              </DialogTitle>
               {closable ? (
                 <IconButton
                   className={styles.close}
@@ -148,10 +104,9 @@ export const Modal = ({
             </div>
             {children ? <div className={clsx(styles.main, mainClassName)}>{children}</div> : null}
             {footer ? <div className={styles.footer}>{footer}</div> : null}
-          </MotionDiv>
-        </MotionDiv>
-      )}
-    </AnimatePresence>,
-    document.body
+          </DialogPopup>
+        </DialogViewport>
+      </DialogPortal>
+    </Dialog>
   )
 }

@@ -71,7 +71,7 @@ export const ChatRow = ({ summary, active }: { summary: ChatSummaryView; active:
             { key: 'delete', label: t('delete'), icon: <IconTrash16 />, danger: true, onSelect: () => setConfirming(true) },
           ]}
         >
-          {({ open, toggle }) => <IconButton icon={<IconEllipsisOutline16 />} aria-label={t('chatMenu')} aria-haspopup="menu" aria-expanded={open} onClick={toggle} />}
+          {({ open }) => <IconButton icon={<IconEllipsisOutline16 />} aria-label={t('chatMenu')} aria-haspopup="menu" aria-expanded={open} />}
         </Menu>
       </span>
       {renaming ? (

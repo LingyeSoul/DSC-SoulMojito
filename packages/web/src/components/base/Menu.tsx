@@ -1,7 +1,6 @@
 import clsx from 'clsx'
-import { useCallback, useEffect, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
-import { useAnchoredPosition, useDismiss } from './anchored.js'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover.js'
 import styles from './Menu.module.css'
 
 export type MenuOption = {
@@ -24,44 +23,30 @@ export const Menu = ({
   children,
 }: {
   options: MenuOption[]
-  children: (props: { open: boolean; toggle: () => void }) => ReactNode
+  children: (props: { open: boolean }) => ReactNode
 }) => {
   const [open, setOpen] = useState(false)
-  const close = useCallback(() => setOpen(false), [])
-  // 左侧对齐并再左移 5px，让菜单文字与触发元素图标对齐
-  const { anchorRef, floatingRef, position } = useAnchoredPosition<HTMLSpanElement, HTMLDivElement>(
-    open,
-    { align: 'start', alignOffset: -5, offset: 4 }
-  )
-
-  /** Returns focus to the control that opened the menu. */
-  const focusTrigger = useCallback(() => {
-    const trigger = anchorRef.current?.querySelector<HTMLElement>('button:not(:disabled)')
-    trigger?.focus({ preventScroll: true })
-  }, [anchorRef])
-
-  useDismiss(open, [anchorRef, floatingRef], close)
+  const listRef = useRef<HTMLDivElement>(null)
 
   // The first enabled item takes focus so the menu is usable without a pointer.
   useEffect(() => {
     if (!open) {
       return
     }
-    floatingRef.current
+    listRef.current
       ?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')
       ?.focus({ preventScroll: true })
-  }, [open, floatingRef])
+  }, [open])
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
-    const menu = floatingRef.current
+    const menu = listRef.current
     if (menu === null) {
       return
     }
     if (event.key === 'Escape' || event.key === 'Tab') {
       event.preventDefault()
       event.stopPropagation()
-      close()
-      requestAnimationFrame(focusTrigger)
+      setOpen(false)
       return
     }
     const items = [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')]
@@ -87,49 +72,46 @@ export const Menu = ({
   }
 
   return (
-    <>
-      <span ref={anchorRef} className={styles.anchor}>
-        {children({ open, toggle: () => setOpen((value) => !value) })}
-      </span>
-      {open
-        ? createPortal(
-            <div
-              ref={floatingRef}
-              className={styles.menu}
-              style={position ?? undefined}
-              role="menu"
-              onKeyDown={onKeyDown}
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        render={<span className={styles.anchor} />}
+        nativeButton={false}
+      >
+        {children({ open })}
+      </PopoverTrigger>
+      <PopoverContent
+        role="menu"
+        align="start"
+        alignOffset={-5}
+        sideOffset={4}
+        positionerClassName={styles.positioner}
+        className={clsx('glass-scope', styles.menu)}
+        onKeyDown={onKeyDown}
+      >
+        <div ref={listRef}>
+          {options.map((option) => (
+            <button
+              key={option.key}
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              data-testid={option.testId}
+              disabled={option.disabled === true}
+              className={clsx(styles.option, option.danger && styles.danger)}
+              onClick={() => {
+                setOpen(false)
+                option.onSelect()
+              }}
             >
-              {options.map((option) => (
-                <button
-                  key={option.key}
-                  type="button"
-                  role="menuitem"
-                  tabIndex={-1}
-                  data-testid={option.testId}
-                  disabled={option.disabled === true}
-                  className={clsx(styles.option, option.danger && styles.danger)}
-                  onClick={() => {
-                    close()
-                    option.onSelect()
-                    requestAnimationFrame(() => {
-                      if (document.activeElement === document.body) {
-                        focusTrigger()
-                      }
-                    })
-                  }}
-                >
-                  <span className={styles.icon}>{option.icon}</span>
-                  <span className={styles.text}>
-                    <span>{option.label}</span>
-                    {option.detail ? <span className={styles.detail}>{option.detail}</span> : null}
-                  </span>
-                </button>
-              ))}
-            </div>,
-            document.body
-          )
-        : null}
-    </>
+              <span className={styles.icon}>{option.icon}</span>
+              <span className={styles.text}>
+                <span>{option.label}</span>
+                {option.detail ? <span className={styles.detail}>{option.detail}</span> : null}
+              </span>
+            </button>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
   )
 }

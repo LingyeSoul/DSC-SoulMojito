@@ -101,16 +101,6 @@
   white-space: pre-wrap;
 }
 
-.reasoning {
-  margin-top: var(--mo-space-2);
-  color: var(--mo-ink-2);
-  font-size: var(--mo-text-sm);
-
-  & summary {
-    cursor: pointer;
-  }
-}
-
 .warnings {
   margin: var(--mo-space-2) 0 0;
   padding-left: var(--mo-space-4);

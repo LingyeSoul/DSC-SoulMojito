@@ -197,7 +197,7 @@ export const ChatScreen = () => {
               { key: 'delete', label: t('delete'), icon: <IconTrash16 />, danger: true, onSelect: () => setConfirming(true) },
             ]}
           >
-            {({ open, toggle }) => (
+            {({ open }) => (
               <IconButton
                 size="m"
                 tone="primary"
@@ -206,7 +206,6 @@ export const ChatScreen = () => {
                 aria-haspopup="menu"
                 aria-expanded={open}
                 data-testid="chat-menu"
-                onClick={toggle}
               />
             )}
           </Menu>

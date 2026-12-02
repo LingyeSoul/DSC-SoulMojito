@@ -181,7 +181,7 @@ export const Composer = () => {
                 },
               }))}
             >
-              {({ open, toggle }) => (
+              {({ open }) => (
                 <IconButton
                   data-testid="quick-replies-toggle"
                   icon={<IconSparkles16 />}
@@ -190,7 +190,6 @@ export const Composer = () => {
                   aria-haspopup="menu"
                   aria-expanded={open}
                   disabled={run !== undefined}
-                  onClick={toggle}
                 />
               )}
             </Menu>

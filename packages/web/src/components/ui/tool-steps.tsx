@@ -50,7 +50,7 @@ const STATUS_LABEL_KEY: Readonly<Record<StepStatus, keyof StepText>> = {
 const statusIconOf = (status: StepStatus) => {
   if (status === 'running') {
     return (
-      <span className="animate-spin text-[var(--mo-accent-ink)]">
+      <span className="animate-spin text-[var(--mo-accent-ink)] motion-reduce:animate-none">
         <IconLoadingOutline16 />
       </span>
     )
@@ -114,7 +114,7 @@ const StepHead = ({ step, labels, expandable }: StepHeadProps) => (
       {labels[STATUS_LABEL_KEY[step.status]]}
     </span>
     {expandable ? (
-      <span className="shrink-0 text-[var(--mo-ink-3)] transition-transform duration-200 group-data-[panel-open]/step:rotate-180">
+      <span className="shrink-0 text-[var(--mo-ink-3)] transition-transform duration-200 group-data-[panel-open]/step:rotate-180 motion-reduce:transition-none">
         <IconChevronDownOutline14 />
       </span>
     ) : null}

@@ -61,12 +61,18 @@
   pointer-events: none;
 }
 
-.menu {
-  position: fixed;
+.positioner {
   z-index: 1050;
+}
+
+.menu {
+  z-index: 1050;
+  display: block;
   box-sizing: border-box;
+  width: auto;
   min-width: 124px;
   max-width: 280px;
+  max-height: 320px;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 4px;
