@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import type { OpenAiCompatibleEndpoint } from '@dsc/contracts'
 import {
   DEFAULT_MAX_TOKENS,
@@ -11,13 +11,9 @@ import {
   type ProviderProfile,
   type ProviderProfileInput,
 } from '../../services/provider.js'
-import { matchModel } from '../../services/modelCatalog.js'
+import { customModel, matchModel } from '../../services/modelCatalog.js'
 import { tavernRpc } from '../../services/tavern/rpc.js'
-import {
-  useTranslate,
-  type TranslationKey,
-  type TranslationParams,
-} from '../../i18n/index.js'
+import { useTranslate, type TranslationKey, type TranslationParams } from '../../i18n/index.js'
 import { Button } from '../base/Button.js'
 import { NumberField } from '../base/NumberField.js'
 import { SearchField } from '../base/SearchField.js'
@@ -75,6 +71,23 @@ const newValues: ProfileFormValues = {
   maxTokens: DEFAULT_MAX_TOKENS,
 }
 
+/** Common services, so the first endpoint does not have to be typed from memory. */
+const QUICK_START = [
+  { id: 'openai', label: 'modelsQuickStartOpenAi', baseUrl: 'https://api.openai.com/v1' },
+  { id: 'deepseek', label: 'modelsQuickStartDeepSeek', baseUrl: 'https://api.deepseek.com/v1' },
+  {
+    id: 'openrouter',
+    label: 'modelsQuickStartOpenRouter',
+    baseUrl: 'https://openrouter.ai/api/v1',
+  },
+  { id: 'ollama', label: 'modelsQuickStartOllama', baseUrl: 'http://localhost:11434/v1' },
+  { id: 'lmstudio', label: 'modelsQuickStartLmStudio', baseUrl: 'http://localhost:1234/v1' },
+] as const satisfies readonly {
+  readonly id: string
+  readonly label: TranslationKey
+  readonly baseUrl: string
+}[]
+
 /** The form values of a profile; a null profile starts a new one. */
 const valuesOf = (profile: ProviderProfile | null): ProfileFormValues =>
   profile === null
@@ -87,7 +100,10 @@ const valuesOf = (profile: ProviderProfile | null): ProfileFormValues =>
       }
 
 /** The values as the service takes them. Reached only past validation, which reports an empty number field. */
-const toInput = (values: ProfileFormValues, models: readonly ProviderModel[]): ProviderProfileInput => {
+const toInput = (
+  values: ProfileFormValues,
+  models: readonly ProviderModel[]
+): ProviderProfileInput => {
   if (values.temperature === null || values.maxTokens === null) {
     throw new Error('Provider form: the temperature or the max reply length is empty')
   }
@@ -159,9 +175,17 @@ export const ProfileForm = ({ profile, onSaved, onCancel }: ProfileFormProps) =>
   const [matching, setMatching] = useState(false)
   const [saving, setSaving] = useState(false)
   const [tokenDraftInvalid, setTokenDraftInvalid] = useState(false)
+  const formRef = useRef<HTMLFormElement>(null)
 
   const set = <K extends keyof ProfileFormValues>(key: K, value: ProfileFormValues[K]): void => {
     setValues((current) => ({ ...current, [key]: value }))
+  }
+
+  const applyPreset = (preset: (typeof QUICK_START)[number]): void => {
+    setValues((current) => ({ ...current, name: t(preset.label), baseUrl: preset.baseUrl }))
+    setFetchedModels([])
+    setQuery('')
+    setErrors(NO_ERRORS)
   }
 
   const storedKey = profile === null ? '' : readProfileKey(profile.id)
@@ -186,7 +210,9 @@ export const ProfileForm = ({ profile, onSaved, onCancel }: ProfileFormProps) =>
     setQuery('')
     try {
       const result = await tavernRpc.call('provider.models', { endpoint })
-      setFetchedModels([...new Set(result.models.map((model) => model.trim()).filter((model) => model !== ''))])
+      setFetchedModels([
+        ...new Set(result.models.map((model) => model.trim()).filter((model) => model !== '')),
+      ])
       if (result.models.length === 0) {
         showToast(t('modelsFetchEmpty'))
       }
@@ -197,39 +223,44 @@ export const ProfileForm = ({ profile, onSaved, onCancel }: ProfileFormProps) =>
     }
   }
 
-  const addModel = async (id: string): Promise<boolean> => {
-    const trimmed = id.trim()
-    if (trimmed === '' || selectedModels.some((model) => model.id === trimmed)) {
-      return false
-    }
-    setMatching(true)
-    try {
-      const model = await matchModel(trimmed, values.baseUrl)
-      setSelectedModels((current) =>
-        current.some((entry) => entry.id === model.id) ? current : [...current, model]
-      )
-      setErrors((current) => ({ ...current, model: null }))
-      return true
-    } catch (error) {
-      reportError('actionMatchModel', error)
-      return false
-    } finally {
-      setMatching(false)
-    }
-  }
-
   const toggleFetched = (id: string): void => {
     if (selectedModels.some((model) => model.id === id)) {
       setSelectedModels((current) => current.filter((model) => model.id !== id))
       return
     }
-    void addModel(id)
+    // The chosen entry is usable at once; catalog capabilities arrive in the
+    // background and update the card without ever blocking the form.
+    setSelectedModels((current) =>
+      current.some((model) => model.id === id) ? current : [...current, customModel(id)]
+    )
+    setErrors((current) => ({ ...current, model: null }))
+    setMatching(true)
+    void matchModel(id, values.baseUrl)
+      .then((matched) => {
+        setSelectedModels((current) =>
+          current.map((model) =>
+            model.id === id && model.catalogId === null
+              ? { ...matched, reasoningEffort: model.reasoningEffort }
+              : model
+          )
+        )
+      })
+      .catch(() => {
+        // The local defaults stay; matching is optional enrichment.
+      })
+      .finally(() => setMatching(false))
   }
 
-  const addCustom = async (): Promise<void> => {
-    if (await addModel(modelInput)) {
-      setModelInput('')
+  const addCustom = (): void => {
+    const trimmed = modelInput.trim()
+    if (trimmed === '' || selectedModels.some((model) => model.id === trimmed)) {
+      return
     }
+    // A custom id is complete on its own. Catalog matching is an optional
+    // enrichment and must never make the Add button wait.
+    setSelectedModels((current) => [...current, customModel(trimmed)])
+    setErrors((current) => ({ ...current, model: null }))
+    setModelInput('')
   }
 
   const patchModel = (next: ProviderModel): void => {
@@ -277,14 +308,20 @@ export const ProfileForm = ({ profile, onSaved, onCancel }: ProfileFormProps) =>
       const pending = modelInput.trim()
       let nextModels = selectedModels
       if (pending !== '' && !nextModels.some((model) => model.id === pending)) {
-        const matched = await matchModel(pending, values.baseUrl)
-        nextModels = [...nextModels, matched]
+        // The typed id is enough to save. Catalog capabilities can be added later
+        // from the editor, and waiting for models.dev here made Save look broken.
+        nextModels = [...nextModels, customModel(pending)]
         setSelectedModels(nextModels)
         setModelInput('')
       }
       const found = validate(values, nextModels.length, keyMissing, t)
       setErrors(found)
       if (hasError(found)) {
+        requestAnimationFrame(() => {
+          const firstInvalid = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')
+          firstInvalid?.scrollIntoView({ block: 'center' })
+          firstInvalid?.focus({ preventScroll: true })
+        })
         return
       }
       saveProfile(profile === null ? null : profile.id, toInput(values, nextModels), apiKey)
@@ -305,7 +342,33 @@ export const ProfileForm = ({ profile, onSaved, onCancel }: ProfileFormProps) =>
   const selectedIds = new Set(selectedModels.map((model) => model.id))
 
   return (
-    <form className={styles.form} data-testid="model-profile-form" onSubmit={(event) => void submit(event)}>
+    <form
+      ref={formRef}
+      className={styles.form}
+      data-testid="model-profile-form"
+      onSubmit={(event) => void submit(event)}
+    >
+      {profile === null ? (
+        <div className={`${styles.formWide} ${styles.quickStart}`} data-testid="model-quick-start">
+          <span className={styles.inlineLabel}>{t('modelsQuickStart')}</span>
+          <div className={styles.presetRow}>
+            {QUICK_START.map((preset) => (
+              <Button
+                key={preset.id}
+                type="button"
+                variant="outlined"
+                size="s"
+                block={false}
+                data-testid={`model-preset-${preset.id}`}
+                onClick={() => applyPreset(preset)}
+              >
+                {t(preset.label)}
+              </Button>
+            ))}
+          </div>
+          <span className={styles.inlineHint}>{t('modelsQuickStartHint')}</span>
+        </div>
+      ) : null}
       <TextField
         value={values.name}
         onChange={(value) => set('name', value)}
@@ -339,6 +402,28 @@ export const ProfileForm = ({ profile, onSaved, onCancel }: ProfileFormProps) =>
         testId="model-base-url"
         maxLength={URL_MAX_LENGTH}
       />
+      <div className={styles.formWide}>
+        <TextField
+          value={apiKey}
+          onChange={setApiKey}
+          label={t('modelsApiKey')}
+          hint={
+            profile === null || storedKey === ''
+              ? t('modelsApiKeyHint')
+              : keyMissing
+                ? t('modelsKeyForNewHost')
+                : t('modelsApiKeyKept')
+          }
+          error={errors.apiKey}
+          placeholder="sk-…"
+          type="password"
+          autoComplete="new-password"
+          disabled={false}
+          name="apiKey"
+          testId="model-api-key"
+          maxLength={KEY_MAX_LENGTH}
+        />
+      </div>
       <div className={`${styles.modelSection} ${styles.formWide}`}>
         <div className={styles.modelSectionHead}>
           <div className={styles.inlineText}>
@@ -358,9 +443,7 @@ export const ProfileForm = ({ profile, onSaved, onCancel }: ProfileFormProps) =>
             {probing ? t('modelsFetching') : t('modelsFetch')}
           </Button>
         </div>
-        {fetchedModels.length === 0 ? (
-          <p className={styles.modelHint}>{t('modelsCatalogHint')}</p>
-        ) : (
+        {fetchedModels.length === 0 ? null : (
           <div className={styles.modelCatalogBlock} data-testid="model-list">
             <SearchField
               value={query}
@@ -421,10 +504,9 @@ export const ProfileForm = ({ profile, onSaved, onCancel }: ProfileFormProps) =>
             block={false}
             className={styles.customAdd}
             data-testid="model-add-custom"
-            onClick={() => void addCustom()}
-            disabled={matching || modelInput.trim() === ''}
+            onClick={addCustom}
+            disabled={modelInput.trim() === ''}
           >
-            {matching ? <Spinner size={14} label={t('modelsMatching')} /> : null}
             {t('modelsAddModel')}
           </Button>
         </div>
@@ -432,47 +514,28 @@ export const ProfileForm = ({ profile, onSaved, onCancel }: ProfileFormProps) =>
           <div className={styles.modelSelectedHead}>
             <span className={styles.inlineLabel}>{t('modelsSelected')}</span>
             <span className={styles.modelSelectedSide}>
-              {matching ? <span className={styles.modelMatching}>{t('modelsMatching')}</span> : null}
+              {matching ? (
+                <span className={styles.modelMatching}>{t('modelsMatching')}</span>
+              ) : null}
               <span className={styles.modelCount}>{selectedModels.length}</span>
             </span>
           </div>
-          {selectedModels.length === 0 ? (
-            <p className={styles.modelHint}>{t('modelsSelectedEmpty')}</p>
-          ) : (
-            selectedModels.map((model) => (
-              <ModelParamsCard
-                key={model.id}
-                model={model}
-                rematching={matching}
-                onChange={patchModel}
-                onRemove={removeModel}
-                onRematch={(id) => void rematchModel(id)}
-              />
-            ))
-          )}
+          {errors.model === null ? (
+            <p className={styles.modelHint}>{t('modelsRequiredHint')}</p>
+          ) : null}
+          {selectedModels.length === 0
+            ? null
+            : selectedModels.map((model) => (
+                <ModelParamsCard
+                  key={model.id}
+                  model={model}
+                  rematching={matching}
+                  onChange={patchModel}
+                  onRemove={removeModel}
+                  onRematch={(id) => void rematchModel(id)}
+                />
+              ))}
         </div>
-      </div>
-      <div className={styles.formWide}>
-        <TextField
-          value={apiKey}
-          onChange={setApiKey}
-          label={t('modelsApiKey')}
-          hint={
-            profile === null
-              ? t('modelsApiKeyHint')
-              : keyMissing
-                ? t('modelsKeyForNewHost')
-                : t('modelsApiKeyKept')
-          }
-          error={errors.apiKey}
-          placeholder="sk-…"
-          type="password"
-          autoComplete="new-password"
-          disabled={false}
-          name="apiKey"
-          testId="model-api-key"
-          maxLength={KEY_MAX_LENGTH}
-        />
       </div>
       <NumberField
         value={values.temperature}
@@ -502,9 +565,16 @@ export const ProfileForm = ({ profile, onSaved, onCancel }: ProfileFormProps) =>
         testId="model-max-tokens"
         onValidityChange={(valid) => setTokenDraftInvalid(!valid)}
       />
-      <div className={`${styles.actions} ${styles.formWide}`}>
-        <Button type="submit" variant="primary" size="m" block={false} disabled={tokenDraftInvalid || saving}>
-          {t('modelsSave')}
+      <div className={`${styles.actions} ${styles.formWide} ${styles.formActions}`}>
+        <Button
+          type="submit"
+          variant="primary"
+          size="m"
+          block={false}
+          disabled={tokenDraftInvalid || saving}
+        >
+          {saving ? <Spinner size={14} label={t('modelsSaving')} /> : null}
+          {saving ? t('modelsSaving') : t('modelsSave')}
         </Button>
         <Button type="button" variant="outlined" size="m" block={false} onClick={onCancel}>
           {t('cancel')}

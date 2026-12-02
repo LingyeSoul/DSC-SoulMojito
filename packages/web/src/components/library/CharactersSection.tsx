@@ -19,18 +19,20 @@ import {
 import { Avatar } from '../base/Avatar.js'
 import { Button } from '../base/Button.js'
 import { ConfirmDialog } from '../base/ConfirmDialog.js'
+import { EmptyState } from '../base/EmptyState.js'
 import { IconButton } from '../base/IconButton.js'
 import {
   IconChevronLeft16,
   IconCopy16,
   IconExport16,
   IconImage16,
-  IconImport16,
   IconPencil16,
   IconPlus16,
   IconRefresh16,
+  IconImport16,
   IconTerminal16,
   IconTrash16,
+  IconUser16,
   IconX16,
 } from '../base/icons-extra.js'
 import { LoadStatus } from '../base/LoadStatus.js'
@@ -47,13 +49,15 @@ const TAGS_MAX_LENGTH = 2000
 
 /** Alternate openings as text, one per line; an empty field stores no openings. */
 const linesOf = (lines: readonly string[]): string => lines.join('\n')
-const linesFrom = (text: string): readonly string[] =>
-  text.length === 0 ? [] : text.split('\n')
+const linesFrom = (text: string): readonly string[] => (text.length === 0 ? [] : text.split('\n'))
 
 /** Tags as text, comma separated, and back; blanks are dropped. */
 const tagsOf = (tags: readonly string[]): string => tags.join(', ')
 const tagsFrom = (text: string): readonly string[] =>
-  text.split(',').map((tag) => tag.trim()).filter((tag) => tag !== '')
+  text
+    .split(',')
+    .map((tag) => tag.trim())
+    .filter((tag) => tag !== '')
 
 interface EditorProps {
   readonly name: string
@@ -131,7 +135,13 @@ const CharacterEditor = ({ name, onBack }: EditorProps) => {
           data-testid="character-back"
           onClick={onBack}
         />
-        <Avatar name={card.nickname === '' ? card.name : card.nickname} src={avatarUrls[name] ?? null} size={40} hue={null} shape="rounded" />
+        <Avatar
+          name={card.nickname === '' ? card.name : card.nickname}
+          src={avatarUrls[name] ?? null}
+          size={40}
+          hue={null}
+          shape="rounded"
+        />
         <h2 className={styles.sectionTitle}>{card.nickname === '' ? card.name : card.nickname}</h2>
         <IconButton
           size="xs"
@@ -142,7 +152,13 @@ const CharacterEditor = ({ name, onBack }: EditorProps) => {
           onClick={() => setRenaming(true)}
         />
         <span className={styles.toolbarSpacer} />
-        <Button variant="primary" size="s" data-testid="character-save" disabled={saving || !dirty} onClick={() => void save()}>
+        <Button
+          variant="primary"
+          size="s"
+          data-testid="character-save"
+          disabled={saving || !dirty}
+          onClick={() => void save()}
+        >
           {t('librarySave')}
         </Button>
       </div>
@@ -157,12 +173,22 @@ const CharacterEditor = ({ name, onBack }: EditorProps) => {
       ) : null}
 
       <div className={styles.rowActions}>
-        <Button variant="outlined" size="s" data-testid="character-avatar-change" onClick={() => avatarInputRef.current?.click()}>
+        <Button
+          variant="outlined"
+          size="s"
+          data-testid="character-avatar-change"
+          onClick={() => avatarInputRef.current?.click()}
+        >
           <IconImage16 />
           {t('libraryCharacterAvatarChange')}
         </Button>
         {storedView.avatarRevision === null ? null : (
-          <Button variant="outlined" size="s" data-testid="character-avatar-remove" onClick={() => void dropAvatar()}>
+          <Button
+            variant="outlined"
+            size="s"
+            data-testid="character-avatar-remove"
+            onClick={() => void dropAvatar()}
+          >
             <IconX16 />
             {t('libraryCharacterAvatarRemove')}
           </Button>
@@ -193,7 +219,12 @@ const CharacterEditor = ({ name, onBack }: EditorProps) => {
             variant="dangerOutlined"
             size="s"
             data-testid="character-restore"
-            onClick={() => void restoreCharacter(name).then(() => stored.reload(), () => undefined)}
+            onClick={() =>
+              void restoreCharacter(name).then(
+                () => stored.reload(),
+                () => undefined
+              )
+            }
           >
             <IconRefresh16 />
             {t('libraryCharacterRestoreOriginal')}
@@ -453,8 +484,8 @@ export const CharactersSection = () => {
   const characters = useChatStore((state) => state.characters)
   const avatarUrls = useChatStore((state) => state.avatarUrls)
   const [open, setOpen] = useState<string | null>(null)
-  const [deleting, setDeleting] = useState<typeof characters[number] | null>(null)
-  const [scriptsOf, setScriptsOf] = useState<typeof characters[number] | null>(null)
+  const [deleting, setDeleting] = useState<(typeof characters)[number] | null>(null)
+  const [scriptsOf, setScriptsOf] = useState<(typeof characters)[number] | null>(null)
   const [importing, setImporting] = useState(false)
   const importRef = useRef<HTMLInputElement>(null)
 
@@ -476,7 +507,10 @@ export const CharactersSection = () => {
 
   // A new card starts blank under a free name; the user fills it in in the editor that opens.
   const create = async (): Promise<void> => {
-    const name = freeName(t('libraryCharacterNewName'), characters.map((character) => character.name))
+    const name = freeName(
+      t('libraryCharacterNewName'),
+      characters.map((character) => character.name)
+    )
     try {
       const view = await createCharacter(newCard(name))
       setOpen(view.name)
@@ -489,21 +523,30 @@ export const CharactersSection = () => {
     <div className={styles.stack}>
       <div className={styles.toolbar}>
         <h2 className={styles.sectionTitle}>{t('librarySectionCharacters')}</h2>
-        <span className={styles.toolbarSpacer} />
-        <Button
-          variant="outlined"
-          size="s"
-          data-testid="character-import"
-          disabled={importing}
-          onClick={() => importRef.current?.click()}
-        >
-          <IconImport16 />
-          {t('libraryImport')}
-        </Button>
-        <Button variant="outlined" size="s" data-testid="character-new" onClick={() => void create()}>
-          <IconPlus16 />
-          {t('libraryNew')}
-        </Button>
+        {characters.length === 0 ? null : (
+          <>
+            <span className={styles.toolbarSpacer} />
+            <Button
+              variant="outlined"
+              size="s"
+              data-testid="character-import"
+              disabled={importing}
+              onClick={() => importRef.current?.click()}
+            >
+              <IconImport16 />
+              {t('libraryImport')}
+            </Button>
+            <Button
+              variant="outlined"
+              size="s"
+              data-testid="character-new"
+              onClick={() => void create()}
+            >
+              <IconPlus16 />
+              {t('libraryNew')}
+            </Button>
+          </>
+        )}
       </div>
       <input
         ref={importRef}
@@ -520,7 +563,34 @@ export const CharactersSection = () => {
         }}
       />
       {characters.length === 0 ? (
-        <p className={styles.hint}>{t('libraryCharactersEmptyBody')}</p>
+        <EmptyState
+          icon={<IconUser16 />}
+          title={t('libraryCharactersEmptyTitle')}
+          description={t('libraryCharactersEmptyBody')}
+          actions={
+            <>
+              <Button
+                variant="primary"
+                size="m"
+                data-testid="character-import"
+                disabled={importing}
+                onClick={() => importRef.current?.click()}
+              >
+                <IconImport16 />
+                {t('libraryImport')}
+              </Button>
+              <Button
+                variant="outlined"
+                size="m"
+                data-testid="character-new"
+                onClick={() => void create()}
+              >
+                <IconPlus16 />
+                {t('libraryNew')}
+              </Button>
+            </>
+          }
+        />
       ) : (
         <ul className={styles.list}>
           {characters.map((character) => (
@@ -532,10 +602,18 @@ export const CharactersSection = () => {
                 onClick={() => setOpen(character.name)}
               >
                 <span className={styles.labelWithTag}>
-                  <Avatar name={character.nickname} src={avatarUrls[character.name] ?? null} size={40} hue={null} shape="rounded" />
+                  <Avatar
+                    name={character.nickname}
+                    src={avatarUrls[character.name] ?? null}
+                    size={40}
+                    hue={null}
+                    shape="rounded"
+                  />
                   <span className={styles.rowText}>
                     <span className={styles.rowLabel}>{character.nickname}</span>
-                    <span className={styles.rowHint}>{t('chatCount', { count: character.chatCount })}</span>
+                    <span className={styles.rowHint}>
+                      {t('chatCount', { count: character.chatCount })}
+                    </span>
                   </span>
                 </span>
               </button>

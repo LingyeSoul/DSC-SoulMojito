@@ -8,6 +8,7 @@ import { requestManagementPanel } from '../panel/managementPanelEvent.js'
 import { Button } from '../base/Button.js'
 import { EmptyState } from '../base/EmptyState.js'
 import { Logo } from '../base/Logo.js'
+import { IconWarningOutline16 } from '../base/icons.js'
 import { IconImport16 } from '../base/icons-extra.js'
 import { MobileHeader } from './MobileHeader.js'
 import styles from './StartScreen.module.css'
@@ -78,6 +79,9 @@ export const EmptyWorkspace = () => {
         />
         {providerReady ? null : (
           <aside className={clsx(styles.notice, styles.noticeSpaced)} role="status">
+            <span className={styles.noticeIcon} aria-hidden="true">
+              <IconWarningOutline16 />
+            </span>
             <div className={styles.noticeText}>
               <strong className={styles.noticeTitle}>{t('noProviderTitle')}</strong>
               <p className={styles.noticeBody}>{t('noProviderBody')}</p>
@@ -85,10 +89,11 @@ export const EmptyWorkspace = () => {
             <Button
               variant="outlined"
               size="m"
+              className={styles.noticeAction}
               data-testid="open-settings-cta"
               onClick={() => requestManagementPanel('settingsModels')}
             >
-              {t('openSettings')}
+              {t('openModelSettings')}
             </Button>
           </aside>
         )}

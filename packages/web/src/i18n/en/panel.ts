@@ -29,7 +29,8 @@ export const panelEn: Record<keyof typeof panelZh, string> = {
   dataBankAttachSaved: 'Attachments saved',
   dataBankAttachCount: '{count} attached',
   contextVariablesTitle: 'Chat variables',
-  contextVariablesHint: 'Strings, numbers and booleans only; true / false and numbers are stored as those types',
+  contextVariablesHint:
+    'Strings, numbers and booleans only; true / false and numbers are stored as those types',
   contextVariablesEmpty: 'This chat has no variables yet',
   contextVariablesError: 'A name cannot be blank, and names cannot repeat',
   contextVariableKey: 'Name',
@@ -37,7 +38,8 @@ export const panelEn: Record<keyof typeof panelZh, string> = {
   contextVariableAdd: 'Add a variable',
   contextVariablesSave: 'Save variables',
   contextMemoriesTitle: 'Memories',
-  contextMemoriesHint: 'Memories are sent as reference data on every generation; they never enter the transcript',
+  contextMemoriesHint:
+    'Memories are sent as reference data on every generation; they never enter the transcript',
   contextMemoriesEmpty: 'This chat has no memories yet',
   contextMemoryAdd: 'Add a memory',
   contextMemoryText: 'Memory',
@@ -45,7 +47,8 @@ export const panelEn: Record<keyof typeof panelZh, string> = {
   contextMemoriesSave: 'Save memories',
   contextSaved: 'Context saved',
   contextMvuTitle: 'MVU receipts',
-  contextMvuHint: 'Every reply that carried a variable patch is settled when it is stored; newer receipts come first.',
+  contextMvuHint:
+    'Every reply that carried a variable patch is settled when it is stored; newer receipts come first.',
   contextMvuEmpty: 'No reply in this chat has settled a variable patch yet',
   contextMvuUpdated: 'Updated',
   contextMvuUnchanged: 'Unchanged',
@@ -57,8 +60,10 @@ export const panelEn: Record<keyof typeof panelZh, string> = {
   contextMvuUndone: 'Undone',
   sessionTitle: 'Generation',
   sessionAgentMode: 'Agent-managed mode',
-  sessionAgentModeHint: 'Context is rebuilt from this chat on every turn. Through tools the model can read and write this chat’s variables and memory. The selected model must support tool calling.',
-  sessionAgentNoTools: 'The latest managed reply called no tools. If this stays at 0, check that the selected model supports tool calling.',
+  sessionAgentModeHint:
+    'Context is rebuilt from this chat on every turn. Through tools the model can read and write this chat’s variables and memory. The selected model must support tool calling.',
+  sessionAgentNoTools:
+    'The latest managed reply called no tools. If this stays at 0, check that the selected model supports tool calling.',
   sessionAgentTools: 'Tool calls in the latest managed reply: {count}.',
   sessionStatusActive: 'Agent active',
   sessionStatusStandard: 'Standard',
@@ -89,7 +94,8 @@ export const panelEn: Record<keyof typeof panelZh, string> = {
   sheetEmpty: 'This card leaves this field empty',
   sheetEmptyFields: 'Empty fields ({count})',
   notesAuthorTitle: 'Author’s note',
-  notesAuthorHint: 'A prompt inserted into the conversation on every generation; it does not change the transcript',
+  notesAuthorHint:
+    'A prompt inserted into the conversation on every generation; it does not change the transcript',
   notesSummaryTitle: 'Summary',
   notesSummaryHint: 'What has happened so far, kept on this chat',
   notesGuidesTitle: 'Conversation guides',
@@ -113,7 +119,8 @@ export const panelEn: Record<keyof typeof panelZh, string> = {
   bindingsWorldsHint: 'A ticked world info takes effect in this chat',
   bindingsWorldsActive: '{count} active',
   bindingsWorldAuto: 'Auto',
-  bindingsWorldAutoHint: 'The card’s linked world follows this chat automatically; untick it to switch it off for the workspace',
+  bindingsWorldAutoHint:
+    'The card’s linked world follows this chat automatically; untick it to switch it off for the workspace',
   bindingsPresetTitle: 'Preset',
   bindingsPresetHint: 'Empty uses the global default preset',
   bindingsPresetFollow: 'Follow the global default',
@@ -131,7 +138,7 @@ export const panelEn: Record<keyof typeof panelZh, string> = {
   promptsLore: 'Activated world info',
   promptsWarnings: 'Warnings at generation',
   promptsLoreNone: 'No entry was activated',
-  fullPanelTitle: 'Management panel',
+  fullPanelTitle: 'Settings & library',
   fullPanelGroupWorkspace: 'Workspace',
   fullPanelGroupAssets: 'Assets and scripts',
   fullPanelGroupSession: 'Current session',
@@ -148,7 +155,9 @@ export const panelEn: Record<keyof typeof panelZh, string> = {
   fullPanelStatScripts: 'JSR scripts',
   fullPanelCurrentOwner: 'Current character',
   fullPanelChatsEmpty: 'This character has no chats yet',
-  fullPanelChatsHint: 'Open a chat to talk in the main view; this list renames, duplicates and exports it',
+  fullPanelChatsHint:
+    'Open a chat to talk in the main view; this list renames, duplicates and exports it',
+  fullPanelNoChatTitle: 'No chat open',
   fullPanelNoChat: 'Open a chat to inspect its session data here',
   fullPanelOpenChat: 'Open',
   fullPanelBindings: 'Chat bindings',

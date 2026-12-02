@@ -71,19 +71,6 @@
 .rowActive:hover {
   background-color: var(--mo-accent-soft);
   box-shadow: inset 0 0 0 1px var(--mo-accent-edge);
-
-  /* The one highlight of the rail: the accent marker naming the character in play. */
-  &::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 10px;
-    bottom: 10px;
-    width: 3px;
-    border-radius: 0 3px 3px 0;
-    background-color: var(--mo-accent);
-    box-shadow: 0 0 8px var(--mo-accent-glow);
-  }
 }
 
 .main {
@@ -177,6 +164,14 @@
 @media (hover: none) {
   .star {
     opacity: 1;
+  }
+}
+
+@media (pointer: coarse) {
+  .star {
+    width: 44px;
+    height: 44px;
+    margin-right: 0;
   }
 }
 

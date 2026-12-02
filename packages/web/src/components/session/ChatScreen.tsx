@@ -82,14 +82,18 @@ export const ChatScreen = () => {
   const [previewing, setPreviewing] = useState(false)
   const run = useChatStore(selectActiveRun)
   const panelOpen = useSidePanel((state) => state.open)
-  const detail = useCharacterDetail(chat === undefined || chat.group !== null ? null : chat.character)
+  const detail = useCharacterDetail(
+    chat === undefined || chat.group !== null ? null : chat.character
+  )
 
   if (chat === undefined) {
     return null
   }
   const isGroup = chat.group !== null
   const ownerName = isGroup
-    ? (chat.group.name === '' ? (groupSummary?.name ?? '') : chat.group.name)
+    ? chat.group.name === ''
+      ? (groupSummary?.name ?? '')
+      : chat.group.name
     : (character?.nickname ?? '')
   if (!isGroup && character === undefined) {
     return null
@@ -139,10 +143,14 @@ export const ChatScreen = () => {
                 className={styles.chatTitle}
                 disabled={busy}
                 title={t('renameChat')}
+                aria-label={t('renameChat')}
                 data-testid="chat-title"
                 onClick={() => setRenaming(true)}
               >
-                {title === '' ? t('untitledChat') : title}
+                <span className={styles.chatTitleText}>
+                  {title === '' ? t('untitledChat') : title}
+                </span>
+                <IconPencil16 />
               </button>
             </div>
           </div>
@@ -159,10 +167,30 @@ export const ChatScreen = () => {
           />
           <Menu
             options={[
-              { key: 'rename', label: t('renameChat'), icon: <IconPencil16 />, onSelect: () => setRenaming(true) },
-              { key: 'duplicate', label: t('duplicate'), icon: <IconCopy16 />, onSelect: () => void duplicateChat(target) },
-              { key: 'checkpoint', label: t('checkpoint'), icon: <IconArchive16 />, onSelect: () => void checkpointChat(target) },
-              { key: 'export', label: t('exportChat'), icon: <IconExport16 />, onSelect: () => void exportChat(target) },
+              {
+                key: 'rename',
+                label: t('renameChat'),
+                icon: <IconPencil16 />,
+                onSelect: () => setRenaming(true),
+              },
+              {
+                key: 'duplicate',
+                label: t('duplicate'),
+                icon: <IconCopy16 />,
+                onSelect: () => void duplicateChat(target),
+              },
+              {
+                key: 'checkpoint',
+                label: t('checkpoint'),
+                icon: <IconArchive16 />,
+                onSelect: () => void checkpointChat(target),
+              },
+              {
+                key: 'export',
+                label: t('exportChat'),
+                icon: <IconExport16 />,
+                onSelect: () => void exportChat(target),
+              },
               {
                 key: 'switch-opening',
                 label: t('switchOpening'),
@@ -194,7 +222,13 @@ export const ChatScreen = () => {
                 testId: 'chat-menu-panel',
                 onSelect: toggleSidePanel,
               },
-              { key: 'delete', label: t('delete'), icon: <IconTrash16 />, danger: true, onSelect: () => setConfirming(true) },
+              {
+                key: 'delete',
+                label: t('delete'),
+                icon: <IconTrash16 />,
+                danger: true,
+                onSelect: () => setConfirming(true),
+              },
             ]}
           >
             {({ open }) => (
@@ -235,7 +269,9 @@ export const ChatScreen = () => {
         </div>
         <Suspense fallback={null}>
           <AnimatePresence>
-            {panelOpen ? <SidePanel key="side-panel" chat={chat} detail={isGroup ? null : detail} /> : null}
+            {panelOpen ? (
+              <SidePanel key="side-panel" chat={chat} detail={isGroup ? null : detail} />
+            ) : null}
           </AnimatePresence>
         </Suspense>
       </div>
@@ -257,7 +293,9 @@ export const ChatScreen = () => {
       <ConfirmDialog
         open={confirmingCompact}
         title={t('compactContextTitle')}
-        description={<span data-testid="compact-context-description">{t('compactContextBody')}</span>}
+        description={
+          <span data-testid="compact-context-description">{t('compactContextBody')}</span>
+        }
         confirmLabel={t('compactContextConfirm')}
         cancelLabel={t('cancel')}
         tone="primary"

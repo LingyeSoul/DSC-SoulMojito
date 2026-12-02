@@ -46,6 +46,14 @@
   }
 }
 
+@media not all and (min-width: 768px) {
+  /* 16px avoids the iOS focus zoom; 44px is the touch minimum. */
+  .control {
+    min-height: 44px;
+    font-size: var(--mo-text-lg);
+  }
+}
+
 .invalid {
   box-shadow:
     var(--mo-glass-field-shadow),

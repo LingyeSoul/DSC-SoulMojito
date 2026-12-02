@@ -138,7 +138,6 @@
   grid-column: 1 / -1;
 }
 
-
 .hint {
   margin: 0;
   font-size: var(--mo-text-sm);
@@ -331,5 +330,5 @@
   line-height: var(--mo-leading);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  color: var(--mo-rum);
+  color: var(--mo-danger);
 }

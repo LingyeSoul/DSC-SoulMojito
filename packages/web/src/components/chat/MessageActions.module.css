@@ -95,6 +95,19 @@
   margin-right: var(--mo-space-1);
 }
 
+/* Copy, edit, hide and more stay one cluster on hover devices; touch gives them a clean row. */
+.secondary {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+@media (hover: none) {
+  .secondary {
+    flex: 0 0 100%;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .actions {
     transition: none;

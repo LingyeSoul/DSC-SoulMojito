@@ -7,6 +7,7 @@ import { readGroup } from '../../services/library.js'
 import { toAgentProvider, useActiveProvider } from '../../services/provider.js'
 import { Avatar } from '../base/Avatar.js'
 import { Button } from '../base/Button.js'
+import { IconWarningOutline16 } from '../base/icons.js'
 import { LoadStatus } from '../base/LoadStatus.js'
 import { Spinner } from '../base/Spinner.js'
 import { requestManagementPanel } from '../panel/managementPanelEvent.js'
@@ -75,6 +76,9 @@ export const GroupStartScreen = () => {
 
         {providerReady ? null : (
           <aside className={styles.notice} role="status">
+            <span className={styles.noticeIcon} aria-hidden="true">
+              <IconWarningOutline16 />
+            </span>
             <div className={styles.noticeText}>
               <strong className={styles.noticeTitle}>{t('noProviderTitle')}</strong>
               <p className={styles.noticeBody}>{t('noProviderBody')}</p>
@@ -82,10 +86,11 @@ export const GroupStartScreen = () => {
             <Button
               variant="outlined"
               size="m"
+              className={styles.noticeAction}
               data-testid="open-settings-cta"
               onClick={() => requestManagementPanel('settingsModels')}
             >
-              {t('openSettings')}
+              {t('openModelSettings')}
             </Button>
           </aside>
         )}

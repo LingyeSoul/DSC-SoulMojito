@@ -19,8 +19,8 @@ import sider from '../../sider/Sider.module.css'
 
 const MODULE_ID = 'soulmojito-panel'
 
-const zh = { title: '管理面板' } as const
-const en = { title: 'Management panel' } as const
+const zh = { title: '设置与素材库' } as const
+const en = { title: 'Settings & library' } as const
 
 /** The single full-width footer entry for the management panel. */
 const PanelFooterAction = () => {

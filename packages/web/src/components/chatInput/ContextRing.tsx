@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { circle as MotionCircle } from 'motion/react-m'
 import { useMotionTokens, useShouldReduceMotion } from '@animate-ui/react/utils/motion'
 import type { ChatMessageView } from '@dsc/contracts'
+import { useIsMobile } from '../../app/viewport.js'
 import { useTranslate } from '../../i18n/index.js'
 import { selectActiveChat, useChatStore } from '../../services/chat/store.js'
 import { useSettings } from '../../services/settings.js'
@@ -57,6 +58,7 @@ const sessionCache = (messages: readonly ChatMessageView[]): SessionCache | null
  */
 export const ContextRing = () => {
   const t = useTranslate()
+  const isMobile = useIsMobile()
   const locale = useSettings((state) => state.locale)
   const chat = useChatStore(selectActiveChat)
   const limit = useChatStore((state) => state.settings?.defaultContextTokens ?? EMPTY)
@@ -66,7 +68,9 @@ export const ContextRing = () => {
   const used = useMemo(() => (chat === undefined ? EMPTY : historyTokens(chat.messages)), [chat])
   const cache = useMemo(() => (chat === undefined ? null : sessionCache(chat.messages)), [chat])
 
-  if (chat === undefined || limit <= EMPTY) {
+  // On phones the tooltip is unavailable, so the bare ring reads as an
+  // unexplained circle; the Context tab carries the same numbers there.
+  if (isMobile || chat === undefined || limit <= EMPTY) {
     return null
   }
   const rawRatio = used / limit
@@ -144,12 +148,7 @@ export const ContextRing = () => {
           viewBox={`0 0 ${String(SIZE)} ${String(SIZE)}`}
           aria-hidden="true"
         >
-          <circle
-            className={styles.track}
-            cx={SIZE / 2}
-            cy={SIZE / 2}
-            r={RADIUS}
-          />
+          <circle className={styles.track} cx={SIZE / 2} cy={SIZE / 2} r={RADIUS} />
           <MotionCircle
             className={styles.arc}
             cx={SIZE / 2}

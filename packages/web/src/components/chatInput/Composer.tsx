@@ -227,7 +227,8 @@ export const Composer = () => {
               type="button"
               data-testid="send-message"
               className={clsx(styles.sendButton, draft.trim() === '' && styles.sendDisabled)}
-              aria-label={t('send')}
+              aria-label={providerReady ? t('send') : t('sendNeedsModel')}
+              title={providerReady ? t('send') : t('sendNeedsModel')}
               aria-disabled={draft.trim() === ''}
               onClick={() => void submit()}
               {...press}

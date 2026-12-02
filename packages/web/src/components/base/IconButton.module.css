@@ -52,6 +52,15 @@
   height: var(--ds-control-height-xl);
 }
 
+/* Touch targets grow to the 44px platform minimum; dense rows wrap instead of shrinking. */
+@media (pointer: coarse) {
+  .xs,
+  .m {
+    width: 44px;
+    height: 44px;
+  }
+}
+
 .tertiary {
   color: var(--mo-ink-3);
 }

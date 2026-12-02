@@ -82,8 +82,8 @@
 /* A rum note: something has to be set up before the story can start. */
 .notice {
   display: flex;
-  align-items: center;
-  gap: var(--mo-space-4);
+  align-items: flex-start;
+  gap: var(--mo-space-3);
   box-sizing: border-box;
   margin-bottom: var(--mo-space-6);
   padding: var(--mo-space-3) var(--mo-space-4);
@@ -92,7 +92,19 @@
   background-color: var(--mo-rum-soft);
   box-shadow:
     var(--mo-glass-card-shadow),
-    inset 3px 0 0 var(--mo-rum);
+    inset 0 0 0 1px color-mix(in oklab, var(--mo-rum) 36%, transparent);
+}
+
+.noticeIcon {
+  display: flex;
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--mo-rum);
+}
+
+.noticeAction {
+  flex-shrink: 0;
+  align-self: center;
 }
 
 .noticeSpaced {
@@ -187,6 +199,17 @@
   -webkit-line-clamp: 2;
   font-size: var(--mo-text-md);
   line-height: 1.6;
+}
+
+@media not all and (min-width: 768px) {
+  .notice {
+    flex-wrap: wrap;
+  }
+
+  .noticeAction {
+    width: 100%;
+    align-self: stretch;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

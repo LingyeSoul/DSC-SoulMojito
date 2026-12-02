@@ -196,11 +196,60 @@
   grid-column: 1 / -1;
 }
 
+/* First-run shortcut: common services as one tap, clearly separate from the fields. */
+.quickStart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-2);
+  box-sizing: border-box;
+  padding: var(--mo-space-3);
+  border-radius: var(--mo-r-lg);
+  background-color: var(--mo-glass-well-bg);
+  box-shadow: var(--mo-glass-well-shadow);
+}
+
+.presetRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mo-space-1);
+}
+
+@media not all and (min-width: 768px) {
+  /* One swipeable line keeps the first fields on screen on short phones. */
+  .presetRow {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+
+  .presetRow::-webkit-scrollbar {
+    display: none;
+  }
+
+  .presetRow > * {
+    flex-shrink: 0;
+  }
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--mo-space-2);
+}
+
+/* A long editor keeps its save controls in reach; the bar itself is the scroll edge. */
+.formActions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: var(--mo-space-3) 0;
+  /* The dialog is a 96% popover over the canvas; reproduce both coats so the
+     scrolling fields never ghost through the save bar. */
+  background-color: var(--background);
+  background-image: linear-gradient(var(--mo-glass-pop-bg), var(--mo-glass-pop-bg));
+  box-shadow: 0 -1px 0 var(--glass-edge);
 }
 
 .brand {

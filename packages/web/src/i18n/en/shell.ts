@@ -12,7 +12,8 @@ export const shellEn: Record<keyof typeof shellZh, string> = {
   groupEnabledCount: '{count} enabled',
   groupStartMembers: 'Members',
   groupStartTitle: 'Start a group chat',
-  groupStartBody: 'Every enabled member opens the chat in their own voice, then the group decides who speaks next.',
+  groupStartBody:
+    'Every enabled member opens the chat in their own voice, then the group decides who speaks next.',
   groupStartAction: 'Start group chat',
   groupStartNoMembers: 'This group has no enabled member. Enable one in the library first.',
   favorites: 'Favorites',
@@ -30,9 +31,11 @@ export const shellEn: Record<keyof typeof shellZh, string> = {
   noMatchingCharacters: 'No character matches',
   chats: 'Chats',
   noChatsYet: 'No chats yet. Start one with "New chat".',
-  noCharactersTitle: 'No characters yet',
+  noCharactersTitle: 'Start your first story',
   noCharactersBody:
-    'Import a SillyTavern character card, or start from a blank one. Characters, chats and keys never leave this browser.',
+    'Import a character card (PNG, CHARX or JSON), or create one by hand. Characters, chats and keys never leave this browser.',
+  newChatNeedsCharacter: 'Import a character card to start a chat.',
+  drawerEmptyBody: 'Import a character card to start your first story.',
   noChatsTitle: 'Your story with {name} starts here',
   chatCount: '{count} chats',
   chatCountOne: '1 chat',
@@ -46,10 +49,10 @@ export const shellEn: Record<keyof typeof shellZh, string> = {
   startBody: 'Choose how the story opens, then write your first message.',
   greetingLabel: 'Opening',
   greetingPosition: '{current} / {total}',
-  noProviderTitle: 'Connect a model service first',
+  noProviderTitle: 'Connect a model to start chatting',
   noProviderBody:
-    'Replies come from your own OpenAI-compatible endpoint. Add its base URL, a model name and a key to get started.',
-  openSettings: 'Open settings',
+    'Add OpenAI, DeepSeek, OpenRouter, or a local server. The key stays in this browser and is only sent to the service you choose.',
+  openModelSettings: 'Set up a model',
   workspaceLoadFailed: 'The workspace could not be loaded',
   workspaceUnsupported:
     'This browser cannot keep local data. Use a current version of Chrome, Edge or Firefox, and make sure privacy settings do not block site storage.',

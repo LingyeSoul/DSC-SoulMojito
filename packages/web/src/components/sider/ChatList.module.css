@@ -32,8 +32,8 @@
   display: grid;
   flex-shrink: 0;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   border: none;
   border-radius: 50%;
   background: none;
@@ -93,18 +93,6 @@
 .rowActive:hover {
   background-color: var(--mo-accent-soft);
   box-shadow: inset 0 0 0 1px var(--mo-accent-edge);
-
-  &::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 8px;
-    bottom: 8px;
-    width: 3px;
-    border-radius: 0 3px 3px 0;
-    background-color: var(--mo-accent-ink);
-    box-shadow: 0 0 8px var(--mo-accent-glow);
-  }
 }
 
 .main {
@@ -167,4 +155,15 @@
   line-height: var(--mo-leading);
   color: var(--mo-ink-3);
   text-align: center;
+}
+
+@media (pointer: coarse) {
+  .header {
+    height: 44px;
+  }
+
+  .importButton {
+    width: 44px;
+    height: 44px;
+  }
 }

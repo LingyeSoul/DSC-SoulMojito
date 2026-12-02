@@ -97,6 +97,11 @@
 
   .input {
     height: 44px;
+    padding: 0 34px;
+  }
+
+  .icon {
+    left: 10px;
   }
 }
 

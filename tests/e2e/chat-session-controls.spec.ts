@@ -51,9 +51,9 @@ test('the chat menu switches the opening line and compacts the context', async (
   await testId(page, 'send-message').click()
   await expect(messageBodies(page)).toHaveCount(3, { timeout: 60_000 })
 
-  // The menu still carries every existing action and the two new ones.
+  // The menu carries all nine actions: the existing menu plus switch-opening and compact.
   await testId(page, 'chat-menu').click()
-  await expect(page.getByRole('menuitem')).toHaveCount(8)
+  await expect(page.getByRole('menuitem')).toHaveCount(9)
   await testId(page, 'chat-menu-switch-opening').click()
 
   const greetingDialog = testId(page, 'switch-greeting-dialog')

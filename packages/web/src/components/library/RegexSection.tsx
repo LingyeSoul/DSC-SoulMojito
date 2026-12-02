@@ -11,8 +11,15 @@ import { exportRegex, importRegex, saveRegexScripts } from '../../services/libra
 import { tavernRpc } from '../../services/tavern/rpc.js'
 import { Button } from '../base/Button.js'
 import { Collapsible } from '../base/Collapsible.js'
+import { EmptyState } from '../base/EmptyState.js'
 import { IconButton } from '../base/IconButton.js'
-import { IconExport16, IconImport16, IconPlus16, IconTrash16 } from '../base/icons-extra.js'
+import {
+  IconBraces16,
+  IconExport16,
+  IconImport16,
+  IconPlus16,
+  IconTrash16,
+} from '../base/icons-extra.js'
 import { LoadStatus } from '../base/LoadStatus.js'
 import { Tag } from '../base/Tag.js'
 import { TextArea } from '../base/TextArea.js'
@@ -364,7 +371,14 @@ export const RegexSection = () => {
           }
         }}
       />
-      {shown.length === 0 ? <p className={styles.hint}>{t('libraryRegexEmptyBody')}</p> : null}
+      {shown.length === 0 ? (
+        <EmptyState
+          icon={<IconBraces16 />}
+          title={t('libraryRegexEmptyTitle')}
+          description={t('libraryRegexEmptyBody')}
+          actions={null}
+        />
+      ) : null}
       {shown.length === 0 ? null : (
         <ul className={styles.list}>
           {shown.map((script) => {

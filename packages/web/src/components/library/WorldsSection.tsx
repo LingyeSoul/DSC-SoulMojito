@@ -14,6 +14,7 @@ import {
 } from '../../services/library.js'
 import { Button } from '../base/Button.js'
 import { ConfirmDialog } from '../base/ConfirmDialog.js'
+import { EmptyState } from '../base/EmptyState.js'
 import { IconButton } from '../base/IconButton.js'
 import { RenameDialog } from '../base/RenameDialog.js'
 import {
@@ -110,7 +111,10 @@ const keywordsOf = (keys: readonly string[]): string => keys.join(', ')
 
 /** The stored keys behind the editor text: trimmed, empty ones dropped. */
 const keysOf = (text: string): readonly string[] =>
-  text.split(',').map((key) => key.trim()).filter((key) => key !== '')
+  text
+    .split(',')
+    .map((key) => key.trim())
+    .filter((key) => key !== '')
 
 /** The list label of an entry: its title, else its keywords, else a dash. */
 const entryTitle = (entry: WorldEntry): string => {
@@ -121,8 +125,10 @@ const entryTitle = (entry: WorldEntry): string => {
   return entry.key.length > 0 ? entry.key.join(', ') : '—'
 }
 
-const segmentOptions = (t: ReturnType<typeof useTranslate>, labels: readonly (readonly [string, TranslationKey])[]): readonly SegmentOption<string>[] =>
-  labels.map(([value, label]) => ({ value, label: t(label) }))
+const segmentOptions = (
+  t: ReturnType<typeof useTranslate>,
+  labels: readonly (readonly [string, TranslationKey])[]
+): readonly SegmentOption<string>[] => labels.map(([value, label]) => ({ value, label: t(label) }))
 
 interface EntryEditorProps {
   readonly entry: WorldEntry
@@ -240,7 +246,10 @@ const EntryEditor = ({ entry, onChange, onRemove }: EntryEditorProps) => {
           <span className={styles.rowLabel}>{t('libraryWorldEntryRole')}</span>
           <div>
             <SegmentedControl<string>
-              options={segmentOptions(t, ROLE_LABELS.map((label, index) => [String(index), label] as const))}
+              options={segmentOptions(
+                t,
+                ROLE_LABELS.map((label, index) => [String(index), label] as const)
+              )}
               value={String(entry.role)}
               onChange={(value) => set({ role: Number(value) })}
               ariaLabel={t('libraryWorldEntryRole')}
@@ -366,7 +375,13 @@ const WorldEditor = ({ name, onBack }: WorldEditorProps) => {
           onClick={() => setRenaming(true)}
         />
         <span className={styles.toolbarSpacer} />
-        <Button variant="primary" size="s" data-testid="world-save" disabled={saving || !dirty} onClick={() => void save()}>
+        <Button
+          variant="primary"
+          size="s"
+          data-testid="world-save"
+          disabled={saving || !dirty}
+          onClick={() => void save()}
+        >
           {t('librarySave')}
         </Button>
       </div>
@@ -451,15 +466,29 @@ export const WorldsSection = () => {
     <div className={styles.stack}>
       <div className={styles.toolbar}>
         <h2 className={styles.sectionTitle}>{t('librarySectionWorlds')}</h2>
-        <span className={styles.toolbarSpacer} />
-        <Button variant="outlined" size="s" data-testid="world-import" onClick={() => importRef.current?.click()}>
-          <IconImport16 />
-          {t('libraryImport')}
-        </Button>
-        <Button variant="outlined" size="s" data-testid="world-new" onClick={() => setCreating(true)}>
-          <IconPlus16 />
-          {t('libraryNew')}
-        </Button>
+        {worlds.length === 0 ? null : (
+          <>
+            <span className={styles.toolbarSpacer} />
+            <Button
+              variant="outlined"
+              size="s"
+              data-testid="world-import"
+              onClick={() => importRef.current?.click()}
+            >
+              <IconImport16 />
+              {t('libraryImport')}
+            </Button>
+            <Button
+              variant="outlined"
+              size="s"
+              data-testid="world-new"
+              onClick={() => setCreating(true)}
+            >
+              <IconPlus16 />
+              {t('libraryNew')}
+            </Button>
+          </>
+        )}
       </div>
       <input
         ref={importRef}
@@ -515,7 +544,33 @@ export const WorldsSection = () => {
         </div>
       ) : null}
       {worlds.length === 0 ? (
-        <p className={styles.hint}>{t('libraryWorldNoEntries')}</p>
+        <EmptyState
+          icon={<IconBook16 />}
+          title={t('libraryWorldEmptyTitle')}
+          description={t('libraryWorldsEmptyBody')}
+          actions={
+            <>
+              <Button
+                variant="primary"
+                size="m"
+                data-testid="world-import"
+                onClick={() => importRef.current?.click()}
+              >
+                <IconImport16 />
+                {t('libraryImport')}
+              </Button>
+              <Button
+                variant="outlined"
+                size="m"
+                data-testid="world-new"
+                onClick={() => setCreating(true)}
+              >
+                <IconPlus16 />
+                {t('libraryNew')}
+              </Button>
+            </>
+          }
+        />
       ) : (
         <ul className={styles.list}>
           {worlds.map((world) => (
@@ -532,7 +587,9 @@ export const WorldsSection = () => {
                 </span>
                 <span className={styles.rowHint}>
                   {t('libraryEntryCount', { count: world.entryCount })}
-                  {world.entryCount > 0 ? ` · ${t('libraryEnabled')} ${String(world.enabledCount)}` : ''}
+                  {world.entryCount > 0
+                    ? ` · ${t('libraryEnabled')} ${String(world.enabledCount)}`
+                    : ''}
                 </span>
               </button>
               <div className={styles.rowActions}>

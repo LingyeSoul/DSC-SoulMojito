@@ -43,7 +43,8 @@ body,
 
   --mo-rum: var(--status-interrupted);
   --mo-rum-soft: color-mix(in oklab, var(--status-interrupted) 14%, transparent);
-  --mo-danger: var(--destructive);
+  /* Darker than the vendor red so 13px error text clears 4.5:1 on the light canvas. */
+  --mo-danger: oklch(0.5 0.22 27.325);
   --mo-danger-soft: color-mix(in oklab, var(--destructive) 12%, transparent);
   --mo-on-danger: #ffffff;
 
@@ -56,14 +57,12 @@ body,
   --mo-glass-blur-control: var(--glass-blur-control);
   --mo-glass-panel-bg: var(--panel);
   --mo-glass-panel-shadow:
-    inset 0 1px 0 var(--glass-rim), inset 0 0 0 1px var(--glass-inner),
-    0 0 0 1px var(--glass-edge), 0 1px 2px var(--glass-contact),
-    0 14px 40px -18px var(--glass-shade);
+    inset 0 1px 0 var(--glass-rim), inset 0 0 0 1px var(--glass-inner), 0 0 0 1px var(--glass-edge),
+    0 1px 2px var(--glass-contact), 0 14px 40px -18px var(--glass-shade);
   --mo-glass-card-bg: var(--card);
   --mo-glass-card-shadow:
-    inset 0 1px 0 var(--glass-rim), inset 0 0 0 1px var(--glass-inner),
-    0 0 0 1px var(--glass-edge), 0 1px 2px var(--glass-contact),
-    0 8px 22px -16px var(--glass-shade);
+    inset 0 1px 0 var(--glass-rim), inset 0 0 0 1px var(--glass-inner), 0 0 0 1px var(--glass-edge),
+    0 1px 2px var(--glass-contact), 0 8px 22px -16px var(--glass-shade);
   --mo-glass-pop-bg: var(--popover);
   --mo-glass-pop-shadow:
     inset 0 1px 0 var(--glass-rim), inset 0 -1px 0 var(--popover-under),
@@ -74,16 +73,13 @@ body,
     inset 0 1px 0 var(--glass-control-rim), 0 0 0 1px var(--glass-edge),
     0 1px 2px var(--glass-contact);
   --mo-glass-state-bg: var(--glass-state);
-  --mo-glass-state-shadow:
-    inset 0 1px 0 var(--glass-state-rim), 0 0 0 1px var(--glass-state-edge);
+  --mo-glass-state-shadow: inset 0 1px 0 var(--glass-state-rim), 0 0 0 1px var(--glass-state-edge);
   --mo-glass-hover: var(--hover);
   --mo-glass-hover-faint: var(--hover-faint);
   --mo-glass-field-bg: var(--field);
-  --mo-glass-field-shadow:
-    inset 0 1px 0 var(--field-rim), 0 0 0 1px var(--field-edge);
+  --mo-glass-field-shadow: inset 0 1px 0 var(--field-rim), 0 0 0 1px var(--field-edge);
   --mo-glass-well-bg: var(--secondary);
-  --mo-glass-well-shadow:
-    inset 0 1px 2px var(--well-shade), inset 0 -1px 0 var(--well-rim);
+  --mo-glass-well-shadow: inset 0 1px 2px var(--well-shade), inset 0 -1px 0 var(--well-rim);
   --mo-glass-inset-line: inset 0 1px 0 var(--glass-rim);
   --mo-glass-hairline: inset 0 -1px 0 var(--glass-edge);
   --mo-shadow-pop: var(--mo-glass-pop-shadow);
@@ -114,6 +110,7 @@ body.dark,
   --mo-accent-ink: color-mix(in oklab, var(--mo-accent-raw) 58%, var(--foreground));
 
   --mo-scrim: oklch(0 0 0 / 66%);
+  --mo-danger: var(--destructive);
   --mo-on-danger: #1b0f0d;
 
   --brand: var(--mo-accent-raw);

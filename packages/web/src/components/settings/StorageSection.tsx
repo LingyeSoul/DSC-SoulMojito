@@ -141,7 +141,7 @@ export const StorageSection = () => {
       </div>
       <div className={styles.actions}>
         <Button
-          variant="outlined"
+          variant="dangerOutlined"
           size="m"
           block={false}
           data-testid="storage-frontend-clear"
@@ -169,4 +169,5 @@ export const StorageSection = () => {
   )
 }
 
-const storageOf = (storage: StorageInfo | null): number | null => (storage === null ? null : storage.usage)
+const storageOf = (storage: StorageInfo | null): number | null =>
+  storage === null ? null : storage.usage

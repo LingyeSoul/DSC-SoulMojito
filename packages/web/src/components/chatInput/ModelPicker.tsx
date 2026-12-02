@@ -1,5 +1,6 @@
 import clsx from 'clsx'
 import { useState } from 'react'
+import { useIsMobile } from '../../app/viewport.js'
 import { useTranslate } from '../../i18n/index.js'
 import {
   activateModel,
@@ -12,17 +13,8 @@ import {
   type ProviderProfile,
 } from '../../services/provider.js'
 import { requestManagementPanel } from '../panel/managementPanelEvent.js'
-import {
-  IconCheckOutline16,
-  IconChevronRightOutline14,
-  IconThinkOutline14,
-} from '../base/icons.js'
-import {
-  IconChevronDown16,
-  IconSearch16,
-  IconSparkles16,
-  IconX16,
-} from '../base/icons-extra.js'
+import { IconCheckOutline16, IconChevronRightOutline14, IconThinkOutline14 } from '../base/icons.js'
+import { IconChevronDown16, IconSearch16, IconSparkles16, IconX16 } from '../base/icons-extra.js'
 import { REASONING_LABEL } from '../base/reasoningLabels.js'
 import { Input } from '../ui/input.js'
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover.js'
@@ -43,6 +35,7 @@ export const ModelPicker = ({
   readonly providerReady: boolean
 }) => {
   const t = useTranslate()
+  const isMobile = useIsMobile()
   const profiles = useProviders((state) => state.profiles)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -69,12 +62,16 @@ export const ModelPicker = ({
     active?.model.supportsReasoning === true && reasoningOptions.length <= 1
   const triggerLabel =
     active === null
-      ? t('modelSelect')
+      ? profiles.length === 0
+        ? t(isMobile ? 'modelConnectShort' : 'modelConnect')
+        : t('modelSelect')
       : providerReady
         ? active.model.name === active.model.id
           ? active.model.id
           : active.model.name
-        : t('modelMissing')
+        : active.apiKey === ''
+          ? t('modelApiKeyMissing')
+          : t('modelMissing')
 
   const manage = (): void => {
     setQuery('')
@@ -95,7 +92,13 @@ export const ModelPicker = ({
       <PopoverTrigger
         data-testid="model-picker"
         className={clsx(styles.trigger, !providerReady && styles.triggerMissing)}
-        title={active === null ? t('modelSelect') : `${active.profile.name} · ${active.model.id}`}
+        title={
+          active === null
+            ? profiles.length === 0
+              ? t('modelConnect')
+              : t('modelSelect')
+            : `${active.profile.name} · ${active.model.id}`
+        }
       >
         <span className={styles.triggerName}>{triggerLabel}</span>
         {active === null || effort === 'off' || !reasoningEnabled ? null : (
@@ -160,6 +163,18 @@ export const ModelPicker = ({
               )}
             </div>
           </div>
+          {active !== null && !providerReady && active.apiKey === '' ? (
+            <div className="mx-4 mb-2 rounded-lg bg-secondary px-3 py-2 text-sm">
+              <p className="m-0 text-muted-foreground">{t('modelServiceNeedsKey')}</p>
+              <button
+                type="button"
+                className="mt-1.5 font-medium text-brand hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                onClick={manage}
+              >
+                {t('modelPickerManage')}
+              </button>
+            </div>
+          ) : null}
           {rows.length === 0 ? (
             <div className="px-4 py-4 text-center">
               <p className="mb-2 text-sm text-muted-foreground">{t('modelPickerEmpty')}</p>
@@ -238,7 +253,10 @@ export const ModelPicker = ({
                     : t('modelPickerReasoningUnsupported')}
               </span>
             </div>
-            <div className={clsx(styles.effortSlider, 'mt-2')} data-active={reasoningEnabled && effort !== 'off'}>
+            <div
+              className={clsx(styles.effortSlider, 'mt-2')}
+              data-active={reasoningEnabled && effort !== 'off'}
+            >
               <Slider
                 data-testid="reasoning-slider"
                 value={[effortIndex]}
@@ -248,11 +266,7 @@ export const ModelPicker = ({
                 disabled={active === null || !reasoningEnabled}
                 thumbLabel={t('reasoningEffort')}
                 valueText={(value) =>
-                  t(
-                    REASONING_LABEL[
-                      reasoningOptions[value] ?? DEFAULT_REASONING_EFFORT
-                    ]
-                  )
+                  t(REASONING_LABEL[reasoningOptions[value] ?? DEFAULT_REASONING_EFFORT])
                 }
                 onValueChange={(next) => {
                   const value = Array.isArray(next) ? next[0] : next
@@ -263,7 +277,10 @@ export const ModelPicker = ({
                 }}
               />
             </div>
-            <div className="mt-1 flex justify-between text-xs text-muted-foreground" aria-hidden="true">
+            <div
+              className="mt-1 flex justify-between text-xs text-muted-foreground"
+              aria-hidden="true"
+            >
               <span>{t('reasoningEffortOff')}</span>
               <span>
                 {reasoningOptions.length > 0

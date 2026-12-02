@@ -53,7 +53,12 @@ export const DEFAULT_REASONING_EFFORT: ReasoningEffort = 'off'
 export const REASONING_EFFORTS = REASONING_EFFORT_VALUES
 
 /** What a custom model without catalog data offers, matching the pre-catalog behaviour. */
-export const DEFAULT_REASONING_OPTIONS = ['off', 'low', 'medium', 'high'] as const satisfies readonly ReasoningEffort[]
+export const DEFAULT_REASONING_OPTIONS = [
+  'off',
+  'low',
+  'medium',
+  'high',
+] as const satisfies readonly ReasoningEffort[]
 
 const isReasoningEffort = (value: unknown): value is ReasoningEffort =>
   typeof value === 'string' && (REASONING_EFFORTS as readonly string[]).includes(value)
@@ -110,7 +115,8 @@ const writeStorage = (key: string, value: string | null): void => {
   }
 }
 
-const finiteNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
+const finiteNumber = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value)
 
 const nullableNumber = (value: unknown): number | null => (finiteNumber(value) ? value : null)
 
@@ -164,10 +170,15 @@ const parseProviderModel = (value: unknown, index: number): ProviderModel | null
     supportsReasoning,
     reasoningOptions,
     reasoningEffort:
-      supportsReasoning && reasoningOptions.includes(rawEffort) ? rawEffort : DEFAULT_REASONING_EFFORT,
+      supportsReasoning && reasoningOptions.includes(rawEffort)
+        ? rawEffort
+        : DEFAULT_REASONING_EFFORT,
     contextWindow: nullableNumber(value.contextWindow),
     maxOutputTokens: nullableNumber(value.maxOutputTokens),
-    catalogId: typeof value.catalogId === 'string' && value.catalogId.trim() !== '' ? value.catalogId.trim() : null,
+    catalogId:
+      typeof value.catalogId === 'string' && value.catalogId.trim() !== ''
+        ? value.catalogId.trim()
+        : null,
   }
 }
 
@@ -231,7 +242,9 @@ const parseProfiles = (raw: string | null): readonly ProviderProfile[] => {
   try {
     parsed = JSON.parse(raw)
   } catch (cause) {
-    logWarn('providers.profiles_invalid_json', { message: cause instanceof Error ? cause.message : String(cause) })
+    logWarn('providers.profiles_invalid_json', {
+      message: cause instanceof Error ? cause.message : String(cause),
+    })
     return []
   }
   if (!Array.isArray(parsed)) {
@@ -269,7 +282,8 @@ const migrateLegacyProvider = (): readonly ProviderProfile[] => {
   // rebuild a profile the user has since deleted. They stay when the new entries did not
   // land (storage can be full or blocked), so the move is tried again next time.
   const moved =
-    readStorage(PROFILES_KEY) === JSON.stringify([legacy]) && readStorage(keyOf(legacy.id)) === apiKey
+    readStorage(PROFILES_KEY) === JSON.stringify([legacy]) &&
+    readStorage(keyOf(legacy.id)) === apiKey
   if (moved) {
     for (const key of Object.values(LEGACY_KEYS)) {
       writeStorage(key, null)
@@ -278,10 +292,7 @@ const migrateLegacyProvider = (): readonly ProviderProfile[] => {
   return [legacy]
 }
 
-const activeModelOf = (
-  profile: ProviderProfile | null,
-  stored: string | null
-): string | null => {
+const activeModelOf = (profile: ProviderProfile | null, stored: string | null): string | null => {
   if (profile === null) {
     return null
   }
@@ -294,9 +305,15 @@ const activeModelOf = (
 const readStore = (): ProviderStore => {
   const profiles = migrateLegacyProvider()
   const storedActive = readStorage(ACTIVE_KEY)
-  const activeId = profiles.some((profile) => profile.id === storedActive) ? storedActive : (profiles[0]?.id ?? null)
+  const activeId = profiles.some((profile) => profile.id === storedActive)
+    ? storedActive
+    : (profiles[0]?.id ?? null)
   const profile = profiles.find((entry) => entry.id === activeId)
-  return { profiles, activeId, activeModelId: activeModelOf(profile ?? null, readStorage(ACTIVE_MODEL_KEY)) }
+  return {
+    profiles,
+    activeId,
+    activeModelId: activeModelOf(profile ?? null, readStorage(ACTIVE_MODEL_KEY)),
+  }
 }
 
 export const useProviders = create<ProviderStore>(readStore)
@@ -343,8 +360,29 @@ const parseHttpUrl = (value: string): URL | null => {
 
 export const isHttpUrl = (value: string): boolean => parseHttpUrl(value) !== null
 
+/** A server on this machine or the local network: OpenAI-compatible local servers need no key. */
+export const isLocalEndpoint = (value: string): boolean => {
+  const url = parseHttpUrl(value)
+  if (url === null) {
+    return false
+  }
+  const host = url.hostname.toLowerCase()
+  return (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host === '0.0.0.0' ||
+    host === '::1' ||
+    host === '[::1]' ||
+    host.endsWith('.local') ||
+    /^10\./.test(host) ||
+    /^192\.168\./.test(host) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+  )
+}
+
 /** The part of an endpoint a key belongs to: scheme, host and port. Null for what is not an http(s) URL. */
-export const endpointOrigin = (baseUrl: string): string | null => parseHttpUrl(baseUrl)?.origin ?? null
+export const endpointOrigin = (baseUrl: string): string | null =>
+  parseHttpUrl(baseUrl)?.origin ?? null
 
 /** The origin as a message names it; an address that is not a usable endpoint is called that. */
 const namedOrigin = (baseUrl: string): string =>
@@ -381,9 +419,10 @@ export const getActiveProvider = (): ActiveProvider | null => {
   if (profile === undefined) {
     return null
   }
-  const model =
-    profile.models.find((entry) => entry.id === activeModelId) ?? profile.models[0]
-  return model === undefined ? null : { profile, model, apiKey: readStorage(keyOf(profile.id)) ?? '' }
+  const model = profile.models.find((entry) => entry.id === activeModelId) ?? profile.models[0]
+  return model === undefined
+    ? null
+    : { profile, model, apiKey: readStorage(keyOf(profile.id)) ?? '' }
 }
 
 export const useActiveProvider = (): ActiveProvider | null => {
@@ -394,22 +433,26 @@ export const useActiveProvider = (): ActiveProvider | null => {
   if (profile === undefined) {
     return null
   }
-  const model =
-    profile.models.find((entry) => entry.id === activeModelId) ?? profile.models[0]
-  return model === undefined ? null : { profile, model, apiKey: readStorage(keyOf(profile.id)) ?? '' }
+  const model = profile.models.find((entry) => entry.id === activeModelId) ?? profile.models[0]
+  return model === undefined
+    ? null
+    : { profile, model, apiKey: readStorage(keyOf(profile.id)) ?? '' }
 }
 
 /** The provider a generation needs, or null while the active profile or model is incomplete. */
 export const toAgentProvider = (active: ActiveProvider): AgentProvider | null => {
   const baseUrl = active.profile.baseUrl.trim()
   const model = active.model.id.trim()
-  if (!isHttpUrl(baseUrl) || model === '' || active.apiKey === '') {
+  // Local servers commonly accept any bearer value (or ignore it); a keyless
+  // local provider is ready, while a keyless remote endpoint is not.
+  const apiKey = active.apiKey !== '' ? active.apiKey : isLocalEndpoint(baseUrl) ? 'local' : ''
+  if (!isHttpUrl(baseUrl) || model === '' || apiKey === '') {
     return null
   }
   return {
     kind: 'openai-compatible',
     baseUrl,
-    apiKey: active.apiKey,
+    apiKey,
     model,
     temperature: active.profile.temperature,
     maxTokens: active.profile.maxTokens,
@@ -445,7 +488,8 @@ const normalizedModel = (model: ProviderModel): ProviderModel => {
         : DEFAULT_REASONING_EFFORT,
     contextWindow: model.contextWindow,
     maxOutputTokens: model.maxOutputTokens,
-    catalogId: model.catalogId === null || model.catalogId.trim() === '' ? null : model.catalogId.trim(),
+    catalogId:
+      model.catalogId === null || model.catalogId.trim() === '' ? null : model.catalogId.trim(),
   }
 }
 
@@ -482,7 +526,7 @@ export const saveProfile = (
     setStore({
       profiles: [...profiles, created],
       activeId: shouldActivate ? created.id : activeId,
-      activeModelId: shouldActivate ? created.models[0]?.id ?? null : activeModelId,
+      activeModelId: shouldActivate ? (created.models[0]?.id ?? null) : activeModelId,
     })
     return created
   }

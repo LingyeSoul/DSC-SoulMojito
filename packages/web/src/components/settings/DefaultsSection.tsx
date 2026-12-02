@@ -46,9 +46,12 @@ export const DefaultsSection = () => {
 
   return (
     <div className={styles.stack}>
+      <h2 className={styles.sectionTitle}>{t('settingsSectionDefaults')}</h2>
       <TokenLengthField
         value={settings.defaultContextTokens}
-        onCommit={(value) => value === null ? false : patchSettings({ defaultContextTokens: value })}
+        onCommit={(value) =>
+          value === null ? false : patchSettings({ defaultContextTokens: value })
+        }
         label={t('defaultsContextTokens')}
         hint={t('defaultsContextTokensHint')}
         error={null}
@@ -59,7 +62,9 @@ export const DefaultsSection = () => {
       />
       <TokenLengthField
         value={settings.defaultResponseTokens}
-        onCommit={(value) => value === null ? false : patchSettings({ defaultResponseTokens: value })}
+        onCommit={(value) =>
+          value === null ? false : patchSettings({ defaultResponseTokens: value })
+        }
         label={t('defaultsResponseTokens')}
         hint={t('defaultsResponseTokensHint')}
         error={null}
@@ -320,7 +325,9 @@ export const DefaultsSection = () => {
       />
       <NumberField
         value={world.scanDepth}
-        onChange={(value) => void patchSettings({ worldInfo: { ...world, scanDepth: value ?? world.scanDepth } })}
+        onChange={(value) =>
+          void patchSettings({ worldInfo: { ...world, scanDepth: value ?? world.scanDepth } })
+        }
         label={t('defaultsScanDepth')}
         hint={t('defaultsScanDepthHint')}
         error={null}
@@ -333,7 +340,9 @@ export const DefaultsSection = () => {
       <NumberField
         value={world.budgetPercent}
         onChange={(value) =>
-          void patchSettings({ worldInfo: { ...world, budgetPercent: value ?? world.budgetPercent } })
+          void patchSettings({
+            worldInfo: { ...world, budgetPercent: value ?? world.budgetPercent },
+          })
         }
         label={t('defaultsBudgetPercent')}
         hint={null}

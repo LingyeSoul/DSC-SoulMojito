@@ -9,6 +9,7 @@ import { Avatar } from '../base/Avatar.js'
 import { Button } from '../base/Button.js'
 import { Spinner } from '../base/Spinner.js'
 import { Tag } from '../base/Tag.js'
+import { IconWarningOutline16 } from '../base/icons.js'
 import { IconChevronRight16 } from '../base/icons-extra.js'
 import { useCharacterDetail } from '../characters/useCharacterDetail.js'
 import { requestManagementPanel } from '../panel/managementPanelEvent.js'
@@ -97,6 +98,9 @@ export const StartScreen = () => {
 
         {providerReady ? null : (
           <aside className={styles.notice} role="status">
+            <span className={styles.noticeIcon} aria-hidden="true">
+              <IconWarningOutline16 />
+            </span>
             <div className={styles.noticeText}>
               <strong className={styles.noticeTitle}>{t('noProviderTitle')}</strong>
               <p className={styles.noticeBody}>{t('noProviderBody')}</p>
@@ -104,10 +108,11 @@ export const StartScreen = () => {
             <Button
               variant="outlined"
               size="m"
+              className={styles.noticeAction}
               data-testid="open-settings-cta"
               onClick={() => requestManagementPanel('settingsModels')}
             >
-              {t('openSettings')}
+              {t('openModelSettings')}
             </Button>
           </aside>
         )}

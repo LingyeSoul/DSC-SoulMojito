@@ -308,7 +308,7 @@ const NO_CHAT = () => {
   return (
     <EmptyState
       icon={<IconMessage16 />}
-      title={t('fullPanelTitle')}
+      title={t('fullPanelNoChatTitle')}
       description={t('fullPanelNoChat')}
       actions={null}
     />

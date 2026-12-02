@@ -28,12 +28,14 @@ export const libraryEn: Record<keyof typeof libraryZh, string> = {
   librarySaved: 'Saved',
   libraryDiscard: 'Discard changes',
   libraryDeleteTitle: 'Delete "{name}"?',
-  libraryDeleteWorldBody: 'The world info is removed from this device; chats that used it stop reading it.',
+  libraryDeleteWorldBody:
+    'The world info is removed from this device; chats that used it stop reading it.',
   libraryDeletePresetBody:
     'The preset is removed from this device; chats that used it fall back to the default preset.',
   libraryDeletePersonaBody: 'The persona is removed; chats that used it continue without one.',
   libraryDeleteRegexBody: 'This regex script is removed.',
-  libraryDeleteCharacterBody: 'The character and every chat stored under it are permanently deleted.',
+  libraryDeleteCharacterBody:
+    'The character and every chat stored under it are permanently deleted.',
   libraryGroupsEmptyBody: 'Create a group to let several characters answer one chat.',
   libraryGroupName: 'Name',
   libraryGroupNewName: 'New group',
@@ -52,12 +54,15 @@ export const libraryEn: Record<keyof typeof libraryZh, string> = {
   libraryGroupStrategyListOrder: 'List order',
   libraryGroupAllowSelf: 'Allow self-replies',
   libraryGroupAllowSelfHint: 'A member may answer its own last message when the strategy picks it.',
-  libraryGroupDeleteBody: 'The group is removed; its chats stay and keep the members they were opened with.',
+  libraryGroupDeleteBody:
+    'The group is removed; its chats stay and keep the members they were opened with.',
+  libraryCharactersEmptyTitle: 'No characters yet',
   libraryCharactersEmptyBody: 'Import a character card, or create a blank one here.',
   libraryCharacterNewName: 'New character',
   libraryCharacterFields: 'Character sheet',
   libraryCharacterName: 'Name',
-  libraryCharacterNameHint: 'The name is the character’s identity in storage; use the pencil above to rename it',
+  libraryCharacterNameHint:
+    'The name is the character’s identity in storage; use the pencil above to rename it',
   libraryCharacterNickname: 'Nickname',
   libraryCharacterDescription: 'Description',
   libraryCharacterPersonality: 'Personality',
@@ -79,7 +84,8 @@ export const libraryEn: Record<keyof typeof libraryZh, string> = {
   libraryCharacterAvatarChange: 'Change avatar',
   libraryCharacterAvatarRemove: 'Remove avatar',
   libraryCharacterRestoreOriginal: 'Restore the imported original',
-  libraryCharacterRestoreOriginalHint: 'Discard every change and return to the card as it was imported',
+  libraryCharacterRestoreOriginalHint:
+    'Discard every change and return to the card as it was imported',
   libraryCharacterNoOriginal: 'This card has no import snapshot',
   characterScripts: 'Scripts',
   characterScriptsTitle: 'Scripts of {name}',
@@ -97,6 +103,9 @@ export const libraryEn: Record<keyof typeof libraryZh, string> = {
   libraryWorldNewName: 'New world info',
   libraryWorldEntries: 'Entries',
   libraryWorldAddEntry: 'Add entry',
+  libraryWorldEmptyTitle: 'No world info yet',
+  libraryWorldsEmptyBody:
+    'Import a world info file, or create a new one to give chats background knowledge.',
   libraryWorldNoEntries:
     'This world info has no entries. An entry reaches the model only when a chat hits one of its keywords.',
   libraryWorldEntryTitle: 'Title',
@@ -122,8 +131,7 @@ export const libraryEn: Record<keyof typeof libraryZh, string> = {
   libraryWorldRoleSystem: 'System',
   libraryWorldRoleUser: 'User',
   libraryWorldRoleAssistant: 'Assistant',
-  libraryPresetNew:
-    'There is no editable preset. Import a chat-completion preset to edit it here.',
+  libraryPresetNew: 'There is no editable preset. Import a chat-completion preset to edit it here.',
   libraryPresetPrompts: 'Prompts',
   libraryPresetPromptEnabled: 'Enable this prompt',
   libraryPresetPromptMarker: 'Marker',
@@ -177,6 +185,7 @@ export const libraryEn: Record<keyof typeof libraryZh, string> = {
   libraryPersonaImportCard: 'Import from a character card',
   libraryPersonaImportCardHint: 'Reads a PNG character card’s description as the persona',
   libraryRegexNew: 'New script',
+  libraryRegexEmptyTitle: 'No regex scripts yet',
   libraryRegexEmptyBody:
     'Regex scripts rewrite text before it is sent, or rewrite replies for display.',
   libraryRegexName: 'Name',
@@ -212,14 +221,16 @@ export const libraryEn: Record<keyof typeof libraryZh, string> = {
   librarySectionScripts: 'Scripts',
   librarySectionWorkbench: 'Card workbench',
   librarySectionNovels: 'Novels',
-  novelHint: 'The model plans a chapter outline, then writes one scene at a time and commits prose atomically; committed prose is never rewritten.',
+  novelHint:
+    'The model plans a chapter outline, then writes one scene at a time and commits prose atomically; committed prose is never rewritten.',
   novelCreate: 'New novel',
   novelTitle: 'Title',
   novelPremise: 'Premise',
   novelStyle: 'Style',
   novelChapters: 'Chapters',
   novelSource: 'Import source (optional)',
-  novelSourceHint: 'Paste existing prose; the model plans a continuation outline and keeps continuity when writing.',
+  novelSourceHint:
+    'Paste existing prose; the model plans a continuation outline and keeps continuity when writing.',
   novelSourcePlaceholder: 'Paste the source text to continue…',
   novelImportSource: 'Import and continue',
   novelRevision: 'Pending revision',
@@ -250,7 +261,8 @@ export const libraryEn: Record<keyof typeof libraryZh, string> = {
   novelCurrentUnit: 'Current unit: {unit}',
   novelUnitsProgress: '{completed} / {total} units completed',
   novelConcurrency: 'Writer concurrency',
-  novelConcurrencyHint: 'Maximum parallel drafts for a batch (1–4); the single-unit flow is unchanged.',
+  novelConcurrencyHint:
+    'Maximum parallel drafts for a batch (1–4); the single-unit flow is unchanged.',
   novelCanon: 'Cross-novel canon',
   novelCanonEmpty: 'No merged canon yet.',
   novelCanonSource: 'Merge from novel',
@@ -274,7 +286,8 @@ export const libraryEn: Record<keyof typeof libraryZh, string> = {
   novelCreated: 'Created “{title}”',
   novelNextDone: 'This scene was committed',
   novelNoProvider: 'Connect a model service before planning or writing.',
-  workbenchHint: 'Describe the change in one sentence; the model proposes a field diff and writes only after approval.',
+  workbenchHint:
+    'Describe the change in one sentence; the model proposes a field diff and writes only after approval.',
   workbenchSelectCharacter: 'Choose a card',
   workbenchAsset: 'Asset type',
   workbenchAssetCharacter: 'Character card',
@@ -288,7 +301,8 @@ export const libraryEn: Record<keyof typeof libraryZh, string> = {
   workbenchNewWorld: 'New world book',
   workbenchNewPreset: 'New preset',
   workbenchInstructions: 'Change request',
-  workbenchInstructionsPlaceholder: 'For example: make the personality more reserved and remove the self-introduction from the first message',
+  workbenchInstructionsPlaceholder:
+    'For example: make the personality more reserved and remove the self-introduction from the first message',
   workbenchGenerate: 'Propose a plan',
   workbenchPlans: 'Plans awaiting approval',
   workbenchNoPlans: 'No plans are awaiting approval',
@@ -307,8 +321,10 @@ export const libraryEn: Record<keyof typeof libraryZh, string> = {
   workbenchMode: 'Workbench mode',
   workbenchModePanel: 'Panel plan',
   workbenchModeNative: 'Native Agent',
-  workbenchNativeHint: 'The native mode persists the conversation, tool calls and plans. The agent can only propose; applying remains a user action.',
-  workbenchNativePlaceholder: 'For example: inspect this card, then make the personality more reserved',
+  workbenchNativeHint:
+    'The native mode persists the conversation, tool calls and plans. The agent can only propose; applying remains a user action.',
+  workbenchNativePlaceholder:
+    'For example: inspect this card, then make the personality more reserved',
   workbenchNativeSend: 'Send',
   workbenchNativeReset: 'Clear conversation',
   workbenchNativeEmpty: 'The native workbench has no conversation yet.',
@@ -317,7 +333,8 @@ export const libraryEn: Record<keyof typeof libraryZh, string> = {
   workbenchNativeYou: 'You',
   workbenchNativeAgent: 'Workbench agent',
   workbenchNativeTools: 'Tool calls',
-  scriptPlayHint: 'Import TXT / Markdown / EPUB source, chunk it by paragraph and bind it to one character card. Each chat receives only the current segment and a next-segment preview.',
+  scriptPlayHint:
+    'Import TXT / Markdown / EPUB source, chunk it by paragraph and bind it to one character card. Each chat receives only the current segment and a next-segment preview.',
   scriptPlayEmpty: 'No scripts yet. Import a novel or outline to start.',
   scriptPlayImport: 'Import script',
   scriptPlayName: 'Script name',
@@ -343,7 +360,8 @@ export const libraryEn: Record<keyof typeof libraryZh, string> = {
   dataBankChunks: 'chunks: {count}',
   dataBankChunkLabel: 'chunk {index}',
   dataBankScoreLabel: 'score {score}',
-  dataBankDeleteBody: 'The file is removed from this device; chats that attached it stop reading it.',
+  dataBankDeleteBody:
+    'The file is removed from this device; chats that attached it stop reading it.',
   dataBankImported: 'Imported "{name}"',
   dataBankTooLarge: '"{name}" is {size}, over the {limit} limit for one data bank file',
   dataBankUnsupported: '"{name}" is not a .txt, .md, .json or .csv file',

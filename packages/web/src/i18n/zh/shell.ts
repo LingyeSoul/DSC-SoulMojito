@@ -28,9 +28,11 @@ export const shellZh = {
   noMatchingCharacters: '没有匹配的角色',
   chats: '聊天',
   noChatsYet: '还没有聊天，点「新聊天」开始',
-  noCharactersTitle: '还没有角色',
+  noCharactersTitle: '从第一个故事开始',
   noCharactersBody:
-    '导入一张 SillyTavern 角色卡，或者从空白卡开始创建。角色、聊天记录和密钥都只保存在这台设备的浏览器里。',
+    '导入角色卡（PNG、CHARX 或 JSON），也可以手动创建一个。角色、聊天记录和密钥都只保存在这台设备的浏览器里。',
+  newChatNeedsCharacter: '先导入一张角色卡，才能开始聊天。',
+  drawerEmptyBody: '导入一张角色卡，开始你的第一个故事。',
   noChatsTitle: '和 {name} 的故事从这里开始',
   chatCount: '{count} 个聊天',
   chatCountOne: '1 个聊天',
@@ -44,9 +46,10 @@ export const shellZh = {
   startBody: '选好开场白后，写下你的第一句话。',
   greetingLabel: '开场白',
   greetingPosition: '{current} / {total}',
-  noProviderTitle: '先连接一个模型服务',
-  noProviderBody: '回复由你自己的 OpenAI 兼容接口生成。填好接口地址、模型名称和密钥后就能开始。',
-  openSettings: '去设置',
+  noProviderTitle: '连接模型后就能开始聊天',
+  noProviderBody:
+    '接入 OpenAI、DeepSeek、OpenRouter 或本地服务。密钥只保存在这台设备的浏览器里，只会发送到你选择的服务。',
+  openModelSettings: '设置模型',
   workspaceLoadFailed: '工作区加载失败',
   workspaceUnsupported:
     '这个浏览器无法在本地保存数据。请使用最新版的 Chrome、Edge 或 Firefox，并确认隐私设置没有阻止网站存储。',

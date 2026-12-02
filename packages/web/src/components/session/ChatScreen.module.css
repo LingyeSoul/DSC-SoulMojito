@@ -47,16 +47,21 @@
 
 .character {
   margin: 0;
+  overflow: hidden;
   font-size: var(--mo-text-md);
   font-weight: 600;
   line-height: 20px;
   color: var(--mo-ink);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 /* The chat's title or date sits under the name; renaming is one click away. */
 .chatTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   max-width: 360px;
-  overflow: hidden;
   padding: 0;
   border: none;
   border-radius: 2px;
@@ -66,17 +71,46 @@
   line-height: 16px;
   color: var(--mo-ink-3);
   text-align: left;
-  white-space: nowrap;
-  text-overflow: ellipsis;
   cursor: pointer;
 
-  &:hover:not(:disabled) {
+  & svg {
+    flex-shrink: 0;
+    width: 12px;
+    height: 12px;
+    opacity: 0;
+    transition: opacity var(--mo-dur) ease;
+  }
+
+  &:hover:not(:disabled),
+  &:focus-visible {
     color: var(--mo-accent-ink);
+
+    & svg {
+      opacity: 1;
+    }
   }
 
   &:focus-visible {
     outline: 2px solid var(--mo-focus-ring);
     outline-offset: 2px;
+  }
+}
+
+.chatTitleText {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+@media (hover: none) {
+  .chatTitle svg {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chatTitle svg {
+    transition: none;
   }
 }
 

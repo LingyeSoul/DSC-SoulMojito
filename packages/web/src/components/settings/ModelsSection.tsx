@@ -3,6 +3,8 @@ import { useTranslate } from '../../i18n/index.js'
 import {
   activateProfile,
   deleteProfile,
+  isLocalEndpoint,
+  readProfileKey,
   useProviders,
   type ProviderProfile,
 } from '../../services/provider.js'
@@ -10,7 +12,8 @@ import { Button } from '../base/Button.js'
 import { ConfirmDialog } from '../base/ConfirmDialog.js'
 import { EmptyState } from '../base/EmptyState.js'
 import { IconButton } from '../base/IconButton.js'
-import { IconServer16, IconStar16, IconStarFill16, IconTrash16 } from '../base/icons-extra.js'
+import { IconServer16, IconStar16, IconTrash16 } from '../base/icons-extra.js'
+import { Tag } from '../base/Tag.js'
 import { ProfileForm } from './ProfileForm.js'
 import styles from './Models.module.css'
 
@@ -43,7 +46,12 @@ export const ModelsSection = () => {
           title={t('modelsEmptyTitle')}
           description={t('modelsEmptyBody')}
           actions={
-            <Button variant="primary" size="m" data-testid="model-add" onClick={() => setEditing('new')}>
+            <Button
+              variant="primary"
+              size="m"
+              data-testid="model-add"
+              onClick={() => setEditing('new')}
+            >
               {t('modelsAdd')}
             </Button>
           }
@@ -56,19 +64,39 @@ export const ModelsSection = () => {
     <div className={styles.wrap}>
       <div className={styles.head}>
         <h2 className={styles.title}>{t('settingsSectionModels')}</h2>
-        <Button variant="outlined" size="s" data-testid="model-add" onClick={() => setEditing('new')}>
+        <Button
+          variant="outlined"
+          size="s"
+          data-testid="model-add"
+          onClick={() => setEditing('new')}
+        >
           {t('modelsAdd')}
         </Button>
       </div>
       <ul className={styles.list}>
         {profiles.map((profile) => {
           const active = profile.id === activeId
+          const keyMissing = readProfileKey(profile.id) === '' && !isLocalEndpoint(profile.baseUrl)
           return (
             <li key={profile.id} className={styles.row} data-testid="model-profile">
               <div className={styles.info}>
                 <span className={styles.name}>
                   {profile.name}
-                  <span className={styles.count}>{t('modelsModelCount', { count: profile.models.length })}</span>
+                  <span className={styles.count}>
+                    {profile.models.length === 1
+                      ? t('modelsModelCountOne')
+                      : t('modelsModelCount', { count: profile.models.length })}
+                  </span>
+                  {active ? (
+                    <Tag tone="mint" onRemove={null}>
+                      {t('modelsActive')}
+                    </Tag>
+                  ) : null}
+                  {keyMissing ? (
+                    <Tag tone="rum" onRemove={null}>
+                      {t('modelsNoKey')}
+                    </Tag>
+                  ) : null}
                 </span>
                 <span className={styles.detail}>
                   {profile.models.length === 0
@@ -78,16 +106,22 @@ export const ModelsSection = () => {
                 </span>
               </div>
               <div className={styles.rowActions}>
-                <IconButton
-                  size="xs"
-                  tone={active ? 'primary' : 'tertiary'}
-                  icon={active ? <IconStarFill16 /> : <IconStar16 />}
-                  tooltip={active ? t('modelsActive') : t('modelsActivate')}
-                  disabled={active}
-                  data-testid="model-activate"
-                  onClick={() => activateProfile(profile.id)}
-                />
-                <Button variant="outlined" size="s" data-testid="model-edit" onClick={() => setEditing(profile)}>
+                {active ? null : (
+                  <IconButton
+                    size="xs"
+                    tone="tertiary"
+                    icon={<IconStar16 />}
+                    tooltip={t('modelsActivate')}
+                    data-testid="model-activate"
+                    onClick={() => activateProfile(profile.id)}
+                  />
+                )}
+                <Button
+                  variant="outlined"
+                  size="s"
+                  data-testid="model-edit"
+                  onClick={() => setEditing(profile)}
+                >
                   {t('edit')}
                 </Button>
                 <IconButton

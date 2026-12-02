@@ -9,6 +9,8 @@ import {
 import { useTranslate } from '../../i18n/index.js'
 import { closeChat, importCharacterCard, useChatStore } from '../../services/chat/store.js'
 import { setSiderCollapsed } from '../../services/settings.js'
+import { Button } from '../base/Button.js'
+import { EmptyState } from '../base/EmptyState.js'
 import { IconButton } from '../base/IconButton.js'
 import { Logo } from '../base/Logo.js'
 import { IconPanelLeftOutline16 } from '../base/icons.js'
@@ -30,6 +32,7 @@ export const Sider = ({ mobile }: { mobile: boolean }) => {
   const inputRef = useRef<HTMLInputElement>(null)
   const [importing, setImporting] = useState(false)
   const hasCharacter = useChatStore((state) => state.activeCharacter !== null)
+  const libraryEmpty = useChatStore((state) => state.characters.length === 0)
 
   const onFile = async (file: File): Promise<void> => {
     setImporting(true)
@@ -66,17 +69,20 @@ export const Sider = ({ mobile }: { mobile: boolean }) => {
           <IconPlus16 />
           <span>{t('newChat')}</span>
         </button>
-        <button
-          type="button"
-          className={styles.importButton}
-          aria-label={t('importCharacter')}
-          title={t('importCharacterHint')}
-          disabled={importing}
-          data-testid="import-character-button"
-          onClick={() => inputRef.current?.click()}
-        >
-          <IconImport16 />
-        </button>
+        {mobile && libraryEmpty ? null : (
+          <button
+            type="button"
+            className={styles.importButton}
+            aria-label={t('importCharacter')}
+            title={t('importCharacterHint')}
+            disabled={importing}
+            data-testid="import-character-button"
+            onClick={() => inputRef.current?.click()}
+          >
+            <IconImport16 />
+            <span className={styles.importLabel}>{t('libraryImport')}</span>
+          </button>
+        )}
         <input
           ref={inputRef}
           type="file"
@@ -91,8 +97,30 @@ export const Sider = ({ mobile }: { mobile: boolean }) => {
             }
           }}
         />
+        {hasCharacter ? null : <p className={styles.actionHint}>{t('newChatNeedsCharacter')}</p>}
       </div>
       <div className={styles.scroll} data-testid="sider-scroll">
+        {mobile && libraryEmpty ? (
+          <div className={styles.drawerEmpty}>
+            <EmptyState
+              icon={<IconImport16 />}
+              title={t('noCharactersTitle')}
+              description={t('drawerEmptyBody')}
+              actions={
+                <Button
+                  variant="primary"
+                  size="m"
+                  block={false}
+                  data-testid="drawer-import-character"
+                  onClick={() => inputRef.current?.click()}
+                >
+                  <IconImport16 />
+                  {t('importCharacter')}
+                </Button>
+              }
+            />
+          </div>
+        ) : null}
         <GroupList />
         <CharacterList />
         <ChatList />

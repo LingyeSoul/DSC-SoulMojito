@@ -57,6 +57,22 @@
   padding: var(--mo-space-3);
 }
 
+.actionHint {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--mo-text-xs);
+  line-height: var(--mo-leading);
+  color: var(--mo-ink-3);
+}
+
+.drawerEmpty {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: center;
+  padding: var(--mo-space-2);
+}
+
 /* The one solid pane of accent in the rail. */
 .newChat {
   display: flex;
@@ -89,15 +105,21 @@
 }
 
 .importButton {
-  display: grid;
-  place-items: center;
-  width: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   height: 36px;
+  padding: 0 var(--mo-space-3);
   border: none;
   border-radius: var(--mo-r-md);
   background-color: var(--mo-glass-control-bg);
   box-shadow: var(--mo-glass-control-shadow);
   color: var(--mo-ink-2);
+  font: inherit;
+  font-size: var(--mo-text-sm);
+  font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
   transition:
     background-color var(--mo-dur) ease,
@@ -204,6 +226,14 @@
 @media not all and (min-width: 768px) {
   .sider {
     width: min(var(--mo-sidebar-width), calc(100vw - 56px));
+  }
+}
+
+@media (pointer: coarse) {
+  .newChat,
+  .importButton,
+  .footerButton {
+    height: 44px;
   }
 }
 

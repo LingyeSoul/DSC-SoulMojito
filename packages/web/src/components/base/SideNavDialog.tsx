@@ -3,6 +3,7 @@ import { div as MotionDiv } from 'motion/react-m'
 import { transition as motionTransition } from '@animate-ui/react/utils/motion'
 import {
   Fragment,
+  useCallback,
   useEffect,
   useId,
   useMemo,
@@ -56,8 +57,16 @@ export const SideNavDialog = <T extends string>({
   const t = useTranslate()
   const panelId = useId()
   const navRef = useRef<HTMLDivElement>(null)
+  const [navElement, setNavElement] = useState<HTMLDivElement | null>(null)
   const [focusSection, setFocusSection] = useState<T | null>(null)
   const [query, setQuery] = useState('')
+
+  // The dialog mounts closed for one layout pass; state exposes the strip when it
+  // finally exists, so the initial deep link can be scrolled into view.
+  const attachNav = useCallback((element: HTMLDivElement | null): void => {
+    navRef.current = element
+    setNavElement(element)
+  }, [])
 
   const visibleSections = useMemo(() => {
     const tokens = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean)
@@ -80,14 +89,46 @@ export const SideNavDialog = <T extends string>({
   // Keep the selected section visible on a deep link, a keyboard move or a filter
   // change; recover focus when a content control switched sections and unmounted itself.
   useEffect(() => {
-    const selected = navRef.current?.querySelector<HTMLElement>(
-      '[role="tab"][aria-selected="true"]'
-    )
-    selected?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-    if (selected !== undefined && selected !== null && document.activeElement === document.body) {
+    const nav = navElement
+    const selected = nav?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+    if (nav === undefined || nav === null || selected === null || selected === undefined) {
+      return
+    }
+    // A deep link opens with the selected section already active. On phones the
+    // rail turns into a horizontal strip after layout, so scroll on the next
+    // frame and center the tab explicitly when scrollIntoView was too early.
+    const scrollSelected = (): void => {
+      const navRect = nav.getBoundingClientRect()
+      const tabRect = selected.getBoundingClientRect()
+      if (nav.scrollHeight > nav.clientHeight) {
+        const visible = tabRect.top >= navRect.top && tabRect.bottom <= navRect.bottom
+        if (!visible) {
+          nav.scrollTop += tabRect.top - navRect.top - (nav.clientHeight - tabRect.height) / 2
+        }
+      }
+      if (nav.scrollWidth > nav.clientWidth) {
+        const visible = tabRect.left >= navRect.left && tabRect.right <= navRect.right
+        if (!visible) {
+          nav.scrollLeft += tabRect.left - navRect.left - (nav.clientWidth - tabRect.width) / 2
+        }
+      }
+    }
+    const frame = requestAnimationFrame(() => {
+      selected.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+      scrollSelected()
+    })
+    // The dialog animates in and the phone rail becomes horizontal after this
+    // effect runs; retry once the strip has its real size.
+    const observer = new ResizeObserver(scrollSelected)
+    observer.observe(nav)
+    if (document.activeElement === document.body) {
       selected.focus({ preventScroll: true })
     }
-  }, [section, visibleSections])
+    return () => {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+    }
+  }, [navElement, section, query])
 
   useEffect(() => {
     if (focusSection === null) {
@@ -190,7 +231,7 @@ export const SideNavDialog = <T extends string>({
               onChange={setQuery}
               onKeyDown={onSearchKeyDown}
               placeholder={t('panelSearchSections')}
-              ariaLabel={t('panelSearchSections')}
+              ariaLabel={t('panelSearchSectionsLabel')}
               testId="panel-section-search"
             />
             <select
@@ -222,9 +263,11 @@ export const SideNavDialog = <T extends string>({
               )}
             </select>
           </div>
-          <div ref={navRef} role="tablist" aria-label={title} className={styles.navigation}>
+          <div ref={attachNav} role="tablist" aria-label={title} className={styles.navigation}>
             {visibleSections.length === 0 ? (
-              <p className={styles.noMatches} data-testid="panel-search-empty">{t('panelSearchEmpty')}</p>
+              <p className={styles.noMatches} data-testid="panel-search-empty">
+                {t('panelSearchEmpty')}
+              </p>
             ) : (
               visibleSections.map((item, index) => {
                 const previous = visibleSections[index - 1]

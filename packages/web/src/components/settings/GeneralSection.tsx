@@ -53,6 +53,7 @@ export const GeneralSection = () => {
 
   return (
     <div className={styles.stack}>
+      <h2 className={styles.sectionTitle}>{t('settingsSectionGeneral')}</h2>
       <div className={styles.inline}>
         <span className={styles.inlineLabel}>{t('settingsTheme')}</span>
         <SegmentedControl<ThemePreference>

@@ -1,10 +1,6 @@
 import type { ReasoningEffort } from '@dsc/contracts'
 import { isRecord } from '@dsc/contracts'
-import {
-  DEFAULT_REASONING_OPTIONS,
-  REASONING_EFFORTS,
-  type ProviderModel,
-} from './provider.js'
+import { DEFAULT_REASONING_OPTIONS, REASONING_EFFORTS, type ProviderModel } from './provider.js'
 import { logWarn } from './log.js'
 import {
   clearCatalogCache,
@@ -68,9 +64,9 @@ const withoutVersionSuffix = (value: string): string =>
 const variants = (value: string): string[] => {
   const full = normalize(value)
   const short = normalize(afterProvider(value))
-  return [...new Set([full, withoutVersionSuffix(full), short, withoutVersionSuffix(short)])].filter(
-    (variant) => variant !== ''
-  )
+  return [
+    ...new Set([full, withoutVersionSuffix(full), short, withoutVersionSuffix(short)]),
+  ].filter((variant) => variant !== '')
 }
 
 const tokenOverlap = (left: string, right: string): number => {
@@ -153,11 +149,7 @@ interface CatalogHit {
   readonly score: number
 }
 
-const bestCatalogHit = (
-  catalog: Catalog,
-  modelId: string,
-  baseUrl: string
-): CatalogHit | null => {
+const bestCatalogHit = (catalog: Catalog, modelId: string, baseUrl: string): CatalogHit | null => {
   const host = hostnameOf(baseUrl)
   const query = variants(modelId)
   let best: CatalogHit | null = null
@@ -186,7 +178,8 @@ const bestCatalogHit = (
       if (
         best === null ||
         score > best.score ||
-        (score === best.score && `${provider.id}/${model.id}` < `${best.provider.id}/${best.model.id}`)
+        (score === best.score &&
+          `${provider.id}/${model.id}` < `${best.provider.id}/${best.model.id}`)
       ) {
         best = { provider, model, score }
       }
@@ -242,7 +235,12 @@ const capabilitiesOf = (
   hit: CatalogHit
 ): Pick<
   ProviderModel,
-  'supportsImages' | 'supportsReasoning' | 'reasoningOptions' | 'contextWindow' | 'maxOutputTokens' | 'catalogId'
+  | 'supportsImages'
+  | 'supportsReasoning'
+  | 'reasoningOptions'
+  | 'contextWindow'
+  | 'maxOutputTokens'
+  | 'catalogId'
 > => {
   const reasoningOptions = reasoningOptionsOf(hit.model)
   const supportsReasoning = reasoningOptions.length > 1
@@ -316,7 +314,10 @@ const parseReasoningOptions = (value: unknown, where: string): readonly Reasonin
       return { type }
     }
     const values = option['values']
-    if (!Array.isArray(values) || values.some((item) => item !== null && typeof item !== 'string')) {
+    if (
+      !Array.isArray(values) ||
+      values.some((item) => item !== null && typeof item !== 'string')
+    ) {
       throw catalogError(`${where}[${index}].values`, 'must be an array of strings or null')
     }
     return { type, values }
@@ -344,7 +345,9 @@ const parseModel = (value: unknown, where: string): Model => {
     ...(typeof status === 'string' ? { status } : {}),
     ...(reasoningOptions === undefined
       ? {}
-      : { reasoning_options: parseReasoningOptions(reasoningOptions, `${where}.reasoning_options`) }),
+      : {
+          reasoning_options: parseReasoningOptions(reasoningOptions, `${where}.reasoning_options`),
+        }),
   }
 }
 
@@ -393,7 +396,11 @@ const fetchCatalog = async (etag: string | null): Promise<CatalogFetch> => {
       if (!response.ok) {
         throw new Error(`HTTP ${response.status} ${response.statusText}`)
       }
-      return { notModified: false, payload: await response.text(), etag: response.headers.get('etag') }
+      return {
+        notModified: false,
+        payload: await response.text(),
+        etag: response.headers.get('etag'),
+      }
     } catch (error) {
       lastError = error
       if (attempt < CATALOG_ATTEMPTS) {
@@ -499,6 +506,28 @@ export const loadModelCatalog = (): Promise<Catalog> => {
 }
 
 /**
+ * A model with no catalog data: the user's own id and editable defaults. Saving a
+ * custom model must never wait for models.dev, so this is the local path.
+ */
+export const customModel = (modelId: string): ProviderModel => {
+  const id = modelId.trim()
+  if (id === '') {
+    throw new Error('Cannot create a custom model with an empty id')
+  }
+  return {
+    id,
+    name: id,
+    supportsImages: false,
+    supportsReasoning: UNKNOWN_SUPPORTS_REASONING,
+    reasoningOptions: DEFAULT_REASONING_OPTIONS,
+    reasoningEffort: 'off',
+    contextWindow: null,
+    maxOutputTokens: null,
+    catalogId: null,
+  }
+}
+
+/**
  * Matches an endpoint model id against models.dev. Known catalog entries contribute
  * image/reasoning/context capabilities; unknown custom ids stay user-editable and
  * keep thinking available so an older custom model does not lose its slider.
@@ -511,17 +540,7 @@ export const matchModel = async (modelId: string, baseUrl: string): Promise<Prov
   const catalog = await loadModelCatalog()
   const hit = bestCatalogHit(catalog, id, baseUrl)
   if (hit === null) {
-    return {
-      id,
-      name: id,
-      supportsImages: false,
-      supportsReasoning: UNKNOWN_SUPPORTS_REASONING,
-      reasoningOptions: DEFAULT_REASONING_OPTIONS,
-      reasoningEffort: 'off',
-      contextWindow: null,
-      maxOutputTokens: null,
-      catalogId: null,
-    }
+    return customModel(id)
   }
   return {
     id,

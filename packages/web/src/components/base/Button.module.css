@@ -4,6 +4,7 @@
   justify-content: center;
   box-sizing: border-box;
   min-width: 72px;
+  gap: 6px;
   padding: 0 14px;
   border: none;
   border-radius: 4096px;
@@ -38,7 +39,6 @@
 
 .m {
   height: var(--ds-control-height-m);
-  gap: 4px;
 
   svg {
     width: 14px;
@@ -53,6 +53,12 @@
 
 .block {
   width: 100%;
+}
+
+@media (pointer: coarse) {
+  .button {
+    min-height: 44px;
+  }
 }
 
 /* A solid pane the colour of the accent, lit along its top edge. */

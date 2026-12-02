@@ -1,6 +1,7 @@
 import clsx from 'clsx'
 import { useEffect, useState } from 'react'
 import type { ChatMessageView } from '@dsc/contracts'
+import { useIsMobile } from '../../app/viewport.js'
 import { useTranslate } from '../../i18n/index.js'
 import { useSettings } from '../../services/settings.js'
 import {
@@ -49,11 +50,19 @@ interface MessageActionsProps {
 const COPY_RESET_DELAY = 1000
 
 /** The row under a message: versions, copy, edit, hide, and the less common actions in a menu. */
-export const MessageActions = ({ message, isLast, busy, readingEdge, onEdit, onDelete }: MessageActionsProps) => {
+export const MessageActions = ({
+  message,
+  isLast,
+  busy,
+  readingEdge,
+  onEdit,
+  onDelete,
+}: MessageActionsProps) => {
   const t = useTranslate()
+  const isMobile = useIsMobile()
   const locale = useSettings((state) => state.locale)
-  const messageCount = useChatStore(
-    (state) => (state.activeId === null ? 0 : (state.chats[state.activeId]?.messages.length ?? 0))
+  const messageCount = useChatStore((state) =>
+    state.activeId === null ? 0 : (state.chats[state.activeId]?.messages.length ?? 0)
   )
   const [copied, setCopied] = useState(false)
   const [rewriting, setRewriting] = useState(false)
@@ -71,20 +80,36 @@ export const MessageActions = ({ message, isLast, busy, readingEdge, onEdit, onD
 
   const more: MenuOption[] = [
     ...(isLast && !message.isUser
-      ? [{
-          key: 'rewrite',
-          label: t('rewrite'),
-          icon: <IconWand16 />,
-          disabled: busy,
-          testId: 'message-rewrite',
-          onSelect: () => setRewriting(true),
-        }]
+      ? [
+          {
+            key: 'rewrite',
+            label: t('rewrite'),
+            icon: <IconWand16 />,
+            disabled: busy,
+            testId: 'message-rewrite',
+            onSelect: () => setRewriting(true),
+          },
+        ]
       : []),
     ...(message.index > 0
-      ? [{ key: 'moveUp', label: t('moveUp'), icon: <IconChevronUp16 />, onSelect: () => void moveMessage(message.index, -1) }]
+      ? [
+          {
+            key: 'moveUp',
+            label: t('moveUp'),
+            icon: <IconChevronUp16 />,
+            onSelect: () => void moveMessage(message.index, -1),
+          },
+        ]
       : []),
     ...(message.index < messageCount - 1
-      ? [{ key: 'moveDown', label: t('moveDown'), icon: <IconChevronDown16 />, onSelect: () => void moveMessage(message.index, 1) }]
+      ? [
+          {
+            key: 'moveDown',
+            label: t('moveDown'),
+            icon: <IconChevronDown16 />,
+            onSelect: () => void moveMessage(message.index, 1),
+          },
+        ]
       : []),
     {
       key: 'branch',
@@ -107,7 +132,11 @@ export const MessageActions = ({ message, isLast, busy, readingEdge, onEdit, onD
 
   return (
     <div
-      className={clsx(styles.actions, alwaysVisible && styles.always, readingEdge && styles.readingEdge)}
+      className={clsx(
+        styles.actions,
+        alwaysVisible && styles.always,
+        readingEdge && styles.readingEdge
+      )}
       data-testid="message-actions"
     >
       {/* A character message shows its time next to the name; a user bubble has no header, so its time sits here. */}
@@ -137,47 +166,49 @@ export const MessageActions = ({ message, isLast, busy, readingEdge, onEdit, onD
           {t('continue')}
         </Button>
       ) : null}
-      <IconButton
-        icon={copied ? <IconCheckOutline16 /> : <IconCopyOutline16 />}
-        tooltip={t('copy')}
-        tooltipPlacement="top"
-        onClick={() => {
-          void copyText(message.displayText).then((ok) => {
-            if (ok) {
-              setCopied(true)
-            } else {
-              showToast({ key: 'copyFailed' })
-            }
-          })
-        }}
-      />
-      <IconButton
-        icon={<IconPencil16 />}
-        tooltip={t('edit')}
-        tooltipPlacement="top"
-        disabled={busy}
-        onClick={onEdit}
-      />
-      <IconButton
-        icon={message.isHidden ? <IconEye16 /> : <IconEyeOff16 />}
-        tooltip={message.isHidden ? t('unhide') : t('hide')}
-        tooltipPlacement="top"
-        disabled={busy}
-        onClick={() => void setMessageHidden(message.index, !message.isHidden)}
-      />
-      <Menu options={more}>
-        {({ open }) => (
-          <IconButton
-            icon={<IconEllipsisOutline16 />}
-            aria-label={t('messageActions')}
-            aria-haspopup="menu"
-            aria-expanded={open}
-            data-testid="message-actions-menu"
-            disabled={busy}
-          />
-        )}
-      </Menu>
-      {!message.isUser ? <MessageUsage message={message} /> : null}
+      <span className={styles.secondary}>
+        <IconButton
+          icon={copied ? <IconCheckOutline16 /> : <IconCopyOutline16 />}
+          tooltip={t('copy')}
+          tooltipPlacement="top"
+          onClick={() => {
+            void copyText(message.displayText).then((ok) => {
+              if (ok) {
+                setCopied(true)
+              } else {
+                showToast({ key: 'copyFailed' })
+              }
+            })
+          }}
+        />
+        <IconButton
+          icon={<IconPencil16 />}
+          tooltip={t('edit')}
+          tooltipPlacement="top"
+          disabled={busy}
+          onClick={onEdit}
+        />
+        <IconButton
+          icon={message.isHidden ? <IconEye16 /> : <IconEyeOff16 />}
+          tooltip={message.isHidden ? t('unhide') : t('hide')}
+          tooltipPlacement="top"
+          disabled={busy}
+          onClick={() => void setMessageHidden(message.index, !message.isHidden)}
+        />
+        <Menu options={more}>
+          {({ open }) => (
+            <IconButton
+              icon={<IconEllipsisOutline16 />}
+              aria-label={t('messageActions')}
+              aria-haspopup="menu"
+              aria-expanded={open}
+              data-testid="message-actions-menu"
+              disabled={busy}
+            />
+          )}
+        </Menu>
+      </span>
+      {!message.isUser && !isMobile ? <MessageUsage message={message} /> : null}
       {rewriting ? <RewriteDialog open onClose={() => setRewriting(false)} /> : null}
     </div>
   )
