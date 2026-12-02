@@ -20,6 +20,8 @@ import styles from './FrontendFrame.module.css'
 const HEIGHT_MESSAGE = 'soulmofrontend:height'
 const VIEWPORT_MESSAGE = 'soulmofrontend:viewport'
 const THEME_MESSAGE = 'soulmofrontend:theme'
+const MEASURE_MESSAGE = 'soulmofrontend:measure'
+const CSP_MESSAGE = 'soulmofrontend:csp'
 const MIN_HEIGHT = 120
 const MAX_HEIGHT = 1200
 const INITIAL_HEIGHT = 320
@@ -82,6 +84,7 @@ export const FrontendFrame = ({
   const [dragging, setDragging] = useState(false)
   const [fullscreen, setFullscreen] = useState(false)
   const [hidden, setHidden] = useState(false)
+  const [blockedResource, setBlockedResource] = useState<string | null>(null)
   const [buttonsByScript, setButtonsByScript] = useState<
     Readonly<Record<string, readonly TavernHelperButton[]>>
   >({})
@@ -132,6 +135,7 @@ export const FrontendFrame = ({
     setManualHeight(null)
     setDragging(false)
     setHidden(false)
+    setBlockedResource(null)
   }, [srcDoc])
 
   // Layout effect: the helper listener must exist before the srcdoc scripts post.
@@ -166,19 +170,27 @@ export const FrontendFrame = ({
   }, [srcDoc, showSource, token, character])
 
   useEffect(() => {
-    if (refreshKey === '') {
-      return
-    }
-    void bridgeRef.current?.refresh()
-  }, [refreshKey])
-
-  useEffect(() => {
     const onMessage = (event: MessageEvent<unknown>): void => {
       if (event.source !== frameRef.current?.contentWindow) {
         return
       }
       const data = event.data
-      if (!isRecord(data) || data['type'] !== HEIGHT_MESSAGE || data['token'] !== token) {
+      if (!isRecord(data) || data['token'] !== token) {
+        return
+      }
+      if (data['type'] === CSP_MESSAGE) {
+        const blocked = data['blocked']
+        if (externalResources || typeof blocked !== 'string' || blocked === '') {
+          return
+        }
+        try {
+          setBlockedResource(new URL(blocked).host)
+        } catch {
+          setBlockedResource(blocked)
+        }
+        return
+      }
+      if (data['type'] !== HEIGHT_MESSAGE) {
         return
       }
       const reported = data['height']
@@ -189,7 +201,7 @@ export const FrontendFrame = ({
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [token])
+  }, [token, externalResources])
 
   const postToFrame = useCallback((message: Readonly<Record<string, unknown>>): void => {
     try {
@@ -203,9 +215,39 @@ export const FrontendFrame = ({
   }, [])
 
   const postEnvironment = useCallback((): void => {
-    postToFrame({ type: VIEWPORT_MESSAGE, height: window.innerHeight })
+    postToFrame({ type: VIEWPORT_MESSAGE, height: frameRef.current?.clientHeight ?? window.innerHeight })
     postToFrame({ type: THEME_MESSAGE, background: hostBackgroundColor() })
-  }, [postToFrame])
+    // The bridge refreshes once when it installs, but a srcdoc frame can finish
+    // parsing before that post is delivered. A new floor also reloads the older
+    // frames without scripts; without this refresh they keep an empty snapshot
+    // and every status bar reads "open the character chat first".
+    const measure = (): void => postToFrame({ type: MEASURE_MESSAGE, token })
+    measure()
+    const bridge = bridgeRef.current
+    void (bridge?.ready ?? Promise.resolve())
+      .then(() => bridgeRef.current?.refresh())
+      .then(() => {
+        // The card's own module scripts replay after the snapshot; measure again
+        // once they have mounted their layout.
+        measure()
+        setTimeout(measure, 300)
+        setTimeout(measure, 1200)
+      })
+  }, [postToFrame, token])
+
+  useEffect(() => {
+    if (refreshKey === '') {
+      return
+    }
+    const measure = (): void => postToFrame({ type: MEASURE_MESSAGE, token })
+    const bridge = bridgeRef.current
+    void (bridge?.ready ?? Promise.resolve())
+      .then(() => bridgeRef.current?.refresh())
+      .then(() => {
+        measure()
+        setTimeout(measure, 300)
+      })
+  }, [refreshKey, postToFrame, token])
 
   useEffect(() => {
     const postTheme = (): void => {
@@ -337,6 +379,11 @@ export const FrontendFrame = ({
           </button>
         </div>
       </div>
+      {blockedResource === null || externalResources ? null : (
+        <p className={styles.notice} data-testid="frontend-csp-blocked">
+          {t('frontendBlockedResource', { resource: blockedResource })}
+        </p>
+      )}
       {showSource ? (
         <pre className={styles.source} data-testid="frontend-source">
           {frontend.html}

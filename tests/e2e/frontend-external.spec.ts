@@ -75,6 +75,8 @@ test('external resources stay blocked until the setting opens HTTPS sources', as
   const frame = assistant.getByTestId('frontend-frame')
   await expect(frame).toBeVisible({ timeout: 30_000 })
   const inner = assistant.frameLocator('[data-testid="frontend-frame"]')
+  const blockedNotice = assistant.getByTestId('frontend-csp-blocked')
+  await expect(blockedNotice).toContainText('example.com')
 
   // Google Fonts is part of the fixed stylesheet allowlist.
   await expect
@@ -99,6 +101,7 @@ test('external resources stay blocked until the setting opens HTTPS sources', as
 
   await expect(frame).toBeVisible({ timeout: 30_000 })
   await expect(inner.locator('#external-probe')).toHaveText('allowed', { timeout: 30_000 })
+  await expect(blockedNotice).toHaveCount(0)
   const openDoc = await frame.getAttribute('srcdoc')
   expect(openDoc).toContain("script-src 'unsafe-inline' 'unsafe-eval' https:;")
 })

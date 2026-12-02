@@ -101,11 +101,11 @@ export const buildCardScriptDocument = (
     { scriptId: script.id, scriptName: script.name, scriptInfo: script.info }
   )
   const body = script.content.replace(/<\/script/gi, '<\\/script')
-  const classic = `${deferredScriptQueueTag([body])}${deferredScriptRunnerTag()}`
+  const queued = `${deferredScriptQueueTag([{ code: body, module: NEEDS_MODULE_SCRIPT.test(script.content) }])}${deferredScriptRunnerTag()}`
   return `<!doctype html>
 <html lang="zh-CN">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${cspMeta(false)}${deferredHelperLibraryTags()}</head>
-<body><script>${prelude}</script><script>${buildTemplateEvaluatorScript(token)}</script><script>if (window.EjsTemplate) { window.EjsTemplate.getFeatures = function () { return { enabled: true, generate_enabled: true, generate_loader_enabled: false, inject_loader_enabled: false, render_enabled: true, render_loader_enabled: false, code_blocks_enabled: true, raw_message_evaluation_enabled: false, filter_message_enabled: false, depth_limit: 0, autosave_enabled: false, preload_worldinfo_enabled: false, with_context_disabled: true, debug_enabled: false, invert_enabled: false, compile_workers: false, sandbox: true }; }; }</script>${NEEDS_MODULE_SCRIPT.test(script.content) ? `<script type="module">${body}</script>` : classic}</body>
+<body><script>${prelude}</script><script>${buildTemplateEvaluatorScript(token)}</script><script>if (window.EjsTemplate) { window.EjsTemplate.getFeatures = function () { return { enabled: true, generate_enabled: true, generate_loader_enabled: false, inject_loader_enabled: false, render_enabled: true, render_loader_enabled: false, code_blocks_enabled: true, raw_message_evaluation_enabled: false, filter_message_enabled: false, depth_limit: 0, autosave_enabled: false, preload_worldinfo_enabled: false, with_context_disabled: true, debug_enabled: false, invert_enabled: false, compile_workers: false, sandbox: true }; }; }</script>${queued}</body>
 </html>`
 }
 

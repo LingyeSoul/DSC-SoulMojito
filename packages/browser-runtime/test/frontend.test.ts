@@ -33,7 +33,7 @@ describe('frontend documents', () => {
     expect(host).toContain('indexedDB')
     expect(host).toContain('token-123')
     expect(host).toContain('auto-probe')
-    expect(host).toContain('document.title = "probe"')
+    expect(host).toContain('document.title = \\"probe\\"')
     expect(host).toContain('var(--dt-viewport-height, 100vh)')
     expect(host).toContain('rgb(12, 34, 56)')
     // The seed is escaped before it reaches the surrounding prelude script.
@@ -43,7 +43,7 @@ describe('frontend documents', () => {
     expect(plain).toBeDefined()
     expect(plain).toContain('__dshTavernStorage')
     expect(plain).not.toContain('auto-probe')
-    expect(plain).not.toContain('document.title = "probe"')
+    expect(plain).not.toContain('document.title')
   })
 
   it('replays classic card scripts after the deferred helpers run', () => {
@@ -75,10 +75,14 @@ describe('frontend documents', () => {
     expect(html).toContain("$('body').load")
     // A charset parameter still describes a classic script.
     expect(html).toContain('window.__charset = true')
-    // Comments, legacy-browser fallbacks, modules and data blocks stay inert.
+    // Comments, legacy-browser fallbacks and data blocks stay inert; modules
+    // are queued with their type so top-level imports keep working after the
+    // snapshot lands.
     expect(html).toContain('<!-- <script>window.__commented = true</script> -->')
     expect(html).toContain('<script nomodule>window.__legacy = true</script>')
-    expect(html).toContain('type="module"')
+    expect(html).not.toContain('<script type="module">import probe')
+    expect(html).toContain('data-dsh-deferred-scripts')
+    expect(html).toContain('\"module\":true')
     expect(html).toContain('type="application/json"')
   })
 

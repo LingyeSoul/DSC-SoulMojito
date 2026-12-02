@@ -135,6 +135,7 @@ export const chatEn: Record<keyof typeof chatZh, string> = {
   frontendResize: 'Drag to resize, double-click to reset',
   frontendFullscreen: 'Fullscreen',
   frontendExitFullscreen: 'Exit fullscreen',
+  frontendBlockedResource: 'This card needs external resources ({resource}). Enable Settings → Defaults → Allow external frontend resources and retry.',
   frontendSource: 'Source',
   reveal: 'Show',
   collapse: 'Hide',

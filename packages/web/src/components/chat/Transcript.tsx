@@ -42,16 +42,17 @@ export const Transcript = () => {
     () => (chat === undefined ? [] : transcriptItems(chat, run ?? null)),
     [chat, run]
   )
-  // The newest settled floor that carries a frontend hosts the shared scripts.
-  // In a group chat the speaker names the card; the bridge follows the open
-  // group chat through its active-session lookup.
+  // The oldest settled floor that carries a frontend hosts the shared scripts.
+  // A card frontend is a persistent UI (a galgame reader or status panel); it
+  // must stay mounted and receive later floors instead of being reloaded when a
+  // newer frontend appears. In a group chat the speaker names the card; the
+  // bridge follows the open group chat through its active-session lookup.
   const hostMessage = useMemo(() => {
     if (chat === undefined) {
       return null
     }
-    for (let index = chat.messages.length - 1; index >= 0; index -= 1) {
-      const message = chat.messages[index]
-      if (message === undefined || message.isUser || message.isSystem) {
+    for (const message of chat.messages) {
+      if (message.isUser || message.isSystem) {
         continue
       }
       if (extractFrontendDocuments(message.displayText).length > 0) {

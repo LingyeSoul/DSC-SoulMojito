@@ -144,6 +144,9 @@ export const MESSAGE_FRONTEND_OPS = [
   'snapshot',
   'frame.prefs',
   'character.get',
+  // Card UIs read their linked/embedded world book to render status; the
+  // dispatch path restricts this to the character's own books.
+  'lorebook.get',
   'storage.set',
   'idb.open',
   'idb.store.create',
@@ -224,6 +227,8 @@ export interface TavernHelperBridgeOptions {
 }
 
 export interface TavernHelperBridge {
+  /** Resolves after the initial snapshot baseline has been pushed. */
+  readonly ready: Promise<void>
   /** Rebuilds and pushes a snapshot; safe to call after `dispose` (then a no-op). */
   readonly refresh: () => Promise<void>
   readonly dispose: () => void
@@ -965,13 +970,25 @@ const deleteCharacterAsset = async (
 
 const readWorld = async (
   character: string,
-  requested: unknown
+  requested: unknown,
+  restrictToOwnWorld: boolean
 ): Promise<{ readonly entries: readonly WorldEntry[] }> => {
   let name = typeof requested === 'string' ? requested.trim() : ''
-  if (name === '') {
+  if (name === '' || restrictToOwnWorld) {
     const view = await tavernRpc.call('character.read', { name: character })
     const raw = await readRawCard(character)
-    name = view.world ?? embeddedWorldName(raw) ?? ''
+    const ownWorlds = new Set(
+      [view.world, linkedWorldName(raw), embeddedWorldName(raw)].filter(
+        (entry): entry is string => entry !== null && entry !== undefined && entry !== ''
+      )
+    )
+    if (name === '') {
+      name = view.world ?? linkedWorldName(raw) ?? ''
+    } else if (restrictToOwnWorld && !ownWorlds.has(name)) {
+      throw new Error(
+        `TavernHelper lorebook.get can only read a world book linked to "${character}" from a message frontend`
+      )
+    }
   }
   if (name === '') {
     throw new Error('TavernHelper lorebook.get needs a world book name: this character links no world book')
@@ -1749,7 +1766,7 @@ export const installTavernHelperBridge = (options: TavernHelperBridgeOptions): T
     switch (op) {
       case 'snapshot': {
         const state = await readState(character)
-        return buildSnapshot(state)
+        return mode === 'message' ? buildMessageSnapshot(state) : buildSnapshot(state)
       }
       case 'variables.replace': {
         const next = writeChain.then(
@@ -1770,7 +1787,7 @@ export const installTavernHelperBridge = (options: TavernHelperBridgeOptions): T
       case 'character.delete':
         return deleteCharacterAsset(character, payload)
       case 'lorebook.get':
-        return readWorld(character, payload['name'])
+        return readWorld(character, payload['name'], mode === 'message')
       case 'lorebook.put':
         return replaceWorldEntries(payload)
       case 'lorebook.create':
@@ -2144,9 +2161,10 @@ export const installTavernHelperBridge = (options: TavernHelperBridgeOptions): T
       source,
     })
   }
-  void refresh()
+  const ready = refresh()
 
   return {
+    ready,
     refresh,
     get supportedOps(): readonly string[] {
       return mode === 'message' && !messageFrontendWritesEnabled()

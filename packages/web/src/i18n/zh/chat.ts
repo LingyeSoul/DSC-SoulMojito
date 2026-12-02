@@ -129,6 +129,7 @@ export const chatZh = {
   frontendResize: '拖动调整高度，双击复位',
   frontendFullscreen: '全屏',
   frontendExitFullscreen: '退出全屏',
+  frontendBlockedResource: '此卡需要加载外部资源（{resource}）。请在设置 → 默认 → 允许美化前端加载外部资源 后重试。',
   frontendSource: '源码',
   reveal: '展开',
   collapse: '收起',

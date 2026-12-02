@@ -238,3 +238,78 @@ test('a settled HTML reply renders in a sandboxed frame and markdown stays plain
 
   await expect(pageErrors).toEqual([])
 })
+
+/**
+ * The first frontend is a persistent UI: it stays mounted, sees the newest
+ * floor, and advances through later replies instead of being reloaded.
+ */
+const FLOOR_CARD = {
+  spec: 'chara_card_v2',
+  spec_version: '2.0',
+  data: {
+    name: 'E2E Floor Scope',
+    description: 'A card whose greeting and replies are frontends.',
+    personality: '',
+    scenario: '',
+    first_mes: '',
+    alternate_greetings: [],
+    mes_example: '',
+    creator_notes: '',
+    system_prompt: '',
+    post_history_instructions: '',
+    tags: ['e2e'],
+    creator: 'e2e',
+    character_version: '1',
+    extensions: {},
+  },
+}
+
+const floorDocument = (marker: string): string =>
+  `<!doctype html><html><body><div id="floor-probe" data-floor="${marker}">pending</div><script type="module">
+  const render = () => {
+    const messages = getChatMessages(-1)
+    document.getElementById('floor-probe').textContent = messages[0] ? messages[0].message : 'none'
+  }
+  eventOn('message_received', render)
+  eventOn('character_message_rendered', render)
+  eventOn('message_edited', render)
+  render()
+</script></body></html>`
+
+test('the first frontend stays mounted and advances to the newest floor', async ({ page }) => {
+  await page.route('https://cdn.jsdelivr.net/**', (route) =>
+    route.fulfill({ contentType: 'application/javascript', body: '' })
+  )
+  await page.goto('/')
+  await addModelService(page, 'http://127.0.0.1:8791/v1', 'test-model', 'test-key')
+  await expect(testId(page, 'import-character-primary')).toBeVisible()
+  const card = structuredClone(FLOOR_CARD)
+  card.data.first_mes = floorDocument('FLOOR-FIRST')
+  await testId(page, 'import-character-primary-input').setInputFiles({
+    name: 'e2e-floor-scope.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(card)),
+  })
+  await testId(page, 'greeting-0').click()
+  await expect(testId(page, 'chat-input')).toBeVisible()
+
+  const first = testId(page, 'message-0').frameLocator('[data-testid="frontend-frame"]')
+  await expect(first.locator('#floor-probe')).toContainText('FLOOR-FIRST', { timeout: 30_000 })
+
+  await testId(page, 'chat-input').fill('second floor')
+  await testId(page, 'send-message').click()
+  await waitForReply(page)
+  // Generation itself reaches the persistent host before any edit.
+  await expect(first.locator('#floor-probe')).toContainText(MOCK_REPLY, { timeout: 30_000 })
+  const assistant = testId(page, 'message-2')
+  await assistant.hover()
+  await assistant.getByRole('button', { name: /^(Edit|编辑)$/ }).click()
+  await testId(page, 'edit-message-input').fill(floorDocument('FLOOR-SECOND'))
+  await testId(page, 'save-message-edit').click()
+
+  const second = assistant.frameLocator('[data-testid="frontend-frame"]')
+  await expect(second.locator('#floor-probe')).toContainText('FLOOR-SECOND', { timeout: 30_000 })
+  // The greeting floor is the persistent host; it must receive the new floor
+  // and advance instead of staying on its own text or reloading.
+  await expect(first.locator('#floor-probe')).toContainText('FLOOR-SECOND', { timeout: 30_000 })
+})

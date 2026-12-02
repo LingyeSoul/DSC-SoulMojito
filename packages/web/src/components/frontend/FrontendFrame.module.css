@@ -114,6 +114,17 @@
   background-color: var(--mo-sunken);
 }
 
+.notice {
+  margin: 0;
+  padding: var(--mo-space-2) var(--mo-space-3);
+  border-bottom: 1px solid var(--mo-line);
+  background-color: var(--mo-danger-soft);
+  font-size: var(--mo-text-xs);
+  line-height: 1.5;
+  color: var(--mo-danger);
+  overflow-wrap: anywhere;
+}
+
 .error {
   margin: 0;
   padding: var(--mo-space-3);

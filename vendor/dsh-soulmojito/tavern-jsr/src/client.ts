@@ -662,6 +662,10 @@ export function buildIframeScript(
     if (snapshotReady) return Promise.resolve();
     return new Promise(function (resolve) { snapshotWaiters.push(resolve); });
   }
+  // Card HTML (such as a status bar) runs its inline scripts before the
+  // asynchronous snapshot arrives and then reads an empty chat id. The document
+  // assembler waits on this promise before replaying those scripts.
+  try { window.__dshTavernSnapshotReady = whenSnapshotReady; } catch (_) {}
 
   function applySnapshot(snapshot) {
     state.characterName = snapshot.characterName || state.characterName;

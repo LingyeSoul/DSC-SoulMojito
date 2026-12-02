@@ -18,6 +18,7 @@ import { buildTemplateEvaluatorScript } from '../template/evaluator.js'
 
 /** Host channels; the iframe script tags its reports with the frame token. */
 export const FRONTEND_HEIGHT_MESSAGE = 'soulmofrontend:height'
+export const FRONTEND_MEASURE_MESSAGE = 'soulmofrontend:measure'
 export const FRONTEND_VIEWPORT_MESSAGE = 'soulmofrontend:viewport'
 export const FRONTEND_THEME_MESSAGE = 'soulmofrontend:theme'
 
@@ -51,9 +52,14 @@ const scriptTypeOf = (attributes: string): string => {
   return type.split(';')[0]?.trim() ?? ''
 }
 
+interface DeferredScript {
+  readonly code: string
+  readonly module: boolean
+}
+
 interface DeferredCardScripts {
   readonly html: string
-  readonly inline: readonly string[]
+  readonly inline: readonly DeferredScript[]
 }
 
 /**
@@ -66,7 +72,7 @@ interface DeferredCardScripts {
  * queued snippets.
  */
 const deferCardScripts = (html: string): DeferredCardScripts => {
-  const inline: string[] = []
+  const inline: DeferredScript[] = []
   const rewritten = html.replace(
     // Comments and inert containers keep their scripts verbatim; only scripts
     // the browser would execute take part in the deferral.
@@ -76,7 +82,17 @@ const deferCardScripts = (html: string): DeferredCardScripts => {
         return whole
       }
       const attributes = rawAttributes ?? ''
-      if (CLASSIC_SCRIPT_TYPES[scriptTypeOf(attributes)] !== true) {
+      const type = scriptTypeOf(attributes)
+      // An inline module is as deferred as a classic script, but it must be
+      // replayed with its type so top-level await and static imports stay legal.
+      if (type === 'module') {
+        if (/\bsrc\s*=/i.test(attributes)) {
+          return whole
+        }
+        inline.push({ code: body ?? '', module: true })
+        return ''
+      }
+      if (CLASSIC_SCRIPT_TYPES[type] !== true) {
         return whole
       }
       // `nomodule` is the legacy-browser fallback; modern browsers ignore it.
@@ -88,7 +104,7 @@ const deferCardScripts = (html: string): DeferredCardScripts => {
           ? whole
           : `<script${attributes} defer>${body ?? ''}</script>`
       }
-      inline.push(body ?? '')
+      inline.push({ code: body ?? '', module: false })
       return ''
     }
   )
@@ -97,13 +113,13 @@ const deferCardScripts = (html: string): DeferredCardScripts => {
 
 const DEFERRED_SCRIPTS_ATTRIBUTE = 'data-dsh-deferred-scripts'
 
-const serializeDeferredScripts = (codes: readonly string[]): string =>
+const serializeDeferredScripts = (codes: readonly DeferredScript[]): string =>
   JSON.stringify(codes)
     .replace(/</g, '\\u003c')
     .replace(/\u2028/g, '\\u2028')
     .replace(/\u2029/g, '\\u2029')
 
-export const deferredScriptQueueTag = (codes: readonly string[]): string =>
+export const deferredScriptQueueTag = (codes: readonly DeferredScript[]): string =>
   codes.length === 0
     ? ''
     : `<script type="application/json" ${DEFERRED_SCRIPTS_ATTRIBUTE}>${serializeDeferredScripts(codes)}</script>`
@@ -116,21 +132,46 @@ export const deferredScriptRunnerTag = (): string =>
   try { codes = JSON.parse(source.textContent || '[]'); }
   catch (error) { console.error('[TavernHelper] deferred card scripts are unreadable', error); return; }
   // Deferred helpers execute in document order before DOMContentLoaded. Wait
-  // for the ones in head plus the end of parsing, but not for card modules:
-  // a slow MVU import must not delay the card's own composer script.
+  // for the ones in head and the end of parsing, then replay inline classic and
+  // module scripts together once the first helper snapshot has landed.
   var helpers = Array.prototype.slice.call(document.querySelectorAll('head script[src][defer]:not([async])'));
   var pending = helpers.length;
   var parsed = document.readyState !== 'loading';
+  var snapshotSettled = false;
   var ran = false;
   var run = function () {
-    if (ran || !parsed || pending > 0) { return; }
+    if (ran || !parsed || pending > 0 || !snapshotSettled) { return; }
     ran = true;
     for (var index = 0; index < codes.length; index += 1) {
+      var entry = codes[index];
       var script = document.createElement('script');
-      script.textContent = codes[index];
+      if (entry && entry.module === true) script.type = 'module';
+      script.textContent = entry && typeof entry.code === 'string' ? entry.code : '';
       document.body.appendChild(script);
     }
   };
+  var settleSnapshot = function () { snapshotSettled = true; run(); };
+  // The prelude applies its first snapshot asynchronously. A status bar that
+  // initializes before it sees an empty chat id and never retries, so replay the
+  // card's inline scripts only after the snapshot lands (or after a short
+  // timeout for frames with no helper bridge at all).
+  if (typeof window.__dshTavernSnapshotReady === 'function') {
+    var snapshotTimer = setTimeout(settleSnapshot, 3000);
+    try {
+      Promise.resolve(window.__dshTavernSnapshotReady()).then(function () {
+        clearTimeout(snapshotTimer);
+        settleSnapshot();
+      }, function () {
+        clearTimeout(snapshotTimer);
+        settleSnapshot();
+      });
+    } catch (_) {
+      clearTimeout(snapshotTimer);
+      settleSnapshot();
+    }
+  } else {
+    settleSnapshot();
+  }
   var settle = function () { pending -= 1; run(); };
   for (var index = 0; index < helpers.length; index += 1) {
     helpers[index].addEventListener('load', settle, { once: true });
@@ -195,6 +236,21 @@ const contentSecurityPolicy = (externalResources: boolean): string =>
 
 export const cspMeta = (externalResources: boolean): string =>
   `<meta http-equiv="Content-Security-Policy" content="${contentSecurityPolicy(externalResources)}">`
+
+/** Reports a blocked resource to the shell so a blank frame can explain itself. */
+export const frontendCspReporterTag = (token: string): string =>
+  `<script>(function () {
+  addEventListener('securitypolicyviolation', function (event) {
+    try {
+      parent.postMessage({
+        type: 'soulmofrontend:csp',
+        token: ${JSON.stringify(token)},
+        directive: event.effectiveDirective,
+        blocked: event.blockedURI
+      }, '*');
+    } catch (_) {}
+  });
+})();</script>`
 
 /** Escape a storage seed so card-written `</script>` and line separators cannot close the prelude. */
 export const serializeFrontendStorageSeed = (seed: Readonly<Record<string, string>>): string =>
@@ -312,6 +368,9 @@ const frontendViewportScript = (): string => `(function () {
     if (!data || data.type !== ${JSON.stringify(FRONTEND_VIEWPORT_MESSAGE)}) return;
     apply(data.height);
   });
+  // The host resizes this iframe (auto-height, drag, fullscreen); keep 100dvh
+  // pointing at the frame's own viewport, not the host window.
+  addEventListener('resize', function () { apply(window.innerHeight); });
 })();`
 
 const frontendThemeScript = (): string => `(function () {
@@ -331,27 +390,27 @@ const frontendThemeScript = (): string => `(function () {
 const frontendHeightReporter = (token: string): string => `(function () {
   var token = ${JSON.stringify(token)};
   var last = -1;
-  var queued = false;
-  var measure = function () {
-    if (queued) return;
-    queued = true;
-    var flush = function () {
-      queued = false;
-      var root = document.documentElement;
-      var body = document.body;
-      var height = Math.max(root ? root.scrollHeight : 0, body ? body.scrollHeight : 0);
-      if (height <= 0 || height === last) return;
-      last = height;
-      try {
-        parent.postMessage({ type: ${JSON.stringify(FRONTEND_HEIGHT_MESSAGE)}, token: token, height: height }, '*');
-      } catch (_) {}
-      setTimeout(measure, 500);
-    };
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(flush); else setTimeout(flush, 0);
+  var measure = function (force) {
+    // A frame below the viewport does not get requestAnimationFrame callbacks,
+    // so measure synchronously; ResizeObserver already coalesces the calls.
+    var root = document.documentElement;
+    var body = document.body;
+    var height = Math.max(root ? root.scrollHeight : 0, body ? body.scrollHeight : 0);
+    if (height <= 0 || (!force && height === last)) return;
+    last = height;
+    try {
+      parent.postMessage({ type: ${JSON.stringify(FRONTEND_HEIGHT_MESSAGE)}, token: token, height: height }, '*');
+    } catch (_) {}
   };
+  addEventListener('message', function (event) {
+    var data = event.data;
+    if (!data || data.type !== ${JSON.stringify(FRONTEND_MEASURE_MESSAGE)} || data.token !== token) return;
+    measure(true);
+  });
   var wire = function () {
     if (typeof ResizeObserver !== 'function') return;
-    var observer = new ResizeObserver(measure);
+    var observe = function () { measure(false); };
+    var observer = new ResizeObserver(observe);
     if (document.documentElement) observer.observe(document.documentElement);
     if (document.body) observer.observe(document.body);
   };
@@ -546,7 +605,7 @@ const buildDocument = (
   )
   const queue = deferredScriptQueueTag(deferredScripts.inline)
   const runner = deferredScripts.inline.length === 0 ? '' : deferredScriptRunnerTag()
-  const head = `${cspMeta(externalResources)}<script>${frontendUnloadCompatScript()}</script><script>${frontendFormCompatScript()}</script>${reset}<script>${frontendViewportScript()}</script><script>${frontendThemeScript()}</script>${deferredHelperLibraryTags()}${queue}<script>${prelude}</script><script>${buildTemplateEvaluatorScript(token)}</script>`
+  const head = `${cspMeta(externalResources)}${frontendCspReporterTag(token)}<script>${frontendUnloadCompatScript()}</script><script>${frontendFormCompatScript()}</script>${reset}<script>${frontendViewportScript()}</script><script>${frontendThemeScript()}</script>${deferredHelperLibraryTags()}${queue}<script>${prelude}</script><script>${buildTemplateEvaluatorScript(token)}</script>`
   const reporter = `<script>${frontendHeightReporter(token)}</script>`
   const tail = `${canvas}${runner}${reporter}`
   if (HEAD_OPEN.test(source)) {

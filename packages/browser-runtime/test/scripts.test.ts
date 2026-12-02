@@ -84,7 +84,8 @@ describe('card scripts', () => {
       'token-module',
       {}
     )
-    expect(html).toContain('<script type="module">')
-    expect(html).toContain(content)
+    expect(html).toContain('data-dsh-deferred-scripts')
+    expect(html).toContain('\"module\":true')
+    expect(html).toContain('registerMvuSchema')
   })
 })
