@@ -23,7 +23,7 @@ pnpm build:vendor
 ```
 
 - `sync-vendor.mjs` 复制六个纯核心包并生成逐文件 SHA-256；不复制 `node_modules`、`lib`、`*.tsbuildinfo`。
-- vendor 内容禁止手改；需要偏离时改同步/构建层并记录原因。
+- vendor 内容禁止直接手改；需要偏离时在同步后重放并更新 manifest（见 2.1），或在同步/构建层处理并记录原因。
 - vendor 用 TypeScript 5.6 构建，应用用 TypeScript 7；不要用应用 `tsc` 直接构建 vendor。
 
 ### 2.1 同步后必须重新应用的本地偏离

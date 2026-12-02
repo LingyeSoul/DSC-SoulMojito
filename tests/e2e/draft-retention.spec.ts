@@ -39,6 +39,16 @@ const openChat = async (page: Page): Promise<void> => {
   await testId(page, 'greeting-0').click()
 }
 
+test('a typed draft survives a reload', async ({ page }) => {
+  await page.goto('/')
+  await openChat(page)
+
+  await testId(page, 'chat-input').fill('Survives reload')
+  await page.reload()
+
+  await expect(testId(page, 'chat-input')).toHaveValue('Survives reload')
+})
+
 test('text typed while a message is submitted survives the run', async ({ page }) => {
   const endpoint = await startEndpoint()
   try {

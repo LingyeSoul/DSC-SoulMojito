@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -11,6 +12,28 @@ const root = path.dirname(fileURLToPath(import.meta.url))
 const { version } = JSON.parse(
   readFileSync(new URL('./package.json', import.meta.url), 'utf8')
 ) as { version: string }
+
+/** The source revision a static build came from; an unpacked archive says so explicitly. */
+const readCommit = (): string => {
+  const fromEnv = process.env.GIT_COMMIT ?? process.env.SOURCE_COMMIT
+  if (fromEnv !== undefined && fromEnv.trim() !== '') {
+    return fromEnv.trim()
+  }
+  try {
+    return execFileSync('git', ['rev-parse', '--short', 'HEAD'], {
+      cwd: root,
+      encoding: 'utf8',
+    }).trim()
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error)
+    process.stderr.write(
+      `[rspack] git commit unavailable; application-commit will be "unknown": ${detail}\n`
+    )
+    return 'unknown'
+  }
+}
+
+const commit = readCommit()
 
 const cssLoader = {
   loader: 'builtin:lightningcss-loader',
@@ -122,14 +145,14 @@ export const createConfig = ({
       filename: 'index.html',
       chunks: ['main'],
       scriptLoading: 'defer',
-      meta: { 'application-version': version },
+      meta: { 'application-version': version, 'application-commit': commit },
     }),
     new rspack.HtmlRspackPlugin({
       template: './src/spike/index.html',
       filename: 'spike.html',
       chunks: ['spike'],
       scriptLoading: 'defer',
-      meta: { 'application-version': version },
+      meta: { 'application-version': version, 'application-commit': commit },
     }),
     new rspack.DefinePlugin({ __API_ORIGIN__: JSON.stringify(apiOrigin) }),
     new rspack.CopyRspackPlugin({

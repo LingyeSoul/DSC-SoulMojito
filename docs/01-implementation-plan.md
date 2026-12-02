@@ -1,6 +1,6 @@
 # 实现计划
 
-> 状态：设计阶段（2026-11-28）。本计划从 P0 预研开始；P0 结束按实测数据重估后续阶段。
+> 状态：计划基线（2026-11-28）；执行状态与偏离见 [执行状态](07-execution-status.md)。
 >
 > 估算口径：一名熟悉本代码库的高级工程师的工程日，不含上游版本升级、未知浏览器缺陷与产品需求变更。自下而上合计 **107 人日**：单人顺序约 **21 周**；双人并行（运行时 / 界面两条线）关键路径约 **14–16 周**。
 
@@ -22,7 +22,6 @@
 - IM（QQ / 微信 / OneBot）。
 - 自更新、多用户、云同步。
 - 本地 ONNX embedding。
-- EJS Prompt Template（`node:vm` 同步语义无法直接搬进浏览器）。
 - Mods 的 HTTP 子路由、git 安装、宿主级配额存储。
 - 替代 DSH 插件；DSH 继续作为桌面 / Web 宿主形态维护。
 
@@ -35,7 +34,7 @@
 | D1 | 运行时锁定为浏览器：`pi-agent-core` + `pi-ai` 在 Worker 内；不使用 `pi-coding-agent`。 |
 | D2 | 聊天与资产真源为 `TavernStore`（OPFS）；pi Agent 不持久化会话。 |
 | D3 | fork `chat-demo` 作为唯一聊天壳；替换其 `services/api` 与 `services/chat`。 |
-| D4 | HTTP 路由层原样进 Worker，用结构化 req/res 桥接；不重写 31 个路由模块。 |
+| D4 | 业务入口改为 typed RPC 进 Worker；不搬 31 个 Node HTTP 路由，方法、参数与结果由 `@dsc/contracts` 约束。 |
 | D5 | 管理面板通过宿主垫片整体挂载；不逐屏重写 28 个分区。 |
 | D6 | 业务核心与 DSH 插件共享；禁止复制后各改各的。 |
 | D7 | DSH 插件保留为 parity oracle；对齐测试是发布门禁。 |
@@ -43,7 +42,7 @@
 | D9 | 上游全部精确 pin：chat-demo 提交、pi 包版本、核心包版本；fork 的 React 19 升级作为偏离单列记录。 |
 | D10 | OpenAI 兼容端点为一等供应商：自定义 Base URL、API key、模型；浏览器直连，CORS 被拒显式报错，不做隐藏 relay。 |
 
-**阻塞项 O1（核心分发）**：DSC 如何消费 `tavern-*` 与插件业务核心。推荐在 DSH 仓库把核心提取为可发布包（`@soulmojito/core` 与 `@soulmojito/runtime`），DSC 依赖精确版本；过渡期允许 `vendor/` 同步 + 提交哈希清单，但禁止手改 vendor 内容。O1 未决则 P1 不开工。
+**阻塞项 O1（核心分发）**：DSC 如何消费 `tavern-*` 与插件业务核心。推荐在 DSH 仓库把核心提取为可发布包（`@soulmojito/core` 与 `@soulmojito/runtime`），DSC 依赖精确版本；过渡期允许 `vendor/` 同步 + 提交哈希清单；禁止直接手改，本地偏离必须在同步后重放并更新哈希清单。O1 未决则 P1 不开工。
 
 ## 3. 阶段与里程碑
 
@@ -95,8 +94,8 @@
 | --- | --- | --- | --- | --- |
 | P2-1 | 宿主骨架 | `PluginContext` 子集、生命周期、日志 | 3 | P1-5 |
 | P2-2 | LLM 适配 | `streamSimple` / `complete`、模型目录、密钥、错误映射 | 4 | P2-1 |
-| P2-3 | Agent 与投影 | 每聊天一个 Agent；事件桥接到投影器 | 5 | P2-2 |
-| P2-4 | 工具适配 | 自定义参数声明 → JSON Schema；执行上下文；权限集 | 5 | P2-1 |
+| P2-3 | Agent 与投影 | 托管生成每轮创建 Agent；事件桥接到投影器 | 5 | P2-2 |
+| P2-4 | 工具适配 | JSON Schema 参数；执行上下文；权限集 | 5 | P2-1 |
 | P2-5 | 上下文与压缩 | `prepareRequest` 规范上下文；摘要生成与写回 | 4 | P2-3 |
 | P2-6 | 中止 / 错误 / 用量 | 中止传播、结构化错误、usage 事件 | 2 | P2-3 |
 | P2-7 | 工具对齐测试 | 逐工具夹具与错误语义 | 3 | P2-4 |
@@ -106,9 +105,9 @@
 | ID | 工作项 | 产出 | 人日 | 依赖 |
 | --- | --- | --- | --- | --- |
 | P3-1 | fork 与许可 | 固定 chat-demo 提交、升级 React 19.3.1 并记录偏离、MIT notice | 1 | — |
-| P3-2 | API 桥 | NDJSON 流、abort、二进制、blob URL | 4 | P1-5 |
+| P3-2 | RPC 桥 | typed RPC、abort、二进制、blob URL | 4 | P1-5 |
 | P3-3 | 服务层替换 | `services/api` 与 `services/chat` 改走我们的 API | 5 | P3-2 |
-| P3-4 | 消息映射 | 楼层 ↔ 消息树；swipe ↔ 兄弟分支 | 3 | P3-3 |
+| P3-4 | 消息映射 | 楼层 ↔ 消息视图；swipe ↔ 当前选择；分支走聊天检查点 | 3 | P3-3 |
 | P3-5 | 工具步 UI | 工具调用 / 结果 / 思考 / usage / stop | 4 | P2-3 |
 | P3-6 | 模型与密钥 | 多 provider、模型选择、密钥存储 | 2 | P2-2 |
 
@@ -126,8 +125,8 @@
 | ID | 工作项 | 产出 | 人日 | 依赖 |
 | --- | --- | --- | --- | --- |
 | P5-1 | ST 动词 | swipe / regenerate / continue / impersonate | 4 | P3-3 |
-| P5-2 | 采样映射 | temperature / maxTokens / `samplingParams`；不支持则显式报错 | 2 | P2-2 |
-| P5-3 | 沙箱与模板 | JSR iframe 复用；模板 v1 关闭说明 | 3 | P4-2 |
+| P5-2 | 采样映射 | temperature / maxTokens / `samplingParams`；不支持则显式警告 | 2 | P2-2 |
+| P5-3 | 沙箱与模板 | JSR iframe 复用；模板在卡前端 iframe / 预览沙箱内求值 | 3 | P4-2 |
 | P5-4 | 裁剪清单 | UI 明示不可用能力与原因 | 1 | P5-1 |
 
 ### P6 硬化与发布（12 人日）
@@ -182,11 +181,11 @@ O1 → P1-2 → P1-3 → P2-3 → P2-5 → P3-2 → P3-3 → P6-2 → G7
 | 风险 | 触发信号 | 缓解 | 止损 |
 | --- | --- | --- | --- |
 | OPFS 无 POSIX 原子覆盖 | 并发写后文件损坏 / 读回失败 | 单写者 + Web Locks + 临时文件 + 恢复日志 + 读回校验 | G2 两次失败则停，改显式 IndexedDB 后端 |
-| 多标签页并发 | 两标签写同一聊天 | Web Locks 串行化 + BroadcastChannel 失效通知 + CAS | 不支持时明确拒绝并发标签 |
+| 多标签页并发 | 两标签写同一聊天 | Web Locks 串行化 + CAS；没有 BroadcastChannel 推送，其他标签下一次读取/刷新时看到新状态 | 不支持时明确拒绝并发标签 |
 | pi API 漂移 | 升级后事件 / 选项变化 | 精确 pin；适配层只依赖文档化 API | 升级独立 PR + 回归门禁 |
 | 采样参数缺口 | ST 预设的 top_k / seed 无效 | `top_k` 映射到 `samplingParams`；`seed` 直接淘汰，不阻塞生成 | 不静默发送无效参数 |
 | CORS / 供应商策略 | 浏览器直连被拦 | 用户显式配置代理，或按 D10 明确报错；不自动改道 | 不引入隐藏代理 |
-| 模板同步语义 | EJS 需要同步读资产 | v1 关闭；后续 Worker + 快照 | 不伪造同步 |
+| 模板同步语义 | EJS 需要同步读资产 | 卡脚本显式调用时在卡前端 iframe 内求值；无卡前端的预览走页面侧不透明源沙箱 | 不伪造同步 |
 | 包体与首屏 | 超预算 | 排除清单、路由级懒加载 | G6 阻断 |
 | chat-demo 上游分叉 | 上游结构变化 | 固定提交；只改服务层与消息组件 | 不追上游，按需 cherry-pick |
 | 核心逻辑漂移 | DSH 与 DSC 行为不一致 | 共享核心包 + parity 测试 | 禁止复制修改 |

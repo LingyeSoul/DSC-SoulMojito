@@ -199,15 +199,47 @@ export const chatStoragePath = (
   chatId: string
 ): string => chatPath(ctx, character, chatId)
 
+export const TAVERN_SCHEMA_VERSION = 1
+
+export class SchemaVersionError extends Error {
+  readonly version: unknown
+
+  constructor(version: unknown) {
+    super(
+      `Unsupported tavern schema version: ${JSON.stringify(version)}; expected ${TAVERN_SCHEMA_VERSION}`
+    )
+    this.name = 'SchemaVersionError'
+    this.version = version
+  }
+}
+
+const ensureSchema = async (ctx: TavernContext): Promise<void> => {
+  const schemaPath = joinPath(ctx.root, 'schema.json')
+  const bytes = await readOptional(ctx.fs, schemaPath)
+  if (bytes === null) {
+    await writeJson(ctx.writer, schemaPath, { version: TAVERN_SCHEMA_VERSION })
+    return
+  }
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(decoder.decode(bytes))
+  } catch (error) {
+    throw new Error('schema.json is not valid JSON', { cause: error })
+  }
+  if (!isRecord(parsed)) {
+    throw new SchemaVersionError(parsed)
+  }
+  if (parsed['version'] !== TAVERN_SCHEMA_VERSION) {
+    throw new SchemaVersionError(parsed['version'])
+  }
+}
+
 export const ensureTavernDirs = async (ctx: TavernContext): Promise<void> => {
   await ensureDir(ctx.fs, ctx.root)
   for (const name of ['characters', 'worlds', 'presets', 'chats', 'groups', 'backups', 'personas', 'personas/avatars']) {
     await ensureDir(ctx.fs, joinPath(ctx.root, name))
   }
-  const schemaPath = joinPath(ctx.root, 'schema.json')
-  if ((await readOptional(ctx.fs, schemaPath)) === null) {
-    await writeJson(ctx.writer, schemaPath, { version: 1 })
-  }
+  await ensureSchema(ctx)
 }
 
 export const decodeCardInput = (input: Uint8Array | Record<string, unknown>): CharacterCardIR => {

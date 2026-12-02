@@ -1,6 +1,6 @@
 # 能力矩阵与已知限制
 
-> 快照：2026-12-01。根路径 `/` 的 chat-demo 壳经 `services/tavern/rpc.ts` 连接 Tavern worker。下表区分 **runtime 已实现** 与 **UI 已接线**，不把未接线写成可用；证据列只列真实存在的测试或文件。
+> 快照：2026-12-02。根路径 `/` 的 chat-demo 壳经 `services/tavern/rpc.ts` 连接 Tavern worker。下表区分 **runtime 已实现** 与 **UI 已接线**，不把未接线写成可用；证据列只列真实存在的测试或文件。
 
 ## 1. 能力矩阵
 
@@ -56,6 +56,10 @@
 | 美化前端自动运行 enabled 卡脚本 | 默认开启（设置可关） | 实现见 `chat/Transcript.tsx`、`tavern/frontend.ts`；脚本在无 same-origin 的沙箱内，但 helper 桥可按白名单写聊天/变量，导入不可信卡前应确认 |
 | 美化前端外部资源 | 默认固定白名单，可放开任意 HTTPS | 默认放行内置 CDN 与 Google Fonts 样式表；开启「允许美化前端加载外部资源」后脚本/样式可来自任意 HTTPS 源，仅对信任的卡开启 |
 | 虚拟 IndexedDB 大记录 | 依赖 OPFS | 超过 1 MiB 的记录写 Origin Private File System；浏览器不暴露 OPFS 时显式失败，不伪造持久化 |
+| 聊天附件 | 未实现 | 设计目标为 `/dsc/attachments/` 内容寻址；当前聊天没有附件模型，v1.1 再定 |
+| Agent 子代理 / 剧本工具 / MVU 结算工具 / 游戏工具 | 未实现 | 当前 Agent 工具 9 件；`tavern_deduce`、`tavern_script_*`、`tavern_variable_settle`、`game_*` 未注册 |
+| 多标签失效推送 | 未实现 | Web Locks + CAS 保护写入；没有 BroadcastChannel，其他标签下一次读取/刷新才看到新状态 |
+| 宿主 `subagents` 服务 | 未实现 | `BrowserPluginContext` 只暴露 llm/sessions/tools/logger |
 | 向量 / 本地 ONNX embedding | 推迟 | 用户明确暂缓；数据银行与记忆只走词法 |
 | IM（QQ / 微信 / OneBot） | 推迟 | 用户明确暂缓；浏览器静态站不接长连接 |
 | CSP / worker → 主线程消息校验 | 未做 | 需要逐项核对 worker、字体、iframe 与 Mermaid 来源 |
@@ -65,24 +69,26 @@
 
 | 引擎 | OPFS / 根路径聊天 | 说明 |
 | --- | --- | --- |
-| Chromium | ✅ | 56 条：55 通过、1 条 WebKit-only 跳过、0 失败 |
-| Firefox | ✅ | 56 条：55 通过、1 跳过、0 失败；CORS 预检需允许 `x-stainless-*` 头 |
-| WebKit (Playwright) | ❌ | `navigator.storage.getDirectory()` 抛 `UnknownError`（microsoft/playwright#18235）。界面显式报「工作区无法加载」并给出重试，不会把读不出的工作区当成空的；56 条中 6 通过、50 跳过（依赖 OPFS），跳过不等于通过 |
+| Chromium | ✅ | 上一轮 56 条：55 通过、1 条 WebKit-only 跳过、0 失败 |
+| Firefox | ✅ | 上一轮 56 条：55 通过、1 跳过、0 失败；CORS 预检需允许 `x-stainless-*` 头 |
+| WebKit (Playwright) | ❌ | `navigator.storage.getDirectory()` 抛 `UnknownError`（microsoft/playwright#18235）。界面显式报「工作区无法加载」并给出重试，不会把读不出的工作区当成空的；上一轮 56 条中 6 通过、50 跳过（依赖 OPFS），跳过不等于通过 |
 
 Solid Glass 玻璃层使用 `oklch()` / `color-mix()`；构建目标为 Chromium / Edge 111、Safari 16.2、Firefox 113。低于此版本的浏览器会丢失玻璃面板的颜色与阴影层。具体跑过的用例数见[执行状态](07-execution-status.md)。真机 Safari 仍需单独验证；当前证据不能外推。
 
 ## 4. 数据与隐私
 
 - 密钥只存 localStorage（`soulmojito:provider-key:*`），不写 OPFS、不写日志、不进导出与备份。
+- 设备偏好与草稿存 localStorage（草稿为 `soulmojito:draft:*`，每个聊天一条，页面刷新后恢复，不进备份）；工作区设置（世界书/预设/Agent 默认等）随 `state.json` 存 OPFS，并进整库备份。
 - 密钥绑定端点的 origin（协议 + 主机 + 端口）：把 Base URL 改到另一个 origin 时，保存和拉取模型列表都会被拒绝，直到重新输入密钥（`services/provider.ts`、`provider-key.spec.ts`）。
 - 生成与拉取模型列表只用 worker 启动时捕获的 `fetch`（`browser-runtime/src/trustedFetch.ts`），预设模板替换 `globalThis.fetch` 也截不到密钥（`trusted-fetch.test.ts`）。
 - 模型目录从 models.dev 公开 API（`https://models.dev/catalog.json?type=all`）按需拉取，请求不携带密钥、聊天或本地配置；原始响应存入 IndexedDB（`soulmojito:model-catalog`），24 小时内直接复用，过期后用 ETag 后台刷新（`services/modelCatalog.ts`、`services/modelCatalogCache.ts`）。
-- EJS 求值只接收白名单载荷（模板输入、聊天变量、世界书条目、预设 prompt），provider 配置与密钥结构上不进入卡 iframe 或预览沙箱；卡 iframe 是 `sandbox="allow-scripts"` 的不透明源，`template.render` 通过每轮 token 校验；没有卡 iframe 的预览沙箱 worker `self.origin` 为 `null`，IndexedDB 抛 `SecurityError`，`fetch` 被 CSP 拦截（`template/evaluator.ts`、`services/templateSandbox.ts`、`preset-prompts.spec.ts`、`card-scripts-bridge.spec.ts`）。
+- EJS 求值只接收白名单载荷（模板输入、聊天变量、世界书条目、预设 prompt），provider 配置与密钥结构上不进入卡 iframe 或预览沙箱；卡 iframe 是 `sandbox="allow-scripts allow-modals allow-forms"` 的不透明源（无 `allow-same-origin`，CSP 用 `form-action` 收紧提交），`template.render` 通过每轮 token 校验；没有卡 iframe 的预览沙箱 worker `self.origin` 为 `null`，IndexedDB 抛 `SecurityError`，`fetch` 被 CSP 拦截（`template/evaluator.ts`、`services/templateSandbox.ts`、`preset-prompts.spec.ts`、`card-scripts-bridge.spec.ts`）。
 - Markdown 里的原始 HTML 只按文本显示（`<br>` 除外），图片渲染为链接、不自动请求外部资源；Mermaid 用 `securityLevel: 'strict'`，KaTeX 用默认 `trust: false`。
 - 美化前端在 `sandbox="allow-scripts allow-modals allow-forms"` 的 iframe 中运行，**没有 `allow-same-origin`**；宿主只接受 token 匹配、`event.source` 为该 iframe 的 helper 请求，以及它上报的高度；主题/视口消息只由宿主流向 iframe。helper 按已实现 op 白名单应答，未实现 op 显式拒绝。
 - 卡脚本 helper 桥只接受 `event.source === iframe.contentWindow` 且 token 匹配的请求；未实现的 op 返回显式错误，不会伪造成功。
 - 数据银行与聊天、角色卡同存 OPFS；文件只按内容哈希落盘，同内容幂等。
-- 导入在读入前拒绝过大的文件：单个文件 64 MiB、备份 1 GiB（`utils/files.ts`）；worker 在解压前校验归档：备份 20k 条目 / 单文件 64 MiB / 总量 512 MiB，CHARX 用 vendor 的默认上限（`tavern/backup.ts`、vendor `tavern-format/src/charx.ts`）。
+- 导入在读入前拒绝过大的文件：单个文件 64 MiB、备份 1 GiB（`utils/files.ts`）；worker 在解压前校验归档：备份 20k 条目 / 单文件 64 MiB / 总量 512 MiB，CHARX 用 vendor 的默认上限（`tavern/backup.ts`、vendor `tavern-format/src/charx.ts`）。replace 导入前先校验归档里的 `schema.json` 版本，再写 `backups/pre-import-<timestamp>.zip`，并保留 `backups/` 子树。
+- `schema.json` 当前只接受 `version: 1`；未知或损坏的版本在首次 RPC 时显式失败，不按 v1 猜测读取（`tavern/store.ts`）。
 - 一次写入没写完就断了（刷新、关闭页面、崩溃），下次启动会按日志续写或清理；只留下空日志的写入直接清理（`fs/atomic.ts`）。
 - OPFS 根为 `/dsc`；角色、世界书、预设、人设、群组、数据银行、聊天与 DSH 数据根同构。
 - 仓库不包含第三方角色卡、世界书、聊天或密钥；测试只用合成夹具。

@@ -106,9 +106,10 @@ describe('browser tavern store', () => {
 
     const card = (await readCharacter(ctx, 'Test Hero')).card
     const world = await readWorld(ctx, 'TestWorld')
+    const preset = createDefaultPreset()
     const request = buildChatRequest({
       card,
-      preset: createDefaultPreset(),
+      preset,
       worlds: [world],
       messages: chat.messages,
       userName: 'Tester',
@@ -125,5 +126,19 @@ describe('browser tavern store', () => {
     expect(text).toContain('tell me about dragon')
     expect(request.messages[0]?.role).toBe('system')
     expect(request.stats.historyKept).toBeGreaterThan(0)
+
+    const logitRequest = buildChatRequest({
+      card,
+      preset: { ...preset, sampler: { ...preset.sampler, logit_bias: { '50256': -100 } } },
+      worlds: [world],
+      messages: chat.messages,
+      userName: 'Tester',
+      personaDescription: 'A tester persona.',
+      contextSize: 8192,
+      maxResponseTokens: 512,
+      localVariables: {},
+      globalVariables: {},
+    })
+    expect(logitRequest.warnings.some((warning) => warning.includes('logit_bias'))).toBe(true)
   })
 })

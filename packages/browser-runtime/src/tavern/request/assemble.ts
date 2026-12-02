@@ -142,6 +142,12 @@ const extractSampling = (
   if (sampler['stop'] !== undefined) {
     warnings.push('Sampler field "stop" is not supported by the active provider adapter and was not sent')
   }
+  for (const key of ['logit_bias', 'openai_logit_bias']) {
+    if (sampler[key] !== undefined) {
+      warnings.push(`Sampler field "${key}" is not supported by the active provider adapter and was not sent`)
+      break
+    }
+  }
   return {
     temperature: numberOrNull(sampler['temperature']),
     maxTokens: numberOrNull(sampler['openai_max_tokens']) ?? fallbackMaxTokens,
