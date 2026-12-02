@@ -1,9 +1,18 @@
+/*
+ * The MVU status panel is a dossier, not a terminal: the card's recognized
+ * vitals become gauges, its scene notes a second column, and a cycle scale
+ * anchors the reading. Unrecognized text still falls back to `.text`.
+ */
+
 .panel {
-  margin: 0 var(--mo-space-4) var(--mo-space-2);
+  box-sizing: border-box;
+  flex: none;
+  width: min(calc(100% - 32px), var(--mo-reading-width));
+  margin: var(--mo-space-2) auto;
   overflow: hidden;
-  border-radius: var(--mo-r-md);
-  background-color: var(--mo-glass-control-bg);
-  box-shadow: var(--mo-glass-control-shadow);
+  border-radius: var(--mo-r-lg);
+  background-color: var(--mo-glass-card-bg);
+  box-shadow: var(--mo-glass-card-shadow);
   color: var(--mo-ink);
 }
 
@@ -11,7 +20,9 @@
   display: flex;
   align-items: center;
   gap: var(--mo-space-2);
-  padding: var(--mo-space-2) var(--mo-space-3);
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 var(--mo-space-3);
   border-radius: inherit;
   list-style: none;
   cursor: pointer;
@@ -43,7 +54,22 @@
   color: var(--mo-ink-2);
   font-size: var(--mo-text-xs);
   font-weight: 600;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+/* A glance for the collapsed panel: cycle, then the two leading vitals. */
+.summaryHint {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 46%;
+  overflow: hidden;
+  color: var(--mo-ink-3);
+  font-size: var(--mo-text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--mo-leading);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .chevron {
@@ -58,12 +84,229 @@
 }
 
 .body {
-  padding: 0 var(--mo-space-2) var(--mo-space-2);
+  max-height: min(56vh, 620px);
+  padding: 0 var(--mo-space-4) var(--mo-space-4);
+  overflow: auto;
+  overscroll-behavior: contain;
+  container-type: inline-size;
 }
+
+.dossier {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  gap: var(--mo-space-5) var(--mo-space-6);
+  align-items: start;
+  padding-top: var(--mo-space-1);
+}
+
+.dossier[data-layout='main'],
+.dossier[data-layout='details'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.main,
+.details {
+  display: grid;
+  gap: var(--mo-space-5);
+  min-width: 0;
+}
+
+.identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--mo-space-2);
+  min-width: 0;
+}
+
+.name {
+  margin: 0;
+  color: var(--mo-ink);
+  font-family: var(--mo-font-display);
+  font-size: var(--mo-text-3xl);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: var(--mo-leading-tight);
+}
+
+.descriptor {
+  margin: 0;
+  color: var(--mo-ink-3);
+  font-size: var(--mo-text-xs);
+  letter-spacing: 0.06em;
+  line-height: var(--mo-leading);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-space-2);
+  min-width: 0;
+}
+
+.sectionTitle {
+  margin: 0;
+  color: var(--mo-ink-2);
+  font-size: var(--mo-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: var(--mo-leading);
+}
+
+/* ---- Vitals ---------------------------------------------------------------- */
+
+.gauges {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mo-space-3) var(--mo-space-4);
+}
+
+.gauge {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px var(--mo-space-2);
+  min-width: 0;
+}
+
+.gaugeLabel {
+  overflow: hidden;
+  color: var(--mo-ink-2);
+  font-size: var(--mo-text-sm);
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gaugeValue {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 1px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.gaugeNumber {
+  color: var(--mo-ink);
+  font-family: var(--mo-font-display);
+  font-size: var(--mo-text-md);
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.gaugeMax {
+  color: var(--mo-ink-3);
+  font-size: var(--mo-text-xs);
+  line-height: 18px;
+}
+
+.gaugeBar {
+  display: block;
+  grid-column: 1 / -1;
+}
+
+/* ---- Field notes ----------------------------------------------------------- */
+
+.fields {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 5px var(--mo-space-3);
+  margin: 0;
+}
+
+.field {
+  display: contents;
+}
+
+.fieldLabel {
+  color: var(--mo-ink-3);
+  font-size: var(--mo-text-xs);
+  line-height: var(--mo-leading);
+  white-space: nowrap;
+}
+
+.fieldValue {
+  min-width: 0;
+  margin: 0;
+  color: var(--mo-ink-2);
+  font-size: var(--mo-text-sm);
+  line-height: var(--mo-leading);
+  overflow-wrap: anywhere;
+}
+
+.notes {
+  display: grid;
+  gap: 2px;
+}
+
+.note {
+  margin: 0;
+  color: var(--mo-ink-3);
+  font-size: var(--mo-text-xs);
+  line-height: var(--mo-leading);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* ---- Cycle --------------------------------------------------------------- */
+
+.cycle {
+  display: grid;
+  gap: 6px;
+}
+
+.cycleHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--mo-space-2);
+}
+
+.cycleDay {
+  color: var(--mo-ink);
+  font-family: var(--mo-font-display);
+  font-size: var(--mo-text-md);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: var(--mo-leading-tight);
+}
+
+.cyclePhase {
+  color: var(--mo-accent-ink);
+  font-size: var(--mo-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.cycleTicks {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 3px;
+  align-items: end;
+  height: 10px;
+}
+
+.cycleTick {
+  display: block;
+  height: 2px;
+  border-radius: 1px;
+  background-color: var(--mo-line);
+}
+
+.cyclePast {
+  height: 3px;
+  background-color: var(--mo-ink-3);
+}
+
+.cycleNow {
+  height: 10px;
+  background-color: var(--mo-accent);
+}
+
+/* ---- Fallbacks ----------------------------------------------------------- */
 
 /* Card-authored terminal panels keep their line breaks and column alignment. */
 .text {
-  max-height: min(60vh, 620px);
   margin: 0;
   padding: var(--mo-space-3);
   overflow: auto;
@@ -98,9 +341,37 @@
   line-height: var(--mo-leading);
 }
 
+@container (max-width: 560px) {
+  .dossier {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--mo-space-4);
+  }
+
+  .main,
+  .details {
+    gap: var(--mo-space-4);
+  }
+}
+
+/* Two columns stay legible on a phone; only a very narrow pane needs one. */
+@container (max-width: 300px) {
+  .gauges {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 767px) {
-  .summary {
-    min-height: 44px;
+  .panel {
+    width: calc(100% - 24px);
+  }
+
+  .body {
+    max-height: 40vh;
+    padding: 0 var(--mo-space-3) var(--mo-space-3);
+  }
+
+  .summaryHint {
+    max-width: 52%;
   }
 }
 

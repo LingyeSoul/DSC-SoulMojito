@@ -59,6 +59,7 @@ export const ChatScreen = () => {
   const isMobile = useIsMobile()
   const panelSheet = useIsPanelSheet()
   const locale = useSettings((state) => state.locale)
+  const statusPanelPlacement = useSettings((state) => state.statusPanelPlacement)
   const chat = useChatStore(selectActiveChat)
   const character = useChatStore(selectActiveCharacter)
   const groupSummary = useChatStore(selectActiveGroup)
@@ -213,11 +214,13 @@ export const ChatScreen = () => {
       </header>
       <div className={styles.stage}>
         <div className={styles.chat} inert={panelOpen && panelSheet}>
-          <StatusPanel
-            character={chat.character}
-            chatId={chat.chatId}
-            refreshKey={chat.messages.length}
-          />
+          {statusPanelPlacement === 'chat' ? (
+            <StatusPanel
+              character={chat.character}
+              chatId={chat.chatId}
+              refreshKey={chat.messages.length}
+            />
+          ) : null}
           {/* A message that cannot be drawn gives way to a way out; the header, the chat list and the composer stay. */}
           <ErrorBoundary key={chat.chatId} fallback={(error) => <RenderFailed error={error} />}>
             <Transcript />

@@ -11,11 +11,13 @@ import { transition as motionTransition, useShouldReduceMotion } from '@animate-
 import type { CharacterView, ChatView } from '@dsc/contracts'
 import { useTranslate } from '../../i18n/index.js'
 import { useChatStore } from '../../services/chat/store.js'
+import { useSettings } from '../../services/settings.js'
 import { IconButton } from '../base/IconButton.js'
 import { IconBrowseOutline16 } from '../base/icons.js'
 import {
   IconBraces16,
   IconDatabase16,
+  IconGauge16,
   IconGlobe16,
   IconSliders16,
   IconTerminal16,
@@ -23,7 +25,7 @@ import {
   IconX16,
 } from '../base/icons-extra.js'
 import { LoadStatus } from '../base/LoadStatus.js'
-import { Tabs } from '../base/Tabs.js'
+import { Tabs, type TabItem } from '../base/Tabs.js'
 import {
   PANEL_WIDTH_DEFAULT,
   PANEL_WIDTH_MAX,
@@ -41,6 +43,7 @@ import { NotesTab } from './NotesTab.js'
 import { PromptsTab } from './PromptsTab.js'
 import { SessionTab } from './SessionTab.js'
 import { SheetTab } from './SheetTab.js'
+import { StatusTab } from './StatusTab.js'
 import styles from './Panel.module.css'
 
 interface SidePanelProps {
@@ -54,6 +57,8 @@ export const SidePanel = ({ chat, detail }: SidePanelProps) => {
   const t = useTranslate()
   const reduce = useShouldReduceMotion()
   const settings = useChatStore((state) => state.settings)
+  const statusPanelPlacement = useSettings((state) => state.statusPanelPlacement)
+  const statusInSidePanel = statusPanelPlacement === 'side'
   const [tab, setTab] = useState<PanelTab>('character')
   const [width, setWidth] = useState(readPanelWidth)
   const [resizing, setResizing] = useState(false)
@@ -99,6 +104,13 @@ export const SidePanel = ({ chat, detail }: SidePanelProps) => {
     },
     []
   )
+
+  // The status tab disappears when the panel moves back above the chat.
+  useEffect(() => {
+    if (tab === 'status' && !statusInSidePanel) {
+      setTab('character')
+    }
+  }, [statusInSidePanel, tab])
 
   const flashWidthReadout = (): void => {
     setShowWidth(true)
@@ -161,6 +173,47 @@ export const SidePanel = ({ chat, detail }: SidePanelProps) => {
   }
 
   const panelTitle = detail?.card.name.trim() ? detail.card.name : t('panelTitle')
+  const statusTab: TabItem<PanelTab> = {
+    value: 'status',
+    label: t('panelTabStatus'),
+    icon: <IconGauge16 />,
+  }
+  const tabs: readonly TabItem<PanelTab>[] = [
+    { value: 'character', label: t('panelTabCharacter'), icon: <IconUser16 /> },
+    ...(statusInSidePanel ? [statusTab] : []),
+    { value: 'notes', label: t('panelTabNotes'), icon: <IconBrowseOutline16 />, dot: hasNotes },
+    {
+      value: 'bindings',
+      label: t('panelTabBindings'),
+      icon: <IconGlobe16 />,
+      badge: activeWorldsCount > 0 ? activeWorldsCount : null,
+    },
+    {
+      value: 'dataBank',
+      label: t('panelTabDataBank'),
+      icon: <IconDatabase16 />,
+      badge: chat.dataBankIds.length > 0 ? chat.dataBankIds.length : null,
+    },
+    {
+      value: 'prompts',
+      label: t('panelTabPrompts'),
+      icon: <IconTerminal16 />,
+      badge: replyCount > 0 ? replyCount : null,
+    },
+    {
+      value: 'session',
+      label: t('panelTabSession'),
+      icon: <IconSliders16 />,
+      dot: chat.agentMode,
+    },
+    {
+      value: 'context',
+      label: t('panelTabContext'),
+      icon: <IconBraces16 />,
+      badge: contextCount > 0 ? contextCount : null,
+    },
+  ]
+  const activeTab: PanelTab = tab === 'status' && !statusInSidePanel ? 'character' : tab
 
   return (
     <MotionAside
@@ -217,41 +270,8 @@ export const SidePanel = ({ chat, detail }: SidePanelProps) => {
         </div>
         <div className={styles.tabStrip}>
           <Tabs<PanelTab>
-            items={[
-              { value: 'character', label: t('panelTabCharacter'), icon: <IconUser16 /> },
-              { value: 'notes', label: t('panelTabNotes'), icon: <IconBrowseOutline16 />, dot: hasNotes },
-              {
-                value: 'bindings',
-                label: t('panelTabBindings'),
-                icon: <IconGlobe16 />,
-                badge: activeWorldsCount > 0 ? activeWorldsCount : null,
-              },
-              {
-                value: 'dataBank',
-                label: t('panelTabDataBank'),
-                icon: <IconDatabase16 />,
-                badge: chat.dataBankIds.length > 0 ? chat.dataBankIds.length : null,
-              },
-              {
-                value: 'prompts',
-                label: t('panelTabPrompts'),
-                icon: <IconTerminal16 />,
-                badge: replyCount > 0 ? replyCount : null,
-              },
-              {
-                value: 'session',
-                label: t('panelTabSession'),
-                icon: <IconSliders16 />,
-                dot: chat.agentMode,
-              },
-              {
-                value: 'context',
-                label: t('panelTabContext'),
-                icon: <IconBraces16 />,
-                badge: contextCount > 0 ? contextCount : null,
-              },
-            ]}
-            value={tab}
+            items={tabs}
+            value={activeTab}
             onChange={setTab}
             ariaLabel={t('panelOpen')}
             testIdPrefix="panel-tab"
@@ -259,21 +279,29 @@ export const SidePanel = ({ chat, detail }: SidePanelProps) => {
         </div>
       </header>
       <div className={styles.body}>
-        {tab === 'character' ? (
+        {activeTab === 'character' ? (
           detail === null ? (
             <LoadStatus error={null} onRetry={() => undefined} />
           ) : (
             <SheetTab detail={detail} />
           )
         ) : null}
+        {activeTab === 'status' ? (
+          <StatusTab
+            key={chat.chatId}
+            character={chat.character}
+            chatId={chat.chatId}
+            refreshKey={chat.messages.length}
+          />
+        ) : null}
         {/* Each tab is one chat's: keyed by the chat, nothing of the previous chat's stays when the reader switches. */}
-        {tab === 'notes' ? <NotesTab key={chat.chatId} notes={chat.notes} /> : null}
-        {tab === 'bindings' ? (
+        {activeTab === 'notes' ? <NotesTab key={chat.chatId} notes={chat.notes} /> : null}
+        {activeTab === 'bindings' ? (
           <BindingsTab key={chat.chatId} worlds={chat.worlds} preset={chat.preset} linkedWorld={detail?.world ?? null} />
         ) : null}
-        {tab === 'dataBank' ? <DataBankTab key={chat.chatId} chat={chat} /> : null}
-        {tab === 'prompts' ? <PromptsTab key={chat.chatId} replyCount={replyCount} /> : null}
-        {tab === 'session' ? (
+        {activeTab === 'dataBank' ? <DataBankTab key={chat.chatId} chat={chat} /> : null}
+        {activeTab === 'prompts' ? <PromptsTab key={chat.chatId} replyCount={replyCount} /> : null}
+        {activeTab === 'session' ? (
           <SessionTab
             key={chat.chatId}
             chat={chat}
@@ -282,7 +310,7 @@ export const SidePanel = ({ chat, detail }: SidePanelProps) => {
             onNavigateTab={setTab}
           />
         ) : null}
-        {tab === 'context' ? (
+        {activeTab === 'context' ? (
           <ContextTab key={chat.chatId} variables={chat.variables} memories={chat.memories} />
         ) : null}
       </div>

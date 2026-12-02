@@ -25,6 +25,8 @@ export const settingsZh = {
   settingsSendWithEnterHint: '关闭后 Enter 换行，Ctrl + Enter 发送',
   settingsAutoExpandReasoning: '自动展开思考内容',
   settingsAutoExpandReasoningHint: '模型思考时直接展开思考块；关闭后保持折叠，点一下再展开',
+  settingsStatusPanelSide: '把状态栏放在侧面板',
+  settingsStatusPanelSideHint: '关闭后显示在聊天顶部；打开后是侧面板的第二个页签',
   settingsUserName: '我的名字',
   settingsUserNameHint: '对话里代表你的称呼，也会用于 {{user}} 宏',
   modelsEmptyTitle: '还没有模型服务',

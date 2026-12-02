@@ -5,6 +5,9 @@ export type Locale = 'zh-CN' | 'en-US'
 /** Theme preference; follows the system unless the user picks one */
 export type ThemePreference = 'light' | 'dark' | 'system'
 
+/** Where the chat status panel lives: above the transcript, or as the side panel's second tab. */
+export type StatusPanelPlacement = 'chat' | 'side'
+
 /** The accent presets; the saved value is always a plain #rrggbb string, custom included. */
 export const ACCENT_PRESETS = [
   { key: 'accentMint', color: '#1d7657' },
@@ -18,7 +21,7 @@ const ACCENT_HEX = /^#[0-9a-f]{6}$/i
 
 export const isAccentColor = (value: string): boolean => ACCENT_HEX.test(value)
 
-/** Device-level preferences kept in local storage: language, theme, sidebar, send shortcut */
+/** Device-level preferences kept in local storage: language, theme, sidebar, status placement */
 interface Settings {
   readonly locale: Locale
   readonly themePreference: ThemePreference
@@ -27,6 +30,8 @@ interface Settings {
   readonly sendWithEnter: boolean
   /** Open every reasoning block as it appears, instead of leaving it folded. */
   readonly autoExpandReasoning: boolean
+  /** Where the MVU status panel is shown. */
+  readonly statusPanelPlacement: StatusPanelPlacement
   /** True once the user has accepted the current pre-use disclaimer. */
   readonly disclaimerAccepted: boolean
 }
@@ -41,6 +46,7 @@ const KEYS = {
   siderCollapsed: 'chat-demo:sider-collapsed',
   sendWithEnter: 'soulmojito:send-with-enter',
   autoExpandReasoning: 'soulmojito:auto-expand-reasoning',
+  statusPanelPlacement: 'soulmojito:status-panel-placement',
   disclaimerVersion: 'soulmojito:disclaimer-version',
 } as const
 
@@ -80,6 +86,9 @@ const initialAccentColor = (): string => {
   return saved !== null && isAccentColor(saved) ? saved : ACCENT_PRESETS[0].color
 }
 
+const initialStatusPanelPlacement = (): StatusPanelPlacement =>
+  read(KEYS.statusPanelPlacement) === 'chat' ? 'chat' : 'side'
+
 export const useSettings = create<Settings>(() => ({
   locale: initialLocale(),
   themePreference: initialThemePreference(),
@@ -87,6 +96,7 @@ export const useSettings = create<Settings>(() => ({
   siderCollapsed: read(KEYS.siderCollapsed) === 'true',
   sendWithEnter: read(KEYS.sendWithEnter) !== 'false',
   autoExpandReasoning: read(KEYS.autoExpandReasoning) === 'true',
+  statusPanelPlacement: initialStatusPanelPlacement(),
   disclaimerAccepted: read(KEYS.disclaimerVersion) === DISCLAIMER_VERSION,
 }))
 
@@ -122,6 +132,11 @@ export const setSendWithEnter = (sendWithEnter: boolean): void => {
 export const setAutoExpandReasoning = (autoExpandReasoning: boolean): void => {
   write(KEYS.autoExpandReasoning, String(autoExpandReasoning))
   useSettings.setState({ autoExpandReasoning })
+}
+
+export const setStatusPanelPlacement = (statusPanelPlacement: StatusPanelPlacement): void => {
+  write(KEYS.statusPanelPlacement, statusPanelPlacement)
+  useSettings.setState({ statusPanelPlacement })
 }
 
 /** Remembers the accepted disclaimer across reloads; bumping its version shows it again. */

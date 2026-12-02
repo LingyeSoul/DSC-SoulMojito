@@ -158,6 +158,12 @@
   scroll-padding-bottom: 64px;
 }
 
+/* The status dossier keeps its own container queries inside the resizable panel. */
+.statusTab {
+  container-type: inline-size;
+  min-width: 0;
+}
+
 /* Sections stack cleanly inside the panel body. */
 .stack {
   display: flex;

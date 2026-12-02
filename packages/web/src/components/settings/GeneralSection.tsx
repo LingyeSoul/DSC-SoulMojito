@@ -7,6 +7,7 @@ import { patchSettings, useChatStore } from '../../services/chat/store.js'
 import {
   setAutoExpandReasoning,
   setSendWithEnter,
+  setStatusPanelPlacement,
   setThemePreference,
   useSettings,
   type Locale,
@@ -36,6 +37,7 @@ export const GeneralSection = () => {
   const locale = useSettings((state) => state.locale)
   const sendWithEnter = useSettings((state) => state.sendWithEnter)
   const autoExpandReasoning = useSettings((state) => state.autoExpandReasoning)
+  const statusPanelPlacement = useSettings((state) => state.statusPanelPlacement)
   const userName = useChatStore((state) => state.settings?.userName ?? null)
   const [name, setName] = useState(userName ?? '')
   useEffect(() => setName(userName ?? ''), [userName])
@@ -96,6 +98,14 @@ export const GeneralSection = () => {
         description={t('settingsAutoExpandReasoningHint')}
         disabled={false}
         testId="setting-auto-expand-reasoning"
+      />
+      <Toggle
+        checked={statusPanelPlacement === 'side'}
+        onChange={(inSidePanel) => setStatusPanelPlacement(inSidePanel ? 'side' : 'chat')}
+        label={t('settingsStatusPanelSide')}
+        description={t('settingsStatusPanelSideHint')}
+        disabled={false}
+        testId="setting-status-panel-side"
       />
       <TextField
         value={name}
