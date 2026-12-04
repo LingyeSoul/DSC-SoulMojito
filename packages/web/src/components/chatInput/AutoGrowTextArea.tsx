@@ -1,8 +1,6 @@
 import clsx from 'clsx'
-import type { KeyboardEvent } from 'react'
+import type { CSSProperties, KeyboardEvent } from 'react'
 import styles from './AutoGrowTextArea.module.css'
-
-const LINE_HEIGHT = 24
 
 interface AutoGrowProps {
   readonly value: string
@@ -35,10 +33,12 @@ export const AutoGrowTextArea = ({
 }: AutoGrowProps) => (
   <div
     className={clsx(styles.wrapper, disabled && styles.disabled)}
-    style={{
-      minHeight: `calc(${String(minRows)} * ${String(LINE_HEIGHT)}px + var(--mo-space-3) * 2)`,
-      maxHeight: `calc(${String(maxRows)} * ${String(LINE_HEIGHT)}px + var(--mo-space-3) * 2)`,
-    }}
+    style={
+      {
+        '--draft-rows-min': String(minRows),
+        '--draft-rows-max': String(maxRows),
+      } as CSSProperties
+    }
   >
     <div className={styles.mirror} aria-hidden>
       {value === '' ? placeholder : `${value}\n`}

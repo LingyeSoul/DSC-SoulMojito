@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useTranslate } from '../../i18n/index.js'
+import { useIsMobile } from '../../app/viewport.js'
 import { selectActiveRun, useChatStore } from '../../services/chat/store.js'
 import type { ChatRun } from '../../services/chat/store.js'
 import { formatCount } from '../../utils/datetime.js'
@@ -47,6 +48,7 @@ const sampleOf = (run: ChatRun): SpeedSample | null => {
 /** The live inference speed beside the context ring; after the run it keeps the last reading. */
 export const OutputSpeed = () => {
   const t = useTranslate()
+  const isMobile = useIsMobile()
   const sessionId = useChatStore((state) => state.activeId)
   const run = useChatStore(selectActiveRun)
   const live = run === undefined ? null : sampleOf(run)
@@ -63,6 +65,16 @@ export const OutputSpeed = () => {
     return null
   }
   const label = t('outputSpeedValue', { speed: shown.speed })
+
+  const readout = (
+    <span className={styles.speed} data-testid="output-speed">
+      {label}
+    </span>
+  )
+  // The detail needs a pointer; on a phone the number stands on its own.
+  if (isMobile) {
+    return readout
+  }
 
   return (
     <Tooltip
@@ -83,9 +95,7 @@ export const OutputSpeed = () => {
         </span>
       }
     >
-      <span className={styles.speed} data-testid="output-speed">
-        {label}
-      </span>
+      {readout}
     </Tooltip>
   )
 }

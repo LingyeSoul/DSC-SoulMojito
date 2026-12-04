@@ -36,6 +36,30 @@
   filter: drop-shadow(0 0 2px var(--mo-accent-glow));
 }
 
+/*
+ * On a phone the ring is not a glyph but a readout: the arc gains the number it
+ * stands for, because no tooltip can open it there.
+ */
+@media not all and (min-width: 768px) {
+  .ring {
+    display: inline-flex;
+    gap: var(--mo-space-1);
+    width: auto;
+  }
+}
+
+.percent {
+  color: var(--mo-ink-3);
+  font-size: var(--mo-text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.ring[data-over='true'] .percent {
+  color: var(--mo-danger);
+}
+
 .ring[data-over='true'] .arc {
   stroke: var(--mo-danger);
   filter: drop-shadow(0 0 2px color-mix(in oklab, var(--mo-danger) 45%, transparent));

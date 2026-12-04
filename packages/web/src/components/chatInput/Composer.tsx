@@ -156,16 +156,21 @@ export const Composer = () => {
           autoFocus={!isMobile}
         />
         <div className={styles.functionRow}>
-          {group === null ? null : (
-            <MemberPicker
-              members={enabledMembers}
-              value={selectedMember}
-              onChange={(member) => setSpeaker(sessionId, member)}
-            />
-          )}
           <ModelPicker active={active} providerReady={providerReady} />
-          <ContextRing />
-          <OutputSpeed />
+          {/* State, not action: who speaks and what the run costs, on one line. */}
+          <div className={styles.metaRow}>
+            {group === null ? null : (
+              <div className={styles.memberSlot}>
+                <MemberPicker
+                  members={enabledMembers}
+                  value={selectedMember}
+                  onChange={(member) => setSpeaker(sessionId, member)}
+                />
+              </div>
+            )}
+            <ContextRing />
+            <OutputSpeed />
+          </div>
           <div className={styles.spacer} />
           {quickReplySets.length === 0 ? null : (
             <Menu
@@ -238,7 +243,9 @@ export const Composer = () => {
           )}
         </div>
       </div>
-      <p className={styles.caveat}>{t('contentCaveat')}</p>
+      <p className={styles.caveat} data-testid="composer-caveat">
+        {t('contentCaveat')}
+      </p>
       <CandidatesDialog
         open={candidatesOpen}
         onClose={() => setCandidatesOpen(false)}

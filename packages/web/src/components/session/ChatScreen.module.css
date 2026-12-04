@@ -108,6 +108,13 @@
   }
 }
 
+/* A row of 16px text is still a target: give it the platform minimum height. */
+@media (pointer: coarse) {
+  .chatTitle {
+    min-height: 24px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .chatTitle svg {
     transition: none;
@@ -132,6 +139,13 @@
 .composerWrap {
   flex-shrink: 0;
   padding: var(--mo-space-2) var(--mo-space-4) var(--mo-space-3);
+}
+
+/* The home indicator draws inside the visual viewport, so the draft must clear it. */
+@media not all and (min-width: 768px) {
+  .composerWrap {
+    padding-bottom: max(var(--mo-space-3), env(safe-area-inset-bottom));
+  }
 }
 
 .panelToggleActive {

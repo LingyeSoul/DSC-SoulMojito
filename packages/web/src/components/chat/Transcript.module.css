@@ -67,8 +67,8 @@
   .jump {
     right: var(--mo-space-3);
     bottom: var(--mo-space-2);
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
   }
 }
 

@@ -38,6 +38,34 @@
   }
 }
 
+/*
+ * The pill stays the height it reads at, but a finger needs the platform
+ * minimum. The overlay widens the hit area vertically only, so it never steals
+ * a tap from the control beside it.
+ */
+/*
+ * On a phone the chip is the one control that gives way: a zero basis lets it
+ * fill the line without ever pushing the actions onto another row.
+ */
+@media not all and (min-width: 768px) {
+  .trigger {
+    flex: 1 1 0;
+  }
+}
+
+@media (pointer: coarse) {
+  .trigger {
+    position: relative;
+
+    &::after {
+      position: absolute;
+      inset-block: -8px;
+      inset-inline: 0;
+      content: '';
+    }
+  }
+}
+
 .triggerName {
   overflow: hidden;
   white-space: nowrap;

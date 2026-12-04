@@ -68,9 +68,7 @@ export const ContextRing = () => {
   const used = useMemo(() => (chat === undefined ? EMPTY : historyTokens(chat.messages)), [chat])
   const cache = useMemo(() => (chat === undefined ? null : sessionCache(chat.messages)), [chat])
 
-  // On phones the tooltip is unavailable, so the bare ring reads as an
-  // unexplained circle; the Context tab carries the same numbers there.
-  if (isMobile || chat === undefined || limit <= EMPTY) {
+  if (chat === undefined || limit <= EMPTY) {
     return null
   }
   const rawRatio = used / limit
@@ -90,6 +88,54 @@ export const ContextRing = () => {
       ? null
       : `${Number.isInteger(cachePercent) ? String(cachePercent) : cachePercent.toFixed(1)}%`
 
+  const percentLabel = `${String(percent)}%`
+  const ringLabel = t('contextRingLabel', {
+    percent,
+    used: formatExactCount(used, locale),
+    limit: formatExactCount(limit, locale),
+  })
+  const ariaValueText =
+    cacheLabel === null ? ringLabel : `${ringLabel} · ${t('contextCacheHit')} ${cacheLabel}`
+
+  const meter = (
+    <span
+      className={styles.ring}
+      role="meter"
+      aria-label={t('contextRing')}
+      aria-valuemin={EMPTY}
+      aria-valuemax={limit}
+      aria-valuenow={Math.min(used, limit)}
+      aria-valuetext={ariaValueText}
+      data-testid="context-ring"
+      data-percent={percent}
+      data-over={over}
+    >
+      <svg
+        className={styles.gauge}
+        viewBox={`0 0 ${String(SIZE)} ${String(SIZE)}`}
+        aria-hidden="true"
+      >
+        <circle className={styles.track} cx={SIZE / 2} cy={SIZE / 2} r={RADIUS} />
+        <MotionCircle
+          className={styles.arc}
+          cx={SIZE / 2}
+          cy={SIZE / 2}
+          r={RADIUS}
+          strokeDasharray={CIRCUMFERENCE}
+          initial={false}
+          animate={{ strokeDashoffset: offset }}
+          transition={reduce ? transition.instant : spring.progress}
+        />
+      </svg>
+      {/* A tooltip has no pointer to open it on a phone, so the number itself speaks. */}
+      {isMobile ? <span className={styles.percent}>{percentLabel}</span> : null}
+    </span>
+  )
+
+  if (isMobile) {
+    return meter
+  }
+
   return (
     <Tooltip
       placement="top"
@@ -98,7 +144,7 @@ export const ContextRing = () => {
           <span className={styles.tipHead}>
             <span className={styles.tipTitle}>{t('contextRing')}</span>
             <span className={styles.tipPercent} data-over={over}>
-              {`${String(percent)}%`}
+              {percentLabel}
             </span>
           </span>
           <span className={styles.tipValue}>{value}</span>
@@ -119,48 +165,7 @@ export const ContextRing = () => {
         </span>
       }
     >
-      <span
-        className={styles.ring}
-        role="meter"
-        aria-label={t('contextRing')}
-        aria-valuemin={EMPTY}
-        aria-valuemax={limit}
-        aria-valuenow={Math.min(used, limit)}
-        aria-valuetext={
-          cacheLabel === null
-            ? t('contextRingLabel', {
-                percent,
-                used: formatExactCount(used, locale),
-                limit: formatExactCount(limit, locale),
-              })
-            : `${t('contextRingLabel', {
-                percent,
-                used: formatExactCount(used, locale),
-                limit: formatExactCount(limit, locale),
-              })} · ${t('contextCacheHit')} ${cacheLabel}`
-        }
-        data-testid="context-ring"
-        data-percent={percent}
-        data-over={over}
-      >
-        <svg
-          className={styles.gauge}
-          viewBox={`0 0 ${String(SIZE)} ${String(SIZE)}`}
-          aria-hidden="true"
-        >
-          <circle className={styles.track} cx={SIZE / 2} cy={SIZE / 2} r={RADIUS} />
-          <MotionCircle
-            className={styles.arc}
-            cx={SIZE / 2}
-            cy={SIZE / 2}
-            r={RADIUS}
-            strokeDasharray={CIRCUMFERENCE}
-            initial={false}
-            animate={{ strokeDashoffset: offset }}
-            transition={reduce ? transition.instant : spring.progress}
-          />
-        </svg>
-      </span>
+      {meter}
     </Tooltip>
   )
 }

@@ -3,6 +3,29 @@
   box-sizing: border-box;
   overflow: hidden;
   border-radius: var(--mo-r-md);
+  /* The row budget arrives from the component; the pixel math stays beside the line height. */
+  min-height: calc(var(--draft-rows-min) * 24px + var(--mo-space-3) * 2);
+  max-height: calc(var(--draft-rows-max) * 24px + var(--mo-space-3) * 2);
+}
+
+/*
+ * On a phone the keyboard can leave less than a third of the screen. Six rows
+ * would then push the composer's own controls out of the frame, so the draft
+ * gives way first and scrolls instead.
+ */
+@media not all and (min-width: 768px) {
+  /*
+   * A draft never eats what the composer cannot give up: the header (56), the
+   * button row with a member picker (96), the caveat when it wraps (36), this
+   * block's own padding (20) and one line of the transcript (24). Tall screens
+   * never reach this line; only a viewport short enough to lose the composer does.
+   */
+  .wrapper {
+    max-height: min(
+      calc(var(--draft-rows-max) * 24px + var(--mo-space-3) * 2),
+      calc(var(--app-viewport-height, 100dvh) - 232px)
+    );
+  }
 }
 
 .disabled {

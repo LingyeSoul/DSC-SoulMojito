@@ -40,6 +40,60 @@
   flex: 1;
 }
 
+/*
+ * The two readouts join the button row on a wide screen (display: contents keeps
+ * the row's own layout untouched). On a phone that row has no width to spare, so
+ * the group takes a line of its own above the buttons.
+ */
+.metaRow {
+  display: contents;
+}
+
+/* Wide screens keep the picker at the head of the row, ahead of the chip. */
+.memberSlot {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  order: -1;
+  min-width: 0;
+}
+
+@media not all and (min-width: 768px) {
+  /* The wrapper around this box already insets it; a second inset only narrows the draft. */
+  .composer {
+    padding: 0;
+  }
+
+  .functionRow {
+    flex-wrap: wrap;
+  }
+
+  .metaRow {
+    display: flex;
+    flex-basis: 100%;
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--mo-space-2);
+    order: -1;
+    min-width: 0;
+    padding-top: var(--mo-space-1);
+  }
+
+  /* An empty line would still cost its padding; drop the whole row instead. */
+  .metaRow:empty {
+    display: none;
+  }
+
+  .memberSlot {
+    order: 0;
+  }
+
+  /* The chip's own growth already pushes the actions right. */
+  .spacer {
+    display: none;
+  }
+}
+
 .sendButton {
   display: grid;
   flex-shrink: 0;
@@ -84,6 +138,13 @@
   text-align: center;
   color: var(--mo-ink-3);
   user-select: none;
+}
+
+@media (pointer: coarse) {
+  .sendButton {
+    width: 44px;
+    height: 44px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
