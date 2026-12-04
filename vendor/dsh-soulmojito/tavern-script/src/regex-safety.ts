@@ -366,7 +366,7 @@ function makeSequence(atoms: readonly RegexNode[]): RegexNode {
       continue
     }
     literalPrefix += atom.literalPrefix
-    if (atom.minLength !== atom.maxLength || atom.maxLength !== atom.literalPrefix.length) break
+    if (atom.minLength !== atom.maxLength || atom.maxLength !== atom.literalPrefix.length) literalPrefix = null
   }
 
   return {
