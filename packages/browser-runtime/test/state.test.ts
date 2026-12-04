@@ -55,6 +55,20 @@ describe('tavern state', () => {
     expect(decodeTavernState(encoder.encode('{"activeWorlds":["A","B"]}')).activeWorlds).toEqual(['A', 'B'])
   })
 
+  it('ignores values inherited from the object prototype', () => {
+    const prototype = Object.prototype as unknown as Record<string, unknown>
+    try {
+      prototype.allowMvuRuleScripts = true
+      prototype.userName = 'Polluted'
+      const state = decodeTavernState(encoder.encode('{}'))
+      expect(state.allowMvuRuleScripts).toBe(false)
+      expect(state.userName).toBe('User')
+    } finally {
+      delete prototype.allowMvuRuleScripts
+      delete prototype.userName
+    }
+  })
+
   it('ignores unknown keys and fills absent fields with defaults', () => {
     const state = decodeTavernState(encoder.encode('{"futureKey":{"x":1},"streamReplies":false}'))
     expect(state.streamReplies).toBe(false)

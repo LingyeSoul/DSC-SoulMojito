@@ -452,3 +452,68 @@ describe('MVU RPCs', () => {
     expect(undone.mvu.receipts[0]?.undoneAt).toBeTruthy()
   })
 })
+describe('$rules prototype screening', () => {
+  const prototypeCard = (then: Record<string, unknown>): CharacterCardIR =>
+    ({
+      ...CARD,
+      data: {
+        ...CARD.data,
+        name: 'Mvu Guard',
+        extensions: {
+          agentTavern: {
+            initialVariables: {
+              stat_data: { hp: 10 },
+              $rules: [{ name: 'proto', when: '1 < 2', then }],
+            },
+          },
+        },
+      },
+    }) as unknown as CharacterCardIR
+
+  const settleWith = (then: Record<string, unknown>) =>
+    settleMvuReply({
+      // The patch applies to stat_data itself, so the pointer is /hp.
+      text: updateText('[{"op":"replace","path":"/hp","value":11}]'),
+      variables: { stat_data: { hp: 10 } },
+      card: prototypeCard(then),
+      turnKey: '0',
+      at: '2026-01-01T00:00:00.000Z',
+      receipts: [],
+      allowRuleScripts: false,
+    })
+
+  it('refuses a __proto__ path without touching Object.prototype', () => {
+    try {
+      const result = settleWith({ '__proto__.allowMvuRuleScripts': true })
+      expect(result.receipt?.failures.join(' ')).toContain('a prototype segment cannot be settled')
+      expect(Object.hasOwn(Object.prototype, 'allowMvuRuleScripts')).toBe(false)
+      expect(result.receipt?.status).toBe('failed')
+      // The patch itself still lands; only the rule write is refused.
+      expect((result.variables['stat_data'] as Record<string, unknown>)['hp']).toBe(11)
+    } finally {
+      delete (Object.prototype as Record<string, unknown>)['allowMvuRuleScripts']
+    }
+  })
+
+  it('refuses a constructor path the same way', () => {
+    const result = settleWith({ 'constructor.prototype.pwned': true })
+    expect(result.receipt?.failures.join(' ')).toContain('a prototype segment cannot be settled')
+    // The variable tree never gains an own `constructor` own-property write path
+    // and the shared prototype is untouched.
+    expect(Object.hasOwn(Object.prototype, 'pwned')).toBe(false)
+    expect(result.receipt?.status).toBe('failed')
+  })
+
+  it('refuses a prototype segment nested under story data', () => {
+    const result = settleWith({ 'stat_data.__proto__.injected': 1 })
+    expect(result.receipt?.failures.join(' ')).toContain('a prototype segment cannot be settled')
+    expect(Object.hasOwn(Object.prototype, 'injected')).toBe(false)
+    expect(result.receipt?.status).toBe('failed')
+  })
+
+  it('still settles an ordinary rule write', () => {
+    const result = settleWith({ 'stat_data.hp': 42 })
+    expect(result.receipt?.failures).toEqual([])
+    expect((result.variables['stat_data'] as Record<string, unknown>)['hp']).toBe(42)
+  })
+})

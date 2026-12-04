@@ -690,6 +690,13 @@ const cloneJson = (value: unknown): unknown => (value === undefined ? undefined 
 const setTreePath = (tree: MvuJsonObject, path: string, value: unknown): void => {
   const segments = path.split('.')
   const leaf = segments.pop()!
+  // Defence in depth: callers screen this first, but a prototype segment here
+  // would silently write onto Object.prototype, so it must fail loudly.
+  for (const segment of [...segments, leaf]) {
+    if (UNSAFE_PATH_SEGMENTS.has(segment)) {
+      throw new Error(`the path segment "${segment}" cannot be settled`)
+    }
+  }
   let cursor: MvuJsonObject = tree
   for (const segment of segments) {
     const next = cursor[segment]
@@ -778,6 +785,14 @@ export const runMvuRules = (input: {
         if (segments.some((segment) => segment === '$schema' || segment === '$rules')) {
           failures.add(
             `${path}: rule '${rule.name}': guard readonly: the $schema/$rules subtrees are card-declared and cannot be settled`
+          )
+          continue
+        }
+        // A prototype segment would reach Object.prototype instead of the
+        // variable tree, so it is screened before the path is even read.
+        if (segments.some((segment) => UNSAFE_PATH_SEGMENTS.has(segment))) {
+          failures.add(
+            `${path}: rule '${rule.name}': guard readonly: a prototype segment cannot be settled`
           )
           continue
         }

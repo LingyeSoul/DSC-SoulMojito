@@ -1,11 +1,16 @@
 import {
   assertZipEntryPath,
   chatIdOf,
+  detectPresetKind,
+  parseChatLog,
+  parseGroupFile,
+  parsePreset,
+  parseWorldInfoFile,
   unzipArchive,
   zipArchive,
   type ZipLimits,
 } from '@dsh-soulmojito/format'
-import type { BackupArchiveView } from '@dsc/contracts'
+import { isRecord, type BackupArchiveView } from '@dsc/contracts'
 import type { TavernContext } from './store.js'
 import {
   SchemaVersionError,
@@ -14,6 +19,8 @@ import {
   ensureTavernDirs,
   safeSegment,
 } from './store.js'
+import { decodeTavernState } from './state.js'
+import { personaSchema } from './personas.js'
 
 const decoder = new TextDecoder()
 
@@ -120,6 +127,62 @@ export const importTavernBackup = async (
     if (name.endsWith('.jsonl')) {
       const slash = name.lastIndexOf('/')
       chatIdOf(name.slice(slash + 1))
+      // Opening a chat parses every line, so one malformed line makes the chat
+      // unreadable after a restore; validate the content, not just the id.
+      try {
+        parseChatLog(decoder.decode(content))
+      } catch (error) {
+        throw new Error(`backup entry "${name}" is not a readable chat log`, { cause: error })
+      }
+      continue
+    }
+    if (name === 'state.json') {
+      decodeTavernState(content)
+      continue
+    }
+    if (name === 'regex-scripts.json') {
+      // The generation path parses this table strictly before every request.
+      let table: unknown
+      try {
+        table = JSON.parse(decoder.decode(content))
+      } catch (error) {
+        throw new Error(`backup entry "${name}" is not valid JSON`, { cause: error })
+      }
+      if (!Array.isArray(table)) {
+        throw new Error(`backup entry "${name}" must be an array`)
+      }
+      continue
+    }
+    const stored = /^(worlds|presets|groups|personas)\/([^/]+)\.json$/.exec(name)
+    if (stored === null) {
+      continue
+    }
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(decoder.decode(content))
+    } catch (error) {
+      throw new Error(`backup entry "${name}" is not valid JSON`, { cause: error })
+    }
+    if (!isRecord(parsed)) {
+      throw new Error(`backup entry "${name}" must be a JSON object`)
+    }
+    const stem = name.slice(name.lastIndexOf('/') + 1, -'.json'.length)
+    // The file stem becomes the asset name every later read resolves, so it must
+    // pass the same invariant the store applies on write. A bare `..` would
+    // otherwise import cleanly and make the next bootstrap listing throw.
+    safeSegment(stem, `${stored[1]} name`)
+    if (stored[1] === 'worlds') {
+      parseWorldInfoFile(stem, parsed)
+    } else if (stored[1] === 'presets') {
+      if (detectPresetKind(parsed) === 'chat-completion') {
+        parsePreset(parsed)
+      }
+    } else if (stored[1] === 'personas') {
+      // listPersonas is part of bootstrap, so one bad persona file fails the
+      // whole workspace load exactly like a bad state.json would.
+      personaSchema.read(parsed, `persona "${stem}"`)
+    } else {
+      parseGroupFile(parsed, stem)
     }
   }
   await ensureTavernDirs(ctx)

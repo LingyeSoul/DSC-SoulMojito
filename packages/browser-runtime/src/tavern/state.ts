@@ -136,10 +136,10 @@ export const defaultTavernState = (): TavernState => ({
 })
 
 const readString = (record: Record<string, unknown>, field: string, fallback: string): string => {
-  const value = record[field]
-  if (value === undefined) {
+  if (!Object.hasOwn(record, field)) {
     return fallback
   }
+  const value = record[field]
   if (typeof value !== 'string') {
     throw new StateFormatError(field, 'a string')
   }
@@ -147,10 +147,10 @@ const readString = (record: Record<string, unknown>, field: string, fallback: st
 }
 
 const readBoolean = (record: Record<string, unknown>, field: string, fallback: boolean): boolean => {
-  const value = record[field]
-  if (value === undefined) {
+  if (!Object.hasOwn(record, field)) {
     return fallback
   }
+  const value = record[field]
   if (typeof value !== 'boolean') {
     throw new StateFormatError(field, 'a boolean')
   }
@@ -158,10 +158,10 @@ const readBoolean = (record: Record<string, unknown>, field: string, fallback: b
 }
 
 const readNumber = (record: Record<string, unknown>, field: string, fallback: number): number => {
-  const value = record[field]
-  if (value === undefined) {
+  if (!Object.hasOwn(record, field)) {
     return fallback
   }
+  const value = record[field]
   if (typeof value !== 'number' || !Number.isFinite(value)) {
     throw new StateFormatError(field, 'a finite number')
   }
@@ -169,10 +169,10 @@ const readNumber = (record: Record<string, unknown>, field: string, fallback: nu
 }
 
 const readStringArray = (record: Record<string, unknown>, field: string): string[] => {
-  const value = record[field]
-  if (value === undefined) {
+  if (!Object.hasOwn(record, field)) {
     return []
   }
+  const value = record[field]
   if (!Array.isArray(value) || value.some((item) => typeof item !== 'string')) {
     throw new StateFormatError(field, 'an array of strings')
   }
@@ -184,10 +184,10 @@ const readVariables = (
   record: Record<string, unknown>,
   field: string
 ): Readonly<Record<string, StateVariable>> => {
-  const value = record[field]
-  if (value === undefined) {
+  if (!Object.hasOwn(record, field)) {
     return {}
   }
+  const value = record[field]
   if (!isRecord(value)) {
     throw new StateFormatError(field, 'an object of strings, numbers and booleans')
   }
@@ -203,10 +203,10 @@ const readVariables = (
 
 /** The workspace-wide JSR script tree: an array of raw nodes. */
 const readScriptTrees = (record: Record<string, unknown>): readonly ScriptTreeNode[] => {
-  const value = record.globalScriptTrees
-  if (value === undefined) {
+  if (!Object.hasOwn(record, 'globalScriptTrees')) {
     return []
   }
+  const value = record.globalScriptTrees
   if (!Array.isArray(value) || value.some((entry) => !isRecord(entry))) {
     throw new StateFormatError('globalScriptTrees', 'an array of script-node objects')
   }
@@ -217,10 +217,10 @@ const readScriptTrees = (record: Record<string, unknown>): readonly ScriptTreeNo
 const readScriptLocals = (
   record: Record<string, unknown>
 ): Readonly<Record<string, Readonly<Record<string, StateVariable>>>> => {
-  const value = record.scriptLocals
-  if (value === undefined) {
+  if (!Object.hasOwn(record, 'scriptLocals')) {
     return {}
   }
+  const value = record.scriptLocals
   if (!isRecord(value)) {
     throw new StateFormatError('scriptLocals', 'an object of script id to variable tables')
   }
@@ -246,10 +246,10 @@ const readStringMap = (
   record: Record<string, unknown>,
   field: string
 ): Readonly<Record<string, string>> => {
-  const value = record[field]
-  if (value === undefined) {
+  if (!Object.hasOwn(record, field)) {
     return {}
   }
+  const value = record[field]
   if (!isRecord(value)) {
     throw new StateFormatError(field, 'an object of strings')
   }
@@ -264,10 +264,10 @@ const readStringMap = (
 }
 
 const readWorldInfo = (record: Record<string, unknown>): WorldInfoSettings => {
-  const value = record.worldInfo
-  if (value === undefined) {
+  if (!Object.hasOwn(record, 'worldInfo')) {
     return DEFAULT_WORLD_INFO_SETTINGS
   }
+  const value = record.worldInfo
   if (!isRecord(value)) {
     throw new StateFormatError('worldInfo', 'an object')
   }
@@ -316,14 +316,14 @@ const AGENT_TOOL_NAME_SET: ReadonlySet<string> = new Set(AGENT_TOOL_NAMES)
 
 /** Validates `agentMode`; a malformed field names its own path instead of resetting the block. */
 const readAgentMode = (record: Record<string, unknown>): AgentModeSettings => {
-  const value = record.agentMode
-  if (value === undefined) {
+  if (!Object.hasOwn(record, 'agentMode')) {
     return DEFAULT_AGENT_MODE_SETTINGS
   }
+  const value = record.agentMode
   if (!isRecord(value)) {
     throw new StateFormatError('agentMode', 'an object')
   }
-  const maxToolCalls = value.maxToolCalls
+  const maxToolCalls = Object.hasOwn(value, 'maxToolCalls') ? value.maxToolCalls : undefined
   if (
     maxToolCalls !== undefined &&
     (typeof maxToolCalls !== 'number' ||
@@ -333,7 +333,7 @@ const readAgentMode = (record: Record<string, unknown>): AgentModeSettings => {
   ) {
     throw new StateFormatError('agentMode.maxToolCalls', 'an integer from 1 to 64')
   }
-  const historyRounds = value.historyRounds
+  const historyRounds = Object.hasOwn(value, 'historyRounds') ? value.historyRounds : undefined
   if (
     historyRounds !== undefined &&
     (typeof historyRounds !== 'number' ||
@@ -346,7 +346,7 @@ const readAgentMode = (record: Record<string, unknown>): AgentModeSettings => {
       `an integer from 0 to ${String(AGENT_HISTORY_ROUNDS_MAX)}`
     )
   }
-  const toolExecution = value.toolExecution
+  const toolExecution = Object.hasOwn(value, 'toolExecution') ? value.toolExecution : undefined
   if (
     toolExecution !== undefined &&
     (typeof toolExecution !== 'string' ||
@@ -354,7 +354,7 @@ const readAgentMode = (record: Record<string, unknown>): AgentModeSettings => {
   ) {
     throw new StateFormatError('agentMode.toolExecution', '"sequential" or "parallel"')
   }
-  const tools = value.tools
+  const tools = Object.hasOwn(value, 'tools') ? value.tools : undefined
   if (tools !== undefined) {
     if (!Array.isArray(tools) || tools.some((tool) => typeof tool !== 'string' || !AGENT_TOOL_NAME_SET.has(tool))) {
       throw new StateFormatError(
@@ -376,10 +376,10 @@ const readAgentMode = (record: Record<string, unknown>): AgentModeSettings => {
 
 /** Validates the compaction block; a malformed field names its path. */
 const readCompaction = (record: Record<string, unknown>): CompactionSettings => {
-  const value = record.compaction
-  if (value === undefined) {
+  if (!Object.hasOwn(record, 'compaction')) {
     return DEFAULT_COMPACTION_SETTINGS
   }
+  const value = record.compaction
   if (!isRecord(value)) {
     throw new StateFormatError('compaction', 'an object')
   }
@@ -400,10 +400,10 @@ const readCompaction = (record: Record<string, unknown>): CompactionSettings => 
 
 /** Validates the memory embedding block; the model may stay empty while disabled. */
 const readMemoryEmbedding = (record: Record<string, unknown>): MemoryEmbeddingSettings => {
-  const value = record.memoryEmbedding
-  if (value === undefined) {
+  if (!Object.hasOwn(record, 'memoryEmbedding')) {
     return DEFAULT_MEMORY_EMBEDDING_SETTINGS
   }
+  const value = record.memoryEmbedding
   if (!isRecord(value)) {
     throw new StateFormatError('memoryEmbedding', 'an object')
   }
@@ -442,7 +442,10 @@ export const decodeTavernState = (bytes: Uint8Array): TavernState => {
     disabledAutoWorlds: readStringArray(parsed, 'disabledAutoWorlds'),
     worldFollowsCharacter: readBoolean(parsed, 'worldFollowsCharacter', true),
     worldInfo: readWorldInfo(parsed),
-    quickReplies: Array.isArray(parsed.quickReplies) ? parsed.quickReplies : [],
+    quickReplies:
+      Object.hasOwn(parsed, 'quickReplies') && Array.isArray(parsed.quickReplies)
+        ? parsed.quickReplies
+        : [],
     quickRepliesEnabled: readBoolean(parsed, 'quickRepliesEnabled', true),
     characterFavorites: readStringArray(parsed, 'characterFavorites'),
     defaultContextTokens: readNumber(parsed, 'defaultContextTokens', 8192),

@@ -141,3 +141,130 @@ describe('tavern backup guards', () => {
     expect((await listCharacters(target)).map((entry) => entry.name)).toEqual(['Old Hero'])
   })
 })
+
+describe('tavern backup content validation', () => {
+  const withOldHero = async (): Promise<TavernContext> => {
+    const target = await createContext()
+    const oldCard = { ...CARD, data: { ...CARD.data, name: 'Old Hero' } }
+    await importCharacter(target, new TextEncoder().encode(JSON.stringify(oldCard)))
+    return target
+  }
+
+  const schema = { 'schema.json': new TextEncoder().encode(JSON.stringify({ version: 1 })) }
+
+  const expectRejected = async (entry: string, payload: string, message: string): Promise<void> => {
+    const target = await withOldHero()
+    const archive = zipArchive({ ...schema, [entry]: new TextEncoder().encode(payload) })
+
+    await expect(importTavernBackup(target, archive, true)).rejects.toThrow(message)
+    expect((await listCharacters(target)).map((card) => card.name)).toEqual(['Old Hero'])
+  }
+
+  it('rejects a state.json whose fields do not decode', async () => {
+    await expectRejected(
+      'state.json',
+      JSON.stringify({ userName: 5 }),
+      'state.json: field "userName" must be a string'
+    )
+  })
+
+  it('rejects a world file without an entries object', async () => {
+    await expectRejected(
+      'worlds/Lore.json',
+      JSON.stringify({ name: 'Lore' }),
+      "world info file has no 'entries' object"
+    )
+  })
+
+  it('rejects a chat-completion preset with a malformed prompt', async () => {
+    await expectRejected(
+      'presets/Broken.json',
+      JSON.stringify({ prompts: ['not an object'], prompt_order: [] }),
+      'prompts[0] is not an object'
+    )
+  })
+
+  it('rejects a group file that is not a JSON object', async () => {
+    await expectRejected(
+      'groups/Broken.json',
+      JSON.stringify(['Old Hero']),
+      'backup entry "groups/Broken.json" must be a JSON object'
+    )
+  })
+
+  it('rejects a persona file the persona decoder refuses', async () => {
+    await expectRejected(
+      'personas/Broken.json',
+      JSON.stringify({ name: 'Broken', description: 5, position: 0, depth: null, role: 0, title: null }),
+      'persona "Broken"'
+    )
+  })
+
+  it('accepts a well-formed persona file', async () => {
+    const persona = { name: 'Narrator', description: 'd', position: 0, depth: null, role: 0, title: null }
+    const archive = zipArchive({
+      ...schema,
+      'personas/Narrator.json': new TextEncoder().encode(JSON.stringify(persona)),
+    })
+    const target = await withOldHero()
+    const result = await importTavernBackup(target, archive, false)
+    expect(result.imported).toBeGreaterThan(0)
+    expect((await listCharacters(target)).map((card) => card.name)).toEqual(['Old Hero'])
+  })
+
+  it('rejects an entry whose file stem is not a safe asset name', async () => {
+    await expectRejected(
+      'worlds/..json',
+      JSON.stringify({ entries: {} }),
+      'worlds name contains an unsafe path segment'
+    )
+  })
+
+  it('rejects a persona entry whose stem is a parent segment', async () => {
+    await expectRejected(
+      'personas/..json',
+      JSON.stringify({ name: 'x', description: '', position: 0, depth: null, role: 0, title: null }),
+      'personas name contains an unsafe path segment'
+    )
+  })
+
+  it('rejects a chat log whose lines do not parse', async () => {
+    await expectRejected(
+      'chats/chars/Old Hero/unreadable.jsonl',
+      'not a json line',
+      'is not a readable chat log'
+    )
+  })
+
+  it('rejects a regex script table that is not an array', async () => {
+    await expectRejected(
+      'regex-scripts.json',
+      JSON.stringify({ scripts: [] }),
+      'must be an array'
+    )
+  })
+
+  it('rejects a stored entry that is not valid JSON', async () => {
+    await expectRejected(
+      'worlds/Lore.json',
+      'not json',
+      'backup entry "worlds/Lore.json" is not valid JSON'
+    )
+  })
+
+  it('imports a valid archive whose non-chat-completion preset keeps a bare prompts string', async () => {
+    const preset = { story_string: '{{char}}', prompts: 'tolerated by the readers' }
+    const archive = zipArchive({
+      ...schema,
+      'characters/Backup Hero.json': new TextEncoder().encode(JSON.stringify(CARD)),
+      'presets/Context.json': new TextEncoder().encode(JSON.stringify(preset)),
+    })
+
+    const target = await withOldHero()
+    await importTavernBackup(target, archive, true)
+
+    expect((await listCharacters(target)).map((entry) => entry.name)).toEqual(['Backup Hero'])
+    const stored = await target.fs.readFile('dsc/presets/Context.json')
+    expect(JSON.parse(new TextDecoder().decode(stored))).toEqual(preset)
+  })
+})

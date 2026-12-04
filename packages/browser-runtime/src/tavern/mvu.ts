@@ -774,6 +774,13 @@ const withMvuNotes = (
 const setMvuTreePath = (tree: MvuJsonObject, path: string, value: unknown): void => {
   const segments = path.split('.')
   const leaf = segments.pop()!
+  // A prototype segment resolves to Object.prototype instead of a node in the
+  // tree, so every path consumer must refuse it, not only the rule writer.
+  for (const segment of [...segments, leaf]) {
+    if (forbiddenSegment(segment)) {
+      throw new Error(`the path segment "${segment}" cannot be settled`)
+    }
+  }
   let cursor: MvuJsonObject = tree
   for (const segment of segments) {
     const next = cursor[segment]
@@ -850,6 +857,12 @@ export const applyMvuGuardPass = (input: {
     failures.push('$schema: guard readonly: the schema subtree is card-declared and cannot be settled')
   }
   for (const change of diffMvuVariables(input.before, variables)) {
+    // A card-authored key such as `__proto__` reaches here as an own delta key;
+    // writing it would resolve to Object.prototype rather than a tree node.
+    if (change.name.split('.').some((segment) => forbiddenSegment(segment))) {
+      failures.push(`${change.name}: guard readonly: a prototype segment cannot be settled`)
+      continue
+    }
     const current = getMvuTreePath(input.before, change.name)
     const value = 'after' in change ? change.after : undefined
     const result = guardMvuWrite(schema, change.name, value, current)

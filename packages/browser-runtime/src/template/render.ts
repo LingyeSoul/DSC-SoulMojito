@@ -160,9 +160,10 @@ export const applyChatTemplateWrites = async (
 }
 
 /**
- * Renders JSR/ST EJS against the current card and chat. The worker-side
- * fallback uses the page's opaque-origin sandbox; card iframes call
- * `template.prepare` + `template.apply` and evaluate in their own frame.
+ * Renders a preset prompt's EJS for the editor preview. A preview is read-only:
+ * the generation path renders the same prompts with writes disabled, so a body
+ * that calls `setvar` fails there and must fail here identically instead of
+ * persisting variables the user never applied.
  */
 export const renderChatTemplate = async (
   ctx: TavernContext,
@@ -170,6 +171,8 @@ export const renderChatTemplate = async (
 ): Promise<{ readonly text: string }> => {
   const payload = await prepareChatTemplate(ctx, input)
   const result = await renderPreparedTemplate(payload)
-  await applyChatTemplateWrites(ctx, input.character, input.chatId, result.writes)
+  if (result.writes.length > 0) {
+    throw new Error('this template writes variables; a preview cannot apply them')
+  }
   return { text: result.text }
 }

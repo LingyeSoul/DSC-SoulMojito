@@ -47,7 +47,33 @@ const createContext = async (): Promise<TavernContext> => {
 }
 
 describe('chat template renderer', () => {
-  it('renders card context and persists setvar into chat metadata', async () => {
+  it('refuses a preview body that writes variables', async () => {
+    const ctx = await createContext()
+    await importCharacter(ctx, new TextEncoder().encode(JSON.stringify(CARD)))
+    await createChat(ctx, {
+      character: 'Template Hero',
+      chatId: 'template-chat',
+      userName: 'User',
+      preset: 'Default',
+      worlds: [],
+      greetingIndex: 0,
+    })
+
+    await expect(
+      renderChatTemplate(ctx, {
+        code: '<%= char %>|<%= await setvar("mood", "calm") %>',
+        context: {},
+        character: 'Template Hero',
+        chatId: 'template-chat',
+      })
+    ).rejects.toThrow('a preview cannot apply them')
+
+    // The chat is untouched: a preview must not persist anything.
+    const log = await readChat(ctx, 'Template Hero', 'template-chat')
+    expect(log.header.chat_metadata['variables']).toBeUndefined()
+  })
+
+  it('renders a read-only preview body', async () => {
     const ctx = await createContext()
     await importCharacter(ctx, new TextEncoder().encode(JSON.stringify(CARD)))
     await createChat(ctx, {
@@ -60,15 +86,12 @@ describe('chat template renderer', () => {
     })
 
     const result = await renderChatTemplate(ctx, {
-      code: '<%= char %>|<%= await setvar("mood", "calm") %>|<%= await getvar("mood") %>',
+      code: '<%= char %>|<%= getvar("missing") ?? "none" %>',
       context: {},
       character: 'Template Hero',
       chatId: 'template-chat',
     })
-    expect(result.text).toBe('Template Hero|calm|calm')
-
-    const log = await readChat(ctx, 'Template Hero', 'template-chat')
-    expect(log.header.chat_metadata['variables']).toEqual({ mood: 'calm' })
+    expect(result.text).toBe('Template Hero|none')
   })
 
   it('prepares the iframe payload and applies its writes', async () => {
@@ -105,7 +128,7 @@ describe('chat template renderer', () => {
     expect(JSON.parse(new TextDecoder().decode(globals))).toEqual({ visited: true })
   })
 
-  it('persists sandbox writes without running the template inside the worker', async () => {
+  it('persists sandbox writes through prepare plus apply, the card iframe path', async () => {
     const ctx = await createContext()
     await importCharacter(ctx, new TextEncoder().encode(JSON.stringify(CARD)))
     await createChat(ctx, {
@@ -116,26 +139,24 @@ describe('chat template renderer', () => {
       worlds: [],
       greetingIndex: 0,
     })
-    let executedCode = ''
-    setTemplateSandboxTransport(async (payload) => {
-      executedCode = payload.body
-      return {
-        text: 'from sandbox',
-        writes: [
-          { scope: 'chat', name: 'mood', value: 'calm' },
-          { scope: 'global', name: 'visited', value: true },
-        ],
-      }
-    })
 
-    const result = await renderChatTemplate(ctx, {
+    // The card iframe fetches the payload, evaluates locally, then posts writes
+    // back through template.apply; the worker never renders the body itself.
+    const prepared = await prepareChatTemplate(ctx, {
       code: '<%= char %>',
       context: {},
       character: 'Template Hero',
       chatId: 'template-chat',
     })
-    expect(result.text).toBe('from sandbox')
-    expect(executedCode).toContain('__append')
+    expect(prepared.body).toContain('__append')
+    expect(prepared.allowWrites).toBe(true)
+
+    const applied = await applyChatTemplateWrites(ctx, 'Template Hero', 'template-chat', [
+      { scope: 'chat', name: 'mood', value: 'calm' },
+      { scope: 'global', name: 'visited', value: true },
+    ])
+    expect(applied).toBe(2)
+
     const log = await readChat(ctx, 'Template Hero', 'template-chat')
     expect(log.header.chat_metadata['variables']).toEqual({ mood: 'calm' })
     const globals = await ctx.fs.readFile(`${ctx.root}/global-vars.json`)
